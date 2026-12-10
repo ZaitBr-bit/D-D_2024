@@ -46,3 +46,20 @@ test('Recuperação Arcana: + e − respeitam o orçamento e os espaços gastos,
   expect(salvo.espacos_magia.conjuracao[3], 'o de 3º continua gasto').toBe(1);
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
+
+test('Recuperação Arcana: escolher menos que o orçamento avisa que o resto se perde até o Descanso Longo', async ({ context }) => {
+  const { page, erros } = await abrirFicha(context, MAGO, 'recuperacao-aviso-sobra');
+  await assentar(page).catch(() => {});
+  await abrirBlocosRecursos(page);
+  await clicarSeletorFicha(page, '#painel-recursos-mago [data-mago-acao="recuperacao-arcana"]', { esperar: '#btn-recuperar-confirmar' });
+
+  const aviso = page.locator('#recuperar-aviso-sobra');
+  await expect(aviso, 'sem nada escolhido não há aviso').toBeHidden();
+  await page.locator(mais(1)).click();
+  await expect(aviso).toBeVisible();
+  await expect(aviso).toContainText('Os 2 círculos restantes não ficam guardados');
+  await expect(aviso).toContainText('Descanso Longo');
+  await page.locator(mais(2)).click();
+  await expect(aviso, 'orçamento todo usado: sem aviso').toBeHidden();
+  expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
+});

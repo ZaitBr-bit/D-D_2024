@@ -44,7 +44,7 @@ const ASPECTOS_SELVAGENS = ['Coruja', 'Pantera', 'Salmão'];                    
 const PRESAS_CACADOR = ['Assassino de Colossos', 'Destruidor de Hordas'];            // Classes.md:3543
 const TATICAS_DEFENSIVAS = ['Defesa Contra Ataques Múltiplos', 'Escapar de Hordas']; // Classes.md:3551
 const COMPANHEIROS_PRIMAIS = ['Fera da Terra', 'Fera do Céu', 'Fera do Mar'];        // Classes.md:3573
-const TERRENOS_CIRCULO_TERRA = ['Árido', 'Polar', 'Temperado', 'Tropical'];          // Classes.md:2406
+export const TERRENOS_CIRCULO_TERRA = ['Árido', 'Polar', 'Temperado', 'Tropical'];   // Classes.md:2406
 const PERICIAS_GLAMOUR = ['Atuação', 'Enganação', 'Persuasão'];                      // Classes.md:3480
 // Armas Marciais corpo a corpo sem Duas Mãos (Tasha's p. 68); confrontada com dados/equipamento/armas.json por teste.
 export const ARMAS_LAMINA_CANTANTE = ['Chicote', 'Cimitarra', 'Espada Curta', 'Espada Longa', 'Maça Estrela',
@@ -555,6 +555,14 @@ export function aplicarEscolhaSubclasse(personagem, linha, valores, contexto = {
         personagem[campo].push({ nome, circulo, origem: 'subclasse_escolha', ...(contexto.classe ? { classe: contexto.classe } : {}) });
       }
     }
+    return;
+  }
+  // Estilo de Luta Adicional do Campeao: campo proprio (painel e troca) e entrada na lista (getEstiloAtivo).
+  if (linha.tipo === 'subclasse_estilo_luta_extra') {
+    gravarEmCaminho(personagem, 'escolhas_classe.estilo_luta_campeao', lista[0]);
+    let estilos = lerDeCaminho(personagem, linha.destino);
+    if (!Array.isArray(estilos)) { estilos = [estilos].filter(Boolean); gravarEmCaminho(personagem, linha.destino, estilos); }
+    estilos.push(lista[0]);
     return;
   }
   // Destino que ja e LISTA recebe acrescimo, nao substituicao: o Estilo de

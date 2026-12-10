@@ -34,7 +34,7 @@
 // dado, e só a leitura do store mede isso.
 // ============================================================
 import { test, expect } from '@playwright/test';
-import { ATRIBUTOS_REGRAS, abrirFicha, assentar, clicarSeletorFicha, personagemSalvo } from './helpers-regras.mjs';
+import { ATRIBUTOS_REGRAS, abrirFicha, assentar, clicarSeletorFicha, personagemSalvo, abrirSecoesMagiaCustom } from './helpers-regras.mjs';
 
 const MAGO = {
   classe: 'Mago', nivel: 3, xp: 900, atributos: ATRIBUTOS_REGRAS,
@@ -256,6 +256,7 @@ test('editar magia personalizada de Ritual: a marca de Ritual sobrevive à ediç
 
   // E o clique no Salvar é o que mede o prejuízo real: sem ele, "a caixa
   // veio desmarcada" seria só cosmético.
+  await abrirSecoesMagiaCustom(page);
   await page.fill('#mc-desc', 'Editada');
   await page.click('#btn-salvar-mc');
   await expect(page.locator('#toast-container'),

@@ -177,7 +177,6 @@ export const GATILHOS_SEM_COBERTURA = [
   'feiticeiro-acao=encerrar-feiticaria-inata',
   'feiticeiro-acao=fala-telepatica',
   'feiticeiro-acao=mares-caos',
-  'feiticeiro-acao=metamagia-config',
   'feiticeiro-acao=metamagia-gastar',
   'feiticeiro-acao=restauracao-feiticeira',
   'feiticeiro-acao=restaurar-equilibrio',

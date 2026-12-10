@@ -1,6 +1,6 @@
 # Backlog de Issues — ZaitBr-bit/D-D_2024
 
-> Revalidado em 2026-11-07, a partir da API do GitHub (issues abertas, sem PRs).
+> Revalidado em 2026-12-10, a partir da API do GitHub (issues abertas, sem PRs).
 > Ordenado por **tipo** (Bug / Melhoria) e depois por **complexidade**. Ticket
 > aqui é a issue do GitHub — ver [`TRIAGEM-ISSUES.md`](TRIAGEM-ISSUES.md) para
 > o procedimento de investigar e corrigir.
@@ -105,7 +105,7 @@
 > até agora. Última versão publicada: 3.3.7.
 >
 > **Mais tarde em 2026-10-19**: #144 e #145 corrigidas no working tree, com
-> oráculo vermelho antes, ainda sem versão nem commit. O sintoma "clico em
+> oráculo vermelho antes, ainda versão 3.4.2 nas notas, sem commit. O sintoma "clico em
 > Gerar PDF e nada acontece até recarregar" (#144, reproduzido pelo dono) tinha
 > causa própria e provavelmente explica também a #142. Junto: o título passou de
 > "Ficha 5e" para "Ficha 5.5" e a importação com problema abre um relatório
@@ -137,14 +137,41 @@
 > Itens recolhível, ordem das Perícias e botão de novo personagem no topo da
 > lista). A **#26** fecha com o commit (`Closes #26`): 25 abertas. Depois disso a **#141** (Lâmina Maldita) também fecha com o commit (`Closes #141`): 24 abertas. Última versão
 > publicada: 3.4.0.
+>
+> **Revalidação de 2026-12-10**: 36 issues abertas (contagem conferida na API,
+> lista batendo uma a uma). Nenhuma saiu. Entraram doze, **#150 a #161**, todas
+> abertas na 3.4.1, que é a última versão publicada (Lâmina Maldita). Todas foram
+> triadas contra o código. Três têm causa confirmada: **#161** (talento não
+> sai), **#157/#158** (texto e efeito das metamagias) e **#159** (Estilo de Luta
+> na multiclasse de Guerreiro, rotulada melhoria, mas é bug). A **#156** é
+> hipótese, sem reprodução. Consolidações: #157 + #158, #153 + #154 com a #149,
+> e #152 com a #23. A **#150** pede algo que já existe (Invocações do Bruxo, 3.3.0).
+>
+> Ordem sugerida: **#159** (correção pequena e certa), **#157/#158** e **#161**
+> (P2); depois a **#156** (reproduzir primeiro); responder a **#150**.
+>
+> **Mais tarde em 2026-12-10**: os quatro bugs (#159, #157/#158, #161, #156)
+> estão corrigidos no working tree, com oráculo vermelho antes, ainda sem versão
+> nem commit. A #156 foi reproduzida (Feiticeiro Aberrante com o Talho Mental
+> virado truque da subclasse). Junto, sem issue: o modal da Recuperação Arcana
+> passou a avisar que o orçamento não usado se perde. Ver notas de manutenção.
 
 ---
 
 ## 🐛 Bugs
 
+### Baixa
+
+- [x] **#159** (NOVA, 2026-12-02, **P2**) **Corrigida no working tree (2026-12-10).** — Ao entrar em Guerreiro por multiclasse, o assistente não pede o Estilo de Luta, e o talento (ex.: Defesa, +1 na CA) não entra na ficha. Rotulada melhoria, mas é bug. **Causa confirmada:** `exigeEstiloLuta` (`site/js/levelup.js:499`) só pede o estilo para Guardião e Paladino no nível 2. O nível 1 de Guerreiro fica a cargo do criador (`CLASSES_ESCOLHAS.Guerreiro.estilo_luta`), e a entrada por multiclasse (nível 1 na classe, `nivelNa`) nunca pede.
+
+### Baixa–Média
+
+- [x] **#157** + **#158** (NOVAS, 2026-12-01 e 12-02, **P2**) **Corrigidas no working tree (2026-12-10).** — Metamagias com texto errado ou resumido demais. **Consolidar as duas.** **Causa confirmada:** `OPCOES_METAMAGIA` (`site/js/sheet/magias.js:1539`) traz resumos escritos à mão, e não o texto do livro de `dados/`. A Persistente está errada no texto e também no efeito: o `case 'Magia Persistente'` (`magias.js:1902`) tira a Concentração da magia. O livro (PHB 2024, pág. 105) dobra a duração, até 24 h, e dá Vantagem nas salvaguardas para manter a Concentração. A #157 cita ainda Potencializada, Acelerada, Buscadora, Agravada e Sutil; a #158, o "não sofre dano" da Cautelosa. Conferir as dez contra o livro e o efeito de cada `case`.
+
 ### Média
 
-_(nenhum bug aberto no momento — ver notas de manutenção)_
+- [x] **#161** (NOVA, 2026-12-10, **P2**) **Corrigida no working tree (2026-12-10).** — Talento adicionado por engano não pode ser removido. **Causa confirmada:** o card Talentos (`renderSecaoTalentos`, `site/js/sheet/talentos.js`) só tem o "+ Talento", e nenhum código tira item de `char.talentos`, a não ser as invocações dos Grandes Antigos. Remover tem de desfazer o que o talento concedeu (atributo, magias do Iniciado em Magia, proficiências, `talentos_parametros`).
+- [x] **#156** (NOVA, 2026-12-01, **P2**) **Corrigida no working tree (2026-12-10), reproduzida.** — Em "Preparar Magias", a ficha mostra truque ou magia faltando, mas os cards não respondem ao clique. Segundo o autor, acontece quando uma escolha feita nos primeiros níveis passa a vir de graça pela espécie ou pela subclasse. **Hipótese, não reproduzida:** classe de magias "conhecidas" abre o modal em modo consulta (`somenteConsulta`, `site/js/sheet/grimorio.js:347`), e o check só libera para remover o excedente (`grimorio.js:857`). Quem tem vaga sobrando não tem como preenchê-la fora da subida de nível. Faltam a classe e a espécie do autor para reproduzir.
 
 ---
 
@@ -152,11 +179,13 @@ _(nenhum bug aberto no momento — ver notas de manutenção)_
 
 ### Baixa
 
-_(nenhuma nesta faixa no momento — ver notas de manutenção)_
+- [x] **#150** (NOVA, 2026-11-09, **P2**, só resposta) **Respondida e fechada no GitHub em 2026-12-10.** — Invocações do Bruxo na ficha. Elas existem desde a 3.3.0: painel "Invocações Místicas" com o contador "Invocações: N/M" (`site/js/sheet/recursos-classe.js:259`) e popup com a descrição. O autor anexou mais um print em 2026-11-13. Abrir os prints antes de responder, para ver se falta alguma invocação do catálogo ou se é a escolha no nível 1.
 
 ### Baixa–Média
 
-- [ ] **#127** — Campo "Conjuração como magia de Círculo" nas magias personalizadas e formulário de magia mais compacto (como o de item). Conferido em 2026-10-16: nada entregue nas versões 3.1–3.3.
+- [x] **#151** (NOVA, 2026-11-10, **P3**) **Feita no working tree (2026-12-10).** — Druida do Círculo da Terra: trocar o terreno e ver as magias dele já na lista. Hoje o terreno só é escolhido na subida de nível (`escolhas_classe.circulo_terra_terreno`, lido em `site/js/levelup.js:1118`). A ficha não tem a troca no Descanso Longo que o livro permite (Classes.md:2406).
+
+- [x] **#127** **Feita no working tree (2026-12-10).** — Campo "Conjuração como magia de Círculo" nas magias personalizadas e formulário de magia mais compacto (como o de item). Conferido em 2026-10-16: nada entregue nas versões 3.1–3.3.
 
 ### Média
 
@@ -164,6 +193,7 @@ _(nenhuma nesta faixa no momento — ver notas de manutenção)_
 - [ ] **#107** (2026-09-21, **P3**) — Aba de registro de campanha: missões realizadas, histórico de XP (comentário acrescenta criaturas encontradas). Investigado: hoje só existe `char.xp` numérico (editado em `sheet/edicao.js`), sem histórico. Seção nova de diário com entradas datadas; o log de XP pode alimentar `char.xp`.
 - [ ] **#126** — Passar magias e itens de uma ficha para outra (hoje é um a um). Os dois comentários pedem compartilhar magias/itens **personalizados** entre as fichas da conta.
 - [ ] **#137** — Pastas/grupos de fichas na página inicial.
+- [x] **#160** (NOVA, 2026-12-03, **P3**) **Feita no working tree (2026-12-10).** — Pacto da Lâmina: escolher a arma conjurada ou vinculada e ver o ataque e o dano calculados. Hoje é só um card de texto (`site/js/sheet/classes/bruxo.js:892`): não vincula arma do inventário, não dá proficiência nem troca o atributo por Carisma no ataque.
 
 ### Alta
 
@@ -171,7 +201,7 @@ _(nenhuma nesta faixa no momento — ver notas de manutenção)_
 - [ ] **#38** + **#52** — Talentos customizados/criação de talentos. **Consolidar as duas.**
 - [ ] **#41** + **#140** — Antecedentes customizados (concede atributo + perícia + talento de origem + equipamento — 4 integrações no criador). **Consolidar as duas**: #140 (2026-10-13) pede o mesmo, citando a regra do livro (3 atributos, 1 ferramenta, 2 perícias, 1 talento de origem).
 - [ ] **#53** — Montaria na ficha (entidade nova, bloco de estatísticas de criatura). `dados/monstros/criaturas.json` (3.3.0) já traz blocos de criatura que podem servir de base.
-- [ ] **#23** — Espécie customizada (a #26, Warforged, foi entregue na 3.4.0 e fechada; espécie alimenta deslocamento, sentidos, truques, resistências). #139 pede espécies de suplementos; a customizada atenderia. **Warforged entregue na 3.4.0** (`dados/eberron/`, Eberron pág. 46). Outras espécies do Eberron já têm texto no PDF e não estão no app: Changeling, Kalashtar, Khoravar e Shifter (págs. 42 a 45).
+- [ ] **#23** + **#152** — Espécie customizada. **Consolidar as duas**: a #152 (2026-11-10) pede o mesmo, para homebrew e para espécies de livros que ainda não estão no app. (A #26, Warforged, foi entregue na 3.4.0 e fechada; espécie alimenta deslocamento, sentidos, truques, resistências). #139 pede espécies de suplementos; a customizada atenderia. **Warforged entregue na 3.4.0** (`dados/eberron/`, Eberron pág. 46). Outras espécies do Eberron já têm texto no PDF e não estão no app: Changeling, Kalashtar, Khoravar e Shifter (págs. 42 a 45).
 
 ### Muito alta
 
@@ -193,6 +223,7 @@ páginas. "No app" = já em `dados/`.
 | Issue | Pedido | Livro e página do PDF | Existe? | No app |
 |---|---|---|---|---|
 | #18 | Paladino, Juramento dos Gênios Nobres | Heroes of Faerûn | **Não** (livro fora dos PDFs) | Não |
+| #155 | Guerreiro, Cavaleiro do Dragão Púrpura | Heroes of Faerûn (Forgotten Realms, 2025) | **Não** (livro fora dos PDFs) | Não |
 | #28 | Guerreiro, Cavaleiro do Eco | Explorer's Guide to Wildemount | **Não** (livro fora dos PDFs) | Não |
 | #141 | Bruxo, Lâmina Maldita | Guia de Xanathar, págs. 19–22 | **Sim** (PT-BR, 5e 2014) | **Sim**, entregue (fecha com o commit) |
 | #109 | Guerreiro, Cavaleiro Rúnico e demais de Tasha's | Tasha's, págs. 60–62 (Rúnico) | **Sim** (PT-BR, 5e 2014) | Só Artífice e Mago (Lâmina Cantante) |
@@ -216,19 +247,28 @@ Sorcery, Undead Patron) e 4 antecedentes (Haunted One, Investigator, Mist
 Wanderer, Spirit Medium).
 
 - [ ] **#18** — Subclasse Paladino Juramento dos Gênios Nobres (Heroes of Faerûn). **PDFs (2026-11-07): não existe.** O Juramento dos Gênios Nobres é de Heroes of Faerûn, que não está entre os PDFs. Tasha's só cita "gênios nobres" no texto do patrono O Gênio (Bruxo, pág. 33).
+- [ ] **#155** (NOVA, 2026-11-29) — Subclasse de Guerreiro Cavaleiro do Dragão Púrpura (Forgotten Realms Player's Guide, 2025). **PDFs (2026-12-10): não existe.** É do Heroes of Faerûn, o mesmo livro da #18, que não está entre os PDFs.
 - [ ] **#28** — Subclasse Guerreiro do Eco (Wildemount, 5e 2014 — sem versão 2024). **PDFs (2026-11-07): não existe.** O Cavaleiro do Eco é do Explorer's Guide to Wildemount; nenhum dos 7 PDFs o traz.
 - [ ] **#109** (2026-09-22) — Conteúdo de "Tasha's Cauldron of Everything" (subclasses como Guerreiro Rúnico, talentos). O Artífice de Tasha's entrou na 3.2.0 (`dados/tasha/artifice/`) e, na 3.3.7, o Mago (Lâmina Cantante e 13 magias novas, `dados/tasha/mago/`); o resto do livro não. Três comentários apontam homebrew (#40, #38/#52). **PDFs (2026-11-07): existe.** O PDF de Tasha's (PT-BR) traz o Cavaleiro Rúnico (págs. 60 a 62 do PDF) e mais 15 subclasses que o app ainda não tem; lista na tabela abaixo.
 - [ ] **#139** (NOVA, 2026-10-10) — Mais espécies de suplementos (Tabaxi, Warforged, Tritão, Genasi, Minotauro, Goblin, Hobgoblin, Firbolg, Aarakocra...). Sobrepõe #23; hoje só o Renascido (Ravenloft) e o Warforged (Eberron, 3.4.0) vieram de fora do PHB. **PDFs (2026-11-07):** só o Warforged existe (Eberron, pág. 46 do PDF). Tabaxi, Tritão, Genasi, Minotauro, Goblin, Hobgoblin, Firbolg e Aarakocra não são espécies jogáveis em nenhum PDF (aparecem só como monstro ou citação).
 
 ### Fora do escopo atual
 
-- [ ] **#149** (NOVA, 2026-11-05, **P4**) — Níveis 21 a 40 e aumento de atributo além do máximo (20). O livro termina no nível 20 e as tabelas de classe, espaços de magia e proficiência do app também; seria regra da casa em todas as classes (progressão, dado de vida, conjuração, bônus de proficiência), no peso da #40. Decisão do dono: recusar, ou aceitar como homebrew (#47). Não conferido no código se a edição manual aceita atributo acima de 20.
+- [ ] **#149** + **#153** + **#154** (2026-11-05 a 11-29, **P4**) — Níveis 21 a 40 e atributo sem limite. **Consolidar as três**: a #153 e a #154 são do mesmo autor e pedem atributo acima de 30. A #154 veio como bug, mas é pedido de regra da casa. A edição manual aceita até 30 (`TETO_ATRIBUTO_MANUAL`, `site/js/ficha-edicao-validacoes.js:42`), o máximo do livro. Níveis 21 a 40 e aumento de atributo além do máximo (20). O livro termina no nível 20 e as tabelas de classe, espaços de magia e proficiência do app também; seria regra da casa em todas as classes (progressão, dado de vida, conjuração, bônus de proficiência), no peso da #40. Decisão do dono: recusar, ou aceitar como homebrew (#47).
 
 - [ ] **#56** — Compatibilidade com iOS 15. Falta diagnóstico: precisa saber qual API/recurso quebra no dispositivo antes de estimar.
 
 ---
 
 ## Notas de manutenção
+
+- **Melhorias #151, #127, #160 e #161 ampliada, 2026-12-10** (working tree, versão 3.4.2 nas notas, sem commit; #150 respondida e fechada no GitHub): **#151**: botão "Trocar terreno" no card do Círculo da Terra (`trocarTerrenoCirculoTerra`, `levelup.js`); trocar tira as magias sempre preparadas do terreno antigo e concede as do novo no nível de Druida. Junto, corrigido `extrairMagiasSemprePreparadasTabela`, que devolvia lista vazia para o Círculo da Terra (nenhum terreno concedia magia, nem na subida). **#127**: campo `conjuracao_circulo` (bloco "Conjurando como Magia de Círculo.") e formulário compacto em seções recolhidas (`details.mc-secao`). **#160**: arma do Pacto da Lâmina (`regras-pacto-lamina.js`): vincular arma do inventário ou conjurar do catálogo; proficiência, Carisma (se maior) no ataque e dano e tipo de dano Necrótico/Psíquico/Radiante; só vale com o Pacto da Lâmina ativo. **#161**: remover talento agora desfaz atributo e proficiências dos talentos adicionados DAQUI EM DIANTE (`char.talentos_concessoes`, `regras-talento-concessoes.js`), pela ficha e pela subida de nível; talento antigo e talento de origem do criador não têm registro (aviso antigo); PV de Vigoroso e Dádiva da Fortitude não são desfeitos. **#159**: o adicional do Campeão passou a ter campo próprio (`escolhas_classe.estilo_luta_campeao`) e a fixture `subida-classe-unica.json` foi regenerada. **Decisão do dono (2026-12-10)**: o vínculo do Pacto da Lâmina é só com arma MÁGICA, como no livro (`armaEhMagica`: `magico_id` ou `bonus_ataque` diferente de zero); arma comum entra por "Conjurar arma", que nasce desequipada se não couber nas mãos. Também corrigidos os pontos menores da revisão: terreno ida e volta sem perder magia preparada à mão (`preparada_manual`), cache `magiasSempreCache` atualizado ao trocar terreno, helper único `blocosCirculoMagiaHtml`, desfazer na vaga livre da consulta de magias (#156) e `danoComTipoPacto` robusto. Testes novos: `druida-terra-trocar-terreno.spec.mjs`, `magia-personalizada-conjuracao-circulo.spec.mjs`, `pacto-lamina.test.mjs` + `pacto-lamina-arma.spec.mjs`, `talento-concessoes.test.mjs` e `talento-remover.spec.mjs`.
+
+- **Recuperação Arcana, 2026-12-10** (pedido do dono, sem issue; no working tree, versão 3.4.2 nas notas, sem commit): o relato "recuperei 1 espaço de 1º círculo com orçamento 3 e o botão desabilitou" não era bug. Pelo PHB 2024 (Mago nível 1), os espaços são escolhidos de uma vez, e a característica só volta no Descanso Longo; o orçamento não usado se perde. O modal passou a avisar quando o total fica abaixo do máximo: "Os N círculos restantes não ficam guardados..." (`#recuperar-aviso-sobra`, `sheet/habilidades.js`). Teste novo em `recuperacao-arcana-botoes.spec.mjs`, vermelho antes.
+
+- **Corrigidas no working tree em 2026-12-10** (versão 3.4.2 nas notas, sem commit): **#159**: `exigeEstiloLuta` (`levelup.js`) pede o estilo no Guerreiro nível 1 (entrada por multiclasse); o estilo novo entra ao lado do que já existe, e o já possuído aparece travado na grade (`levelup-ui.js`). **#157/#158**: o popup de cada Metamagia mostra o texto do livro, lido de `dados/classes/feiticeiro.json` (`textosMetamagia`, `site/js/regras-metamagia.js`). Os resumos do modal de conjuração foram reescritos, e a Persistente mantém a Concentração (com selo V* na salvaguarda de Constituição) e vale para duração de 1 minuto ou mais. **#161**: botão "Remover talento" em cada talento, com confirmação (`removerTalentoDaFicha`, `sheet/talentos.js`); no Iniciado em Magia saem também a instância e as magias dela; atributo e proficiências não são desfeitos (o popup avisa). **#156**: na consulta de Bardo, Bruxo e Feiticeiro, a vaga sobrando em truques ou magias ganha check para adicionar até o limite (`sheet/grimorio.js`). Decisões em `docs/PERGUNTAS-PENDENTES.txt`. Testes: `multiclasse-guerreiro-estilo-luta.spec.mjs`, `metamagia-texto-livro.spec.mjs` + `.test.mjs`, `talento-remover.spec.mjs` + `.test.mjs`, `preparar-magias-vaga-livre.spec.mjs` e um caso novo em `multiclasse-subida.test.mjs`.
+
+- **Entregas sem issue em 2026-11-08**: versão 3.4.1 publicada (notas da Lâmina Maldita, commit `533bc25`). Distâncias da ficha em metros e quadrados do grid, como "9 m (6 q)": deslocamento, sentidos, alcance de magias, invocações e selos de item (`111e889`), e também no texto das descrições de magia (`19e0043`).
 
 - **Fechada em 2026-11-08**: **#141**, `Closes #141` (versão e nota de versão ainda não definidas pelo dono). Patrono de Bruxo Lâmina Maldita (Hexblade) do Guia de Xanathar em `dados/xanathar/bruxo/subclasses_bruxo.json`, fonte "Suplemento 6", níveis 3/6/10/14 do app (o livro de 2014 dá no 1). Magias sempre preparadas (10 magias já existentes no app), Guerreiro Maldito (proficiências por `proficiencias_extra`, inclusive para quem cria o personagem em nível 3+ via `migracoes.js`), Maldição ativa com selo "+N amaldiçoado · crítico 19–20" nos ataques (o +N não entra no total de dano), Espectro Amaldiçoado com ficha técnica, Armadura de Maldições (d6) e Mestre das Maldições. Estado em `char.recursos.lamina_maldita`; regras em `site/js/regras-lamina-maldita.js` e tela em `site/js/sheet/lamina-maldita.js`. A Maldição encerra ao ficar Incapacitado, ao cair a 0 PV e nos descansos. **Atenção:** o Espectro simples (ND 1) não existe nos PDFs do projeto (o Monsters Manual traz só o Dread Specter); as estatísticas em `dados/xanathar/criaturas.json` vieram de memória e precisam de conferência no livro. Fora do escopo: as invocações do Xanathar's (Maldição Enlouquecedora e Maldição Incansável, entre outras). Testes: `regras-lamina-maldita.test.mjs`, `lamina-maldita-dados.test.mjs`, `lamina-maldita.spec.mjs` e `lamina-maldita-multiclasse.spec.mjs`. A suíte completa tem 3 specs que já falhavam antes (`druida-mapa-estelar-gratis`, `ilusionista-espectrais-gratis`, `guardiao-inimigo-favorito-gratis`).
 

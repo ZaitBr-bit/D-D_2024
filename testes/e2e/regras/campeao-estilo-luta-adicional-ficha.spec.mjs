@@ -143,3 +143,32 @@ test('ficha: Guerreiro sem a subclasse Campeão não ganha a rota -- o contraste
 
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
+
+test('ficha multiclasse: trocar o adicional do Campeão não apaga o estilo da outra classe', async ({ context }) => {
+  const { page, erros } = await abrirFicha(context, {
+    ...CAMPEAO_7, nivel: 9, xp: 48000,
+    classes: [
+      { classe: 'Guerreiro', subclasse: 'Campeão', nivel: 7, ordem: 0 },
+      { classe: 'Paladino', subclasse: '', nivel: 2, ordem: 1 },
+    ],
+    schema_versao: 2,
+    escolhas_classe: { estilo_luta: ['Defensivo', 'Duelismo', 'Arquearia'], estilo_luta_campeao: 'Arquearia' },
+  }, 'regras-campeao-estilo-extra-multi');
+  await assentar(page).catch(() => {});
+  await textoDaFichaAberta(page);
+
+  await page.locator('[data-escolher-estilo-luta-extra]').first().click();
+  await page.waitForSelector('#estilo-extra-select', { state: 'visible', timeout: 20_000 });
+  const opcoes = await page.locator('#estilo-extra-select option').evaluateAll(els => els.map(e => e.value));
+  const novo = opcoes.find(o => !['Defensivo', 'Duelismo', 'Arquearia'].includes(o));
+  expect(novo, 'deve haver outro estilo para trocar').toBeTruthy();
+  await page.selectOption('#estilo-extra-select', novo);
+  await page.click('#btn-salvar-estilo-extra');
+  await expect(page.locator('#toast-container')).toContainText(novo);
+  await assentar(page).catch(() => {});
+
+  const salvo = await personagemSalvo(page);
+  expect(salvo.escolhas_classe.estilo_luta).toEqual(['Defensivo', 'Duelismo', novo]);
+  expect(salvo.escolhas_classe.estilo_luta_campeao).toBe(novo);
+  expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
+});

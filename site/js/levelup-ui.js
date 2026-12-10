@@ -1496,8 +1496,10 @@ function bindEventosEscolhasClasse(ctx, state) {
     const opcoesBase = [...OPCOES_ESTILO_LUTA_BASE];
     if (ctx.classeQueSobe === 'Guardião') opcoesBase.push({ nome: 'Combatente Druídico', descricao: 'Aprende 2 truques de Druida (Sabedoria)' });
     if (ctx.classeQueSobe === 'Paladino') opcoesBase.push({ nome: 'Combatente Abençoado', descricao: 'Aprende 2 truques de Clérigo (Carisma)' });
+    // Estilo que o personagem já tem (de outra classe) aparece travado: o talento não se repete.
+    const estilosAtuais = new Set([].concat(ctx.char?.escolhas_classe?.estilo_luta || []));
     montarSeletor(escolhaEl, {
-      opcoes: deEstilosLuta(opcoesBase),
+      opcoes: deEstilosLuta(opcoesBase, { jaTem: estilosAtuais }),
       densidade: 'ampla',
       max: 1,
       selecionadas: state.estiloLuta ? [state.estiloLuta] : [],

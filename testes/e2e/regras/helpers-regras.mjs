@@ -376,6 +376,16 @@ export async function abrirSecoesItemCustom(page) {
   }
 }
 
+/** Abre as seções `details.mc-secao` do formulário de magia personalizada (nascem fechadas) antes do `fill`. */
+export async function abrirSecoesMagiaCustom(page) {
+  const secoes = page.locator('details.mc-secao');
+  const n = await secoes.count();
+  for (let i = 0; i < n; i++) {
+    const s = secoes.nth(i);
+    if (!(await s.evaluate(el => el.open))) await s.locator('> summary').click();
+  }
+}
+
 /**
  * Abre o bloco "Detalhes do personagem" do cabeçalho da ficha (espécie, classes,
  * antecedente, idiomas, XP), que nasce fechado. Specs que leem ou clicam nesses

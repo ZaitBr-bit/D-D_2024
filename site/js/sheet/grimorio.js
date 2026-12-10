@@ -9,7 +9,7 @@ import { getIndiceMagias, getMagiasClasse, getMagiasPorCirculo } from '../db.js'
 import { seloDaMagia } from '../fontes.js';
 import { comQuadrados, textoComQuadrados } from '../regras-distancia.js';
 import { VALOR_EM_COBRE, formatarCarteira, podePagar, retirarValor } from '../moedas.js';
-import { abrirModal, escHtml, getBonusTruquesOrdem, getEspacosMagia, getLimitesMagias, magiaMagoEstaNoGrimorio, mdParaHtml, circuloSuperiorHtml, classesDaMagiaHtml, semAcento, toast } from '../utils.js';
+import { abrirModal, escHtml, getBonusTruquesOrdem, getEspacosMagia, getLimitesMagias, magiaMagoEstaNoGrimorio, mdParaHtml, blocosCirculoMagiaHtml, classesDaMagiaHtml, semAcento, toast } from '../utils.js';
 import { montarSeletor } from '../ui-opcoes.js';
 import { deMagias } from '../opcoes-dominio.js';
 import { getTruquesExtraEstiloLuta } from './combate.js';
@@ -345,6 +345,8 @@ export async function mostrarBuscaMagia() {
   }
   // Classes "conhecidas" (Bardo, Bruxo, Feiticeiro) e subclasses conjuradoras: somente consulta
   const somenteConsulta = tipoConj === 'conhecidas';
+  // Magias adicionadas nesta abertura do modal (consulta): mantêm o check para desfazer um toque errado.
+  const adicionadasNaSessao = new Set();
 
   // Issue #46: aqui vivia `checkLiberado(ehPersonalizada)`, que destravava
   // o check para a magia PERSONALIZADA mesmo nas classes de magias
@@ -856,7 +858,10 @@ export async function mostrarBuscaMagia() {
         // acima do limite; fora disso, `somenteConsulta` continua sem check.
         const excedenteRemovivel = somenteConsulta && sel
           && numTruq > maxTruq && classificacaoTruques.semClasse.length === 0;
-        const clicavel = !somenteConsulta || excedenteRemovivel;
+        // Issue #156: vaga sobrando (truque escolhido que virou concessão) deixa ADICIONAR até o limite.
+        const vagaLivre = somenteConsulta && !sel
+          && numTruq < maxTruq && classificacaoTruques.semClasse.length === 0;
+        const clicavel = !somenteConsulta || excedenteRemovivel || vagaLivre || (sel && adicionadasNaSessao.has(m.nome));
         return `
           <div class="opcao-card ${sel ? 'selecionada' : ''} ${bloqueado ? 'bloqueada' : ''}"
                ${clicavel ? `data-toggle-truque="${m.nome}"` : ''} style="${bloqueado ? 'opacity:0.35;' : ''}">
@@ -953,10 +958,14 @@ export async function mostrarBuscaMagia() {
         // `char.grimorio`, que uma ficha IMPORTADA preenche com o que
         // quiser (modelo de ameaça declarado neste repositório -- ver
         // testes/e2e/regras/xss-campos-livres.spec.mjs).
+        // Issue #156: na consulta, vaga sobrando deixa ADICIONAR magia até o limite da classe.
+        const vagaLivreMagia = somenteConsulta && !isDominio && (sel
+          ? adicionadasNaSessao.has(m.nome)
+          : classificacaoAtiva.desta.length < maxPrep && classificacaoAtiva.semClasse.length === 0);
         return `
           <div class="opcao-card ${sel ? 'selecionada' : ''} ${isDominio ? 'magia-dominio' : ''} ${bloqueado ? 'bloqueada' : ''}"
                style="${bloqueado ? 'opacity:0.35;' : ''}${isDominio ? 'opacity:0.7;' : ''}">
-            <span class="opcao-check" ${!isDominio && !somenteConsulta ? `data-circ-check="${escHtml(m.nome)}" data-circ-check-val="${circ}" style="cursor:pointer"` : ''}></span>
+            <span class="opcao-check" ${!isDominio && (!somenteConsulta || vagaLivreMagia) ? `data-circ-check="${escHtml(m.nome)}" data-circ-check-val="${circ}" style="cursor:pointer"` : ''}></span>
             <div class="opcao-nome" data-detalhe-magia="${escHtml(m.nome)}" data-detalhe-circ="${circ}" style="cursor:pointer">${isDominio ? '<span class="badge-dominio">&#9733;</span> ' : ''}${escHtml(m.nome)}${m.personalizada ? ' <span class="badge badge-secondary" style="font-size:0.6rem">Personalizada</span>' : ''}${m.personalizada && m.fonte ? ` <span class="badge badge-primary" style="font-size:0.6rem">${escHtml(m.fonte)}</span>` : ''}</div>
             <div class="opcao-resumo">
               <span>${escHtml(m.escola || '')}</span>${seloDaMagia(m.nome)}
@@ -1016,6 +1025,7 @@ export async function mostrarBuscaMagia() {
         const idx = entradaExistente ? char.magias_conhecidas.indexOf(entradaExistente) : -1;
         if (idx >= 0) {
           char.magias_conhecidas.splice(idx, 1);
+          adicionadasNaSessao.delete(nome);
           salvar();
           toast(`${nome} removido`, 'success');
         } else {
@@ -1045,6 +1055,7 @@ export async function mostrarBuscaMagia() {
           // com Iniciado em Magia) não há classe a carimbar, e a entrada
           // sai sem o campo, como antes.
           char.magias_conhecidas.push({ nome, circulo: 0, ...(sup?.classe ? { classe: sup.classe } : {}) });
+          adicionadasNaSessao.add(nome);
           salvar();
           toast(`${nome} adicionado`, 'success');
         }
@@ -1122,6 +1133,7 @@ export async function mostrarBuscaMagia() {
         if (idx >= 0) {
           // Remover
           char.magias_preparadas.splice(idx, 1);
+          adicionadasNaSessao.delete(nome);
           salvar();
           toast(`${nome} removida`, 'success');
         } else {
@@ -1175,6 +1187,7 @@ export async function mostrarBuscaMagia() {
             nome, circulo: circ,
             ...(sup?.classe ? { classe: sup.classe } : {})
           });
+          adicionadasNaSessao.add(nome);
           salvar();
           toast(`${nome} adicionada`, 'success');
         }
@@ -1228,7 +1241,7 @@ export async function mostrarBuscaMagia() {
             <span>${escHtml(magia.duracao)}</span>
           </div>
           <div class="md-content">${mdParaHtml(textoComQuadrados(magia.descricao))}</div>
-          ${magia.circulo_superior ? `<div class="info-box info mt-1"><div class="md-content">${circuloSuperiorHtml(magia.circulo_superior, circ)}</div></div>` : ''}
+          ${blocosCirculoMagiaHtml(magia, circ)}
           ${classesDaMagiaHtml(magia.classes)}
         `;
         abrirModal(magia.nome, detalhesHtml, '<button class="btn btn-primary" onclick="fecharModal()">Fechar</button>');
@@ -1467,6 +1480,13 @@ export async function mostrarFormMagiaCustom(indiceEdicao = null) {
     ${valores.map(valor => `<option value="${escHtml(valor)}">${escHtml(valor)}</option>`).join('')}
     <option value="__personalizado__">Personalizado…</option>`;
 
+  // Na edição, a seção recolhida abre se algum campo dela já tem valor.
+  const abreSecaoMc = {
+    descricao: Boolean(magiaExistente?.descricao || magiaExistente?.dano),
+    'textos-extras': Boolean(magiaExistente?.circulo_superior || magiaExistente?.conjuracao_circulo),
+    'fonte-classes': Boolean(magiaExistente?.fonte || magiaExistente?.classes?.length)
+  };
+
   abrirModal(magiaExistente ? 'Editar Magia Personalizada' : 'Magia Personalizada', `
     <div class="form-group">
       <label class="form-label" for="mc-nome">Nome</label>
@@ -1529,31 +1549,45 @@ export async function mostrarFormMagiaCustom(indiceEdicao = null) {
       </label>
       <div id="mc-sempre-preparada-explicacao" style="font-size:0.7rem;color:var(--text-muted)"></div>
     </div>
-    <div class="form-group">
-      <label class="form-label" for="mc-desc">Descrição</label>
-      <textarea class="form-textarea" id="mc-desc" rows="4" placeholder="Descrição da magia..."></textarea>
-    </div>
-    <div class="form-group">
-      <label class="form-label" for="mc-dano">Dano / Efeito</label>
-      <input type="text" class="form-input" id="mc-dano" placeholder="Ex: 3d6 fogo">
-    </div>
-    <div class="form-group">
-      <label class="form-label" for="mc-circulo-superior">Círculo superior (opcional)</label>
-      <textarea class="form-textarea" id="mc-circulo-superior" rows="2" placeholder="Ex.: O dano aumenta em 1d6 para cada círculo acima do 1º."></textarea>
-      <div style="font-size:0.7rem;color:var(--text-muted)">Aparece na descrição como "Usando um Espaço de Magia de Círculo Superior." (truque: escreva a frase completa).</div>
-    </div>
-    <div class="form-group">
-      <label class="form-label" for="mc-fonte">Fonte (livro, opcional)</label>
-      <input type="text" class="form-input" id="mc-fonte" maxlength="40" placeholder="Ex.: Xanathar, Homebrew">
-    </div>
-    <div class="form-group">
-      <label class="form-label">Classes com acesso (opcional)</label>
-      <div id="mc-classes" style="display:flex;gap:10px;flex-wrap:wrap">
-        ${CLASSES_CONJURADORAS.map(c => `<label><input type="checkbox" data-mc-classe="${c}"> ${c}</label>`).join('')}
+    <details class="mc-secao ic-secao" data-mc-secao="descricao" data-details-id="mc-secao-descricao"${abreSecaoMc.descricao ? ' open' : ''}>
+      <summary>Descrição e Dano / Efeito</summary>
+      <div class="form-group">
+        <label class="form-label" for="mc-desc">Descrição</label>
+        <textarea class="form-textarea" id="mc-desc" rows="4" placeholder="Descrição da magia..."></textarea>
       </div>
-      <div style="font-size:0.7rem;color:var(--text-muted)">Nenhuma marcada = todas as classes. Marque para a magia aparecer só nas listas dessas classes.</div>
-    </div>
-  `, `<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button><button class="btn btn-primary" id="btn-salvar-mc">${magiaExistente ? 'Salvar Alterações' : 'Adicionar'}</button>`);
+      <div class="form-group">
+        <label class="form-label" for="mc-dano">Dano / Efeito</label>
+        <input type="text" class="form-input" id="mc-dano" placeholder="Ex: 3d6 fogo">
+      </div>
+    </details>
+    <details class="mc-secao ic-secao" data-mc-secao="textos-extras" data-details-id="mc-secao-textos-extras"${abreSecaoMc['textos-extras'] ? ' open' : ''}>
+      <summary>Círculo superior e Magia de Círculo</summary>
+      <div class="form-group">
+        <label class="form-label" for="mc-circulo-superior">Círculo superior (opcional)</label>
+        <textarea class="form-textarea" id="mc-circulo-superior" rows="2" placeholder="Ex.: O dano aumenta em 1d6 para cada círculo acima do 1º."></textarea>
+        <div style="font-size:0.7rem;color:var(--text-muted)">Aparece na descrição como "Usando um Espaço de Magia de Círculo Superior." (truque: escreva a frase completa).</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mc-conjuracao-circulo">Conjurando como Magia de Círculo (opcional)</label>
+        <textarea class="form-textarea" id="mc-conjuracao-circulo" rows="2" placeholder="Ex.: Cada conjurador extra soma 1d6 ao dano."></textarea>
+        <div style="font-size:0.7rem;color:var(--text-muted)">Aparece na descrição como "Conjurando como Magia de Círculo." (Heróis de Faerûn).</div>
+      </div>
+    </details>
+    <details class="mc-secao ic-secao" data-mc-secao="fonte-classes" data-details-id="mc-secao-fonte-classes"${abreSecaoMc['fonte-classes'] ? ' open' : ''}>
+      <summary>Fonte e Classes com acesso</summary>
+      <div class="form-group">
+        <label class="form-label" for="mc-fonte">Fonte (livro, opcional)</label>
+        <input type="text" class="form-input" id="mc-fonte" maxlength="40" placeholder="Ex.: Xanathar, Homebrew">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Classes com acesso (opcional)</label>
+        <div id="mc-classes" style="display:flex;gap:10px;flex-wrap:wrap">
+          ${CLASSES_CONJURADORAS.map(c => `<label><input type="checkbox" data-mc-classe="${c}"> ${c}</label>`).join('')}
+        </div>
+        <div style="font-size:0.7rem;color:var(--text-muted)">Nenhuma marcada = todas as classes. Marque para a magia aparecer só nas listas dessas classes.</div>
+      </div>
+    </details>
+  `,`<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button><button class="btn btn-primary" id="btn-salvar-mc">${magiaExistente ? 'Salvar Alterações' : 'Adicionar'}</button>`);
 
   const alternarPersonalizado = (selectId, campoId) => {
     const select = document.getElementById(selectId);
@@ -1628,6 +1662,7 @@ export async function mostrarFormMagiaCustom(indiceEdicao = null) {
     document.getElementById('mc-desc').value = magiaExistente.descricao || '';
     document.getElementById('mc-dano').value = magiaExistente.dano || '';
     document.getElementById('mc-circulo-superior').value = typeof magiaExistente.circulo_superior === 'string' ? magiaExistente.circulo_superior : '';
+    document.getElementById('mc-conjuracao-circulo').value = typeof magiaExistente.conjuracao_circulo === 'string' ? magiaExistente.conjuracao_circulo : '';
     document.getElementById('mc-fonte').value = typeof magiaExistente.fonte === 'string' ? magiaExistente.fonte : '';
     const classesExistentes = Array.isArray(magiaExistente.classes) ? magiaExistente.classes : [];
     document.querySelectorAll('[data-mc-classe]').forEach(cb => { cb.checked = classesExistentes.includes(cb.dataset.mcClasse); });
@@ -1718,6 +1753,7 @@ export async function mostrarFormMagiaCustom(indiceEdicao = null) {
     const semprePreparadaMarcada = document.getElementById('mc-sempre-preparada')?.checked !== false;
     if (!char.magias_customizadas) char.magias_customizadas = [];
     const circuloSuperior = document.getElementById('mc-circulo-superior')?.value?.trim() || '';
+    const conjuracaoCirculo = document.getElementById('mc-conjuracao-circulo')?.value?.trim() || '';
     const fonte = document.getElementById('mc-fonte')?.value?.trim().slice(0, 40) || '';
     const classesMarcadas = [...document.querySelectorAll('[data-mc-classe]:checked')].map(cb => cb.dataset.mcClasse);
     const magiaSalva = {
@@ -1740,6 +1776,7 @@ export async function mostrarFormMagiaCustom(indiceEdicao = null) {
       ...(!semprePreparadaMarcada ? { sempre_preparada: false } : {}),
       // Issues #98/#111/#123: campos opcionais, gravados só quando preenchidos.
       ...(circuloSuperior ? { circulo_superior: circuloSuperior } : {}),
+      ...(conjuracaoCirculo ? { conjuracao_circulo: conjuracaoCirculo } : {}),
       ...(fonte ? { fonte } : {}),
       ...(classesMarcadas.length ? { classes: classesMarcadas } : {}),
     };
@@ -2291,7 +2328,7 @@ export async function abrirPreenchimentoSlotMagia(tipo = 'magia') {
             <span>${magia.componentes}</span> <span>${magia.duracao}</span>
           </div>
           <div class="md-content">${mdParaHtml(textoComQuadrados(magia.descricao))}</div>
-          ${magia.circulo_superior ? `<div class="info-box info mt-1"><div class="md-content">${circuloSuperiorHtml(magia.circulo_superior, circ)}</div></div>` : ''}
+          ${blocosCirculoMagiaHtml(magia, circ)}
           ${classesDaMagiaHtml(magia.classes)}
         `, '<button class="btn btn-primary" onclick="fecharModal()">Fechar</button>');
       });
@@ -2563,7 +2600,7 @@ export async function mostrarTrocaMagiaConhecida(callbackPosTroca = null, opcoes
             <span>${escHtml(magia.componentes)}</span> <span>${escHtml(magia.duracao)}</span>
           </div>
           <div class="md-content">${mdParaHtml(textoComQuadrados(magia.descricao))}</div>
-          ${magia.circulo_superior ? `<div class="info-box info mt-1"><div class="md-content">${circuloSuperiorHtml(magia.circulo_superior, circ)}</div></div>` : ''}
+          ${blocosCirculoMagiaHtml(magia, circ)}
           ${classesDaMagiaHtml(magia.classes)}
         `, '<button class="btn btn-primary" onclick="fecharModal()">Fechar</button>');
       });

@@ -974,6 +974,34 @@ export function circuloSuperiorHtml(texto, circulo) {
   return corpo.startsWith('<p>') ? `<p>${rotulo}${corpo.slice(3)}` : rotulo + corpo;
 }
 
+/**
+ * HTML do bloco "Conjurando como Magia de Círculo." (Heróis de Faerûn) de uma
+ * magia personalizada: rótulo em negrito e o texto (mdParaHtml já escapa).
+ * @param {string} texto Campo `conjuracao_circulo` da magia.
+ * @returns {string} HTML interno do bloco (vazio sem texto).
+ */
+export function conjuracaoCirculoHtml(texto) {
+  const t = typeof texto === 'string' ? textoComQuadrados(texto.trim()) : '';
+  if (!t) return '';
+  const corpo = mdParaHtml(t);
+  const rotulo = '<strong>Conjurando como Magia de Círculo.</strong> ';
+  return corpo.startsWith('<p>') ? `<p>${rotulo}${corpo.slice(3)}` : rotulo + corpo;
+}
+
+/**
+ * HTML dos blocos de círculo superior e de conjuração como magia de círculo de uma magia, cada um só quando
+ * o campo existe. `margem` (px) troca a classe mt-1 por margin-top inline; `impressao` usa o bloco da ficha impressa.
+ */
+export function blocosCirculoMagiaHtml(magia, circulo, { margem = null, impressao = false } = {}) {
+  const envolver = (interno) => {
+    if (impressao) return `<div class="print-spell-upcast">${interno}</div>`;
+    const caixa = margem === null ? 'class="info-box info mt-1"' : `class="info-box info" style="margin-top:${margem}px"`;
+    return `<div ${caixa}><div class="md-content">${interno}</div></div>`;
+  };
+  return (magia?.circulo_superior ? envolver(circuloSuperiorHtml(magia.circulo_superior, circulo)) : '')
+    + (magia?.conjuracao_circulo ? envolver(conjuracaoCirculoHtml(magia.conjuracao_circulo)) : '');
+}
+
 /** Converte markdown básico para HTML */
 export function mdParaHtml(texto) {
   if (!texto) return '';

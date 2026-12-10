@@ -14,6 +14,10 @@ import { achatarMagiasClasse, badgesMagiaRapidos, conjurarSemEspaco } from '../m
 import { abrirModalIniciadoEmMagiaFicha, sincronizarTalentosInvocacoes } from '../talentos.js';
 import { gastarDadosVida, nivelNa, reservasDadosVida, temClasse } from '../../regras-multiclasse.js';
 import { dadosDe } from '../contexto-classe.js';
+import { montarSeletor } from '../../ui-opcoes.js';
+import { carregarDadosEquipSheet } from '../../itens-seletor.js';
+import { ehArmaDeAtaque } from '../../regras-ataque.js';
+import { ORIGEM_PACTO_LAMINA, TIPOS_DANO_PACTO, armaDoPacto, armaEhMagica, conjurarArmaPacto, encerrarVinculoPacto, vincularArmaPacto } from '../../regras-pacto-lamina.js';
 // recuperarUmEspaco/reservasDeEspacos/restaurarEspacosDePacto (Tarefa 4,
 // sub-projeto 4, Ruling 11): os dois pontos deste arquivo que liam
 // `char.espacos_magia[circulo]` direto, na forma antiga, passam a ler pelo
@@ -858,6 +862,104 @@ function avaliarPrerequisitoInvocacaoBruxoComSel(prerequisito, selSet) {
   return { ok, motivo: motivos.join(', ') };
 }
 
+/** Encerra o vínculo da arma do Pacto da Lâmina (a conjurada some do inventário) e atualiza a ficha. */
+export function encerrarVinculoArmaPacto() {
+  if (!temClasse(char, 'Bruxo') || !armaDoPacto(char)) return;
+  const desfeita = encerrarVinculoPacto(char);
+  salvar();
+  renderFichaCompleta();
+  if (desfeita) toast('Arma conjurada desfeita.', 'info');
+}
+
+/**
+ * Popup da arma do Pacto da Lâmina: cards das armas mágicas corpo a corpo do inventário (vincular) ou do
+ * catálogo Simples e Marcial (conjurar), mais o tipo de dano. Confirmar grava e redesenha a ficha.
+ */
+export async function abrirModalArmaPacto() {
+  if (!temClasse(char, 'Bruxo')) return;
+  const estado = getEstadoRecursosBruxo();
+  if (!estado || !estado.pactos.includes('Pacto da Lâmina')) return;
+  const dadosEquip = await carregarDadosEquipSheet();
+  const catalogo = (dadosEquip.armas || []).filter(a => /corpo a corpo/i.test(a.categoria || ''));
+  const resumoArma = (d) => `${d?.dano || '—'} | ${d?.propriedades || '—'}`;
+
+  const atual = armaDoPacto(char);
+  let modo = 'vincular';
+  let selecionada = atual ? String(char.inventario.indexOf(atual)) : null;
+  let tipoDano = atual?.dados?.tipo_dano_pacto || '';
+
+  /** Opções do seletor conforme o modo: armas corpo a corpo do inventário ou do catálogo. */
+  const opcoesDoModo = () => (modo === 'vincular'
+    ? char.inventario
+      .map((item, idx) => ({ item, idx }))
+      .filter(({ item }) => ehArmaDeAtaque(item) && armaEhMagica(item) && item.dados && !/dist/i.test(item.dados.categoria || ''))
+      .map(({ item, idx }) => ({ id: String(idx), nome: item.nome, resumo: resumoArma(item.dados) }))
+    : catalogo.map(a => ({
+      id: a.nome, nome: a.nome, resumo: resumoArma(a),
+      tags: [/marciai/i.test(a.categoria) ? 'Marcial' : 'Simples'],
+    })));
+
+  /** Redesenha o corpo do popup: botão de modo, lista de cards e cards do tipo de dano. */
+  const desenhar = () => {
+    const corpo = document.getElementById('pacto-lamina-corpo');
+    if (!corpo) return;
+    const danos = [{ id: '', nome: 'Normal' }, ...TIPOS_DANO_PACTO.map(t => ({ id: t, nome: t }))];
+    corpo.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px">
+        <strong style="font-size:0.8rem">${modo === 'vincular' ? 'Vincular uma arma mágica do inventário' : 'Conjurar uma arma'}</strong>
+        ${modo === 'vincular'
+    ? '<button class="btn btn-sm btn-secondary" data-pacto-lamina-acao="conjurar">Conjurar arma</button>'
+    : '<button class="btn btn-sm btn-secondary" data-pacto-lamina-acao="vincular">Voltar ao inventário</button>'}
+      </div>
+      ${modo === 'vincular' && !opcoesDoModo().length ? '<div class="text-muted" data-pacto-lamina-vazio style="font-size:0.75rem;margin-bottom:6px">Nenhuma arma mágica corpo a corpo no inventário. Use "Conjurar arma" ou adicione uma arma mágica ao inventário.</div>' : ''}
+      <div id="pacto-lamina-lista"></div>
+      <div class="section-divider"><span>Tipo de dano</span></div>
+      <div class="opcao-grid densa">
+        ${danos.map(d => `<div class="opcao-card ${d.id === tipoDano ? 'selecionada' : ''}" data-pacto-dano="${escHtml(d.id)}" style="cursor:pointer"><span class="opcao-check"></span><div class="opcao-nome" style="font-size:0.75rem">${escHtml(d.nome)}</div></div>`).join('')}
+      </div>`;
+    montarSeletor(document.getElementById('pacto-lamina-lista'), {
+      opcoes: opcoesDoModo(),
+      selecionadas: selecionada ? [selecionada] : [],
+      max: 1,
+      busca: modo === 'conjurar',
+      aoMudar: (ids) => { selecionada = ids[0] || null; },
+    });
+    corpo.querySelector('[data-pacto-lamina-acao="conjurar"]')?.addEventListener('click', () => { modo = 'conjurar'; selecionada = null; desenhar(); });
+    corpo.querySelector('[data-pacto-lamina-acao="vincular"]')?.addEventListener('click', () => { modo = 'vincular'; selecionada = null; desenhar(); });
+    corpo.querySelectorAll('[data-pacto-dano]').forEach(card => card.addEventListener('click', () => {
+      tipoDano = card.dataset.pactoDano;
+      corpo.querySelectorAll('[data-pacto-dano]').forEach(c => c.classList.toggle('selecionada', c === card));
+    }));
+  };
+
+  abrirModal('Arma do Pacto', '<div id="pacto-lamina-corpo"></div>',
+    '<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button><button class="btn btn-primary" id="btn-confirmar-arma-pacto">Confirmar</button>');
+  desenhar();
+
+  document.getElementById('btn-confirmar-arma-pacto')?.addEventListener('click', () => {
+    if (!selecionada) { toast('Escolha uma arma.', 'error'); return; }
+    let item = null;
+    const anterior = armaDoPacto(char);
+    const anteriorConjurada = anterior?.origem?.tipo === ORIGEM_PACTO_LAMINA;
+    if (modo === 'vincular') {
+      item = char.inventario[Number(selecionada)];
+      if (!vincularArmaPacto(char, item)) { toast('Só uma arma mágica pode ser vinculada.', 'error'); return; }
+    } else {
+      const arma = catalogo.find(a => a.nome === selecionada);
+      if (!arma) return;
+      item = conjurarArmaPacto(char, arma);
+    }
+    if (!item) return;
+    if (tipoDano) item.dados.tipo_dano_pacto = tipoDano;
+    else delete item.dados.tipo_dano_pacto;
+    salvar();
+    window.fecharModal();
+    renderFichaCompleta();
+    if (anteriorConjurada && anterior !== item) toast('Arma conjurada desfeita.', 'info');
+    if (modo === 'conjurar' && !item.equipado) toast('Sem mãos livres: a arma conjurada ficou desequipada.', 'info');
+  });
+}
+
 // Renderiza a secao de Dadivas do Pacto dentro da area de magias (somente Bruxo)
 export function renderSecaoPactoBruxo() {
   if (!temClasse(char, 'Bruxo')) return '';
@@ -890,11 +992,20 @@ export function renderSecaoPactoBruxo() {
   }
 
   if (pactos.includes('Pacto da Lâmina')) {
+    const armaPacto = armaDoPacto(char);
+    const tipoDanoPacto = armaPacto?.dados?.tipo_dano_pacto;
     html += `
       <div class="magia-item magia-dominio" data-pacto-dadivas="Pacto da Lâmina" style="border-left:3px solid var(--secondary)">
-        <div>
-          <div class="magia-nome"><span class="badge-dominio">&#9733;</span> Arma de Pacto</div>
-          <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">Pacto da Lamina</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+          <div>
+            <div class="magia-nome"><span class="badge-dominio">&#9733;</span> Arma de Pacto</div>
+            <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">Pacto da Lamina</div>
+            <div style="font-size:0.72rem;margin-top:2px" data-arma-pacto-atual>Arma do pacto: ${armaPacto ? `<strong>${escHtml(armaPacto.nome)}</strong>${tipoDanoPacto ? ` (dano ${escHtml(tipoDanoPacto)})` : ''}` : 'nenhuma'}</div>
+          </div>
+          <div class="no-print" style="display:flex;gap:4px">
+            <button class="btn btn-sm btn-secondary" data-pacto-lamina-acao="abrir">Arma do pacto</button>
+            ${armaPacto ? '<button class="btn btn-sm btn-secondary" data-pacto-lamina-acao="encerrar">Encerrar vínculo</button>' : ''}
+          </div>
         </div>
         <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px">
           <strong>Ação Bônus:</strong> Conjurar arma Corpo a Corpo (Simples ou Marcial) ou vincular-se a uma arma mágica.

@@ -3,10 +3,11 @@
 // inventário e pela seção Ataques, para os dois mostrarem o mesmo número.
 // ============================================================
 import { atributoEfetivo } from '../regras-atributos.js';
-import { bonusProficiencia, calcMod } from '../utils.js';
+import { bonusProficiencia, calcMod, escHtml } from '../utils.js';
 import { modAtaqueArmaArtifice } from '../regras-artifice.js';
 import { efeitosDaArma } from '../regras-itens-magicos.js';
 import { ATRIBUTOS_MODIFICADOR, atributoPadraoArma, atributoExplicito, danoBaseEmpunhado, danoVersatil } from '../regras-ataque.js';
+import { armaPactoAtiva, atributoArmaPacto, danoComTipoPacto } from '../regras-pacto-lamina.js';
 import { bonusDanoCancaoVitoria } from '../regras-lamina-cantante.js';
 import { maldicaoAtiva, bonusDanoMaldicao } from '../regras-lamina-maldita.js';
 import { getEstadoFuria } from './classes/barbaro.js';
@@ -38,11 +39,14 @@ export function calcularAtaqueItem(item) {
   const cat = (item.dados.categoria || '').toLowerCase();
   const isDistancia = cat.includes('dist');
 
-  const atributo = atributoExplicito(item) || atributoPadraoEfetivoArma(item);
+  // Arma do Pacto da Lâmina: Carisma quando supera o atributo padrão; o atributo escolhido pelo jogador prevalece.
+  const padraoArma = atributoPadraoEfetivoArma(item);
+  const atributo = atributoExplicito(item)
+    || (armaPactoAtiva(char, item) ? atributoArmaPacto(char, item, padraoArma) : padraoArma);
   const modAtq = calcMod(atributoEfetivo(char, atributo));
   const usaForcaNoAtaque = atributo === 'forca';
 
-  const temProf = sheetTemProfArma({ nome: item.dados.nome_base || item.nome, categoria: item.dados.categoria, dano: item.dados.dano, propriedades: item.dados.propriedades || '', maestria: item.dados.maestria });
+  const temProf = sheetTemProfArma({ nome: item.dados.nome_base || item.nome, categoria: item.dados.categoria, dano: item.dados.dano, propriedades: item.dados.propriedades || '', maestria: item.dados.maestria, arma_pacto: armaPactoAtiva(char, item) });
   // Bônus mágico da própria arma (acervo ou customizado), sintonizada quando exige: entra no ataque e no dano.
   const magiaArma = efeitosDaArma(item);
   const passivos = passivosTalentosCache || {};
@@ -82,6 +86,8 @@ export function calcularAtaqueItem(item) {
         : danoBase;
     }
   }
+  // Arma do pacto: o tipo de dano escolhido troca o tipo no texto do dano.
+  if (armaPactoAtiva(char, item)) danoExibicao = danoComTipoPacto(danoExibicao, item.dados.tipo_dano_pacto);
   return { modAtq, usaForcaNoAtaque, isDistancia, props, passivos, bonusAtq, magiaArma, danoExibicao, temDano, atributo };
 }
 
@@ -93,6 +99,13 @@ export function htmlSeloAtributoArma(calc) {
   const a = ATRIBUTOS_MODIFICADOR.find(x => x.id === calc?.atributo);
   if (!a) return '';
   return `<span class="badge badge-secondary" data-selo-atributo="${a.id}" title="Atributo do modificador: ${a.nome}" style="font-size:0.65rem">${a.sigla}</span>`;
+}
+
+/** Selo "Arma do pacto" da arma vinculada ao Pacto da Lâmina; mostra o tipo de dano escolhido no título. */
+export function htmlSeloArmaPacto(item) {
+  const tipo = item?.dados?.tipo_dano_pacto;
+  const titulo = tipo ? `Arma do Pacto da Lâmina (dano ${tipo})` : 'Arma do Pacto da Lâmina';
+  return `<span class="badge badge-secondary" data-selo-arma-pacto title="${escHtml(titulo)}" style="font-size:0.6rem">Arma do pacto</span>`;
 }
 
 /**

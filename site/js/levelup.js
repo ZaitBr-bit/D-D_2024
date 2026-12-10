@@ -6,6 +6,7 @@ import { getClasse, getEspecies, getIndiceMagias, getTalentos, getMagiasRituais,
 import { getTruquesFixosSubclasse, getTruquesFixosAcumulados } from './regras-conjuracao-subclasse.js';
 import { calcMod, bonusProficiencia, getEspacosMagia, getTruquesConhecidos, getMagiaPreparadas, semAcento } from './utils.js';
 import { aplicarDeltaSistema, garantirEstadoEdicoes } from './ficha-edicoes.js';
+import { fotografarConcessoes, registrarConcessao } from './regras-talento-concessoes.js';
 import { aplicarEfeitoTalento, validarEscolhasTalento, INSTRUMENTOS_MUSICAIS, ritualBonusPendente } from './regras-cobertura.js';
 import { contextoDeSubida, pvGanhoAoSubir } from './regras-multiclasse-progressao.js';
 import { classesDe, migrarParaMulticlasse, nivelNa, sincronizarEspelhos, subclasseDe, temClasse } from './regras-multiclasse.js';
@@ -278,6 +279,7 @@ export function registrarDadivaEpicaLegada(personagem, opcoes, dadosTalentos) {
   }
 
   // O ajuste de PV pela Constituição acompanha o aumento de atributo da dádiva.
+  const antesConcessaoDadiva = fotografarConcessoes(personagem);
   const resultadoAumento = comAjustePvPorCon(personagem, () => {
     if (talento.nome === 'Aumento no Valor de Atributo') {
       for (const [atributo, valor] of Object.entries(opcoes.aumentos_atributo)) {
@@ -308,6 +310,7 @@ export function registrarDadivaEpicaLegada(personagem, opcoes, dadosTalentos) {
     if (!personagem.talentos_parametros) personagem.talentos_parametros = {};
     personagem.talentos_parametros.dadiva_resistencia_energia = [...opcoes.dadiva_resistencia_energia];
   }
+  registrarConcessao(personagem, talento.nome, antesConcessaoDadiva);
   if (!personagem.escolhas_classe) personagem.escolhas_classe = {};
   personagem.escolhas_classe.dadiva_epica_nivel_19 = talento.nome;
   return { sucesso: true, talento: talento.nome };
@@ -494,10 +497,12 @@ export function exigeEspecializacaoGuardiao(classe, nivel) {
 }
 
 /**
- * Verifica se o nível exige escolha de Estilo de Luta (Guardião nv2, Paladino nv2)
+ * Verifica se o nível exige escolha de Estilo de Luta (Guardião nv2, Paladino nv2,
+ * Guerreiro nv1 — este só passa por aqui ao entrar na classe por multiclasse).
  */
 export function exigeEstiloLuta(classe, nivel) {
-  return (classe === 'Guardião' || classe === 'Paladino') && nivel === 2;
+  return ((classe === 'Guardião' || classe === 'Paladino') && nivel === 2)
+    || (classe === 'Guerreiro' && nivel === 1);
 }
 
 /**
@@ -626,7 +631,7 @@ function recortarBlocoDaOpcao(descricao, opcao) {
  * Extrai magias sempre preparadas de tabelas markdown no nível alvo.
  * Ex.: | 5 | *Passo Nebuloso* |
  */
-function extrairMagiasSemprePreparadasTabela(descricao, nivelAlvo, opcaoEscolhida) {
+export function extrairMagiasSemprePreparadasTabela(descricao, nivelAlvo, opcaoEscolhida) {
   if (!descricao || !nivelAlvo) return [];
   // Caracteristica com MAIS DE UMA tabela de nivel oferece tabelas
   // ALTERNATIVAS (Magias do Circulo da Terra tem quatro, uma por terreno) e
@@ -635,12 +640,14 @@ function extrairMagiasSemprePreparadasTabela(descricao, nivelAlvo, opcaoEscolhid
   // quatro entregaria 12 magias no nivel 3 onde o livro concede 3,
   // misturando terrenos que o personagem nunca escolheu.
   const cabecalhos = descricao.match(/\|[^|\n]*[Nn][íi]vel[^|\n]*\|/g) || [];
+  // O recorte da tabela do terreno perde a palavra "preparad" do texto da característica; a checagem usa o texto completo.
+  const textoCompleto = descricao.toLowerCase();
   if (cabecalhos.length > 1) {
     if (!opcaoEscolhida) return [];
     descricao = recortarBlocoDaOpcao(descricao, opcaoEscolhida);
     if (!descricao) return [];
   }
-  const texto = descricao.toLowerCase();
+  const texto = cabecalhos.length > 1 ? textoCompleto : descricao.toLowerCase();
   // A palavra "sempre" NAO e o invariante da concessao -- varias frases do
   // livro concedem sem ela ("voce tem a lista de magias preparadas",
   // Circulo da Lua/do Mar/Vigilante das Sombras), e outras a usam para
@@ -1124,6 +1131,53 @@ export async function obterMagiasAutomaticasDoPersonagem(personagem) {
 }
 
 /**
+ * Troca o terreno do Círculo da Terra: remove as magias `origem: 'sempre'` de Druida
+ * que só o terreno antigo dava e concede as do novo; as demais magias não mudam.
+ *
+ * @returns {Promise<{removidas: string[], adicionadas: string[]}>} nomes afetados.
+ */
+export async function trocarTerrenoCirculoTerra(personagem, terreno) {
+  const nivel = nivelNa(personagem, 'Druida');
+  const subclasse = subclasseDe(personagem, 'Druida');
+  const antigo = personagem.escolhas_classe?.circulo_terra_terreno;
+  const doTerreno = async (t) => (t ? await obterTodasMagiasSemprePreparadas('Druida', subclasse, nivel, t) : []);
+  const magiasAntigas = await doTerreno(antigo);
+  const magiasNovas = await doTerreno(terreno);
+  const nomesAntigos = new Set(magiasAntigas.map(m => m.nome));
+  const nomesNovos = new Set(magiasNovas.map(m => m.nome));
+
+  const removidas = [];
+  for (const campo of ['magias_preparadas', 'magias_conhecidas']) {
+    if (!personagem[campo]) continue;
+    personagem[campo] = personagem[campo].filter(m => {
+      const ehSempreDeDruida = m.origem === 'sempre' && (typeof m.classe !== 'string' || m.classe === 'Druida');
+      if (!ehSempreDeDruida || !nomesAntigos.has(m.nome) || nomesNovos.has(m.nome)) return true;
+      // Magia que o jogador já tinha preparado à mão volta a ser comum em vez de sair da lista.
+      if (m.preparada_manual === true) {
+        delete m.origem;
+        delete m.preparada_manual;
+        return true;
+      }
+      removidas.push(m.nome);
+      return false;
+    });
+  }
+
+  if (!personagem.escolhas_classe) personagem.escolhas_classe = {};
+  personagem.escolhas_classe.circulo_terra_terreno = terreno;
+
+  const adicionadas = [];
+  if (!personagem.magias_preparadas) personagem.magias_preparadas = [];
+  if (!personagem.magias_conhecidas) personagem.magias_conhecidas = [];
+  for (const magia of magiasNovas) {
+    const lista = magia.circulo === 0 ? personagem.magias_conhecidas : personagem.magias_preparadas;
+    if (!lista.some(m => m.nome === magia.nome && m.origem === 'sempre')) adicionadas.push(magia.nome);
+    _concederMagiaAutomatica(lista, magia, 'sempre', 'Druida');
+  }
+  return { removidas, adicionadas };
+}
+
+/**
  * Issue #61: concessões de CADA classe do personagem, até o nível dele
  * nela, como Map<classe, Set<nome>> -- magias de domínio, sempre preparadas
  * e truques fixos de subclasse. Alimenta classeDaMagiaConcedida
@@ -1174,6 +1228,8 @@ export function _concederMagiaAutomatica(lista, magia, origem, classe = null) {
   const { gratisSemEspaco, ...dadosMagia } = magia;
   const existente = lista.find(m => m.nome === dadosMagia.nome);
   if (existente) {
+    // Entrada preparada à mão (sem origem automática) leva a marca para a troca de terreno devolvê-la à lista comum.
+    if (origem === 'sempre' && (!existente.origem || existente.origem === 'manual')) existente.preparada_manual = true;
     existente.origem = origem;
     existente.circulo = dadosMagia.circulo;
     if (gratisSemEspaco) existente.gratis_usado = false;
@@ -2488,6 +2544,9 @@ export async function subirDeNivel(personagem, opcoes = {}) {
     _concederMagiaAutomatica(personagem.magias_preparadas, magiaLegadoEspecie, 'especie_legado');
   }
 
+  // Fotografia antes dos aumentos de atributo, para o registro do talento (#161) incluí-los.
+  const antesConcessaoTalento = (ganhaAumentoAtributo && opcoes.talento) ? fotografarConcessoes(personagem) : null;
+
   // Aplicar aumentos de atributo
   if (ganhaAumentoAtributo && opcoes.aumentos_atributo) {
     for (const [atributo, valor] of Object.entries(opcoes.aumentos_atributo)) {
@@ -2760,6 +2819,7 @@ export async function subirDeNivel(personagem, opcoes = {}) {
         }
       }
     }
+    registrarConcessao(personagem, opcoes.talento, antesConcessaoTalento);
   }
 
   // CRESCIMENTO DO CONJURADOR RITUALISTA -- fora do bloco de aquisicao do
@@ -2819,11 +2879,17 @@ export async function subirDeNivel(personagem, opcoes = {}) {
     }
   }
 
-  // Aplicar Estilo de Luta (Guardião/Paladino nível 2)
+  // Aplicar Estilo de Luta (Guardião/Paladino nível 2, Guerreiro nível 1 por multiclasse).
+  // Entra ao lado do estilo de outra classe, que não pode ser apagado (#159).
   let estiloLutaAplicado = null;
   if (exigeEstiloLutaNivel && opcoes.estilo_luta) {
     if (!personagem.escolhas_classe) personagem.escolhas_classe = {};
-    personagem.escolhas_classe.estilo_luta = [opcoes.estilo_luta];
+    const atuais = Array.isArray(personagem.escolhas_classe.estilo_luta)
+      ? personagem.escolhas_classe.estilo_luta
+      : [personagem.escolhas_classe.estilo_luta].filter(Boolean);
+    personagem.escolhas_classe.estilo_luta = atuais.includes(opcoes.estilo_luta)
+      ? atuais
+      : [...atuais, opcoes.estilo_luta];
     estiloLutaAplicado = opcoes.estilo_luta;
   }
 

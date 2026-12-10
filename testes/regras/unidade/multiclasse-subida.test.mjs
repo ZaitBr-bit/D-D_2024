@@ -456,11 +456,25 @@ test('subida: troca de Estilo de Luta do Guerreiro só é opcional A PARTIR do n
   // INCOMPLETA (só "de", sem "para") não pode travar a subida. Se o site
   // lesse o nível TOTAL (6, aqui) em vez do na-classe (1), o gate
   // (`nivel>=2`) ficaria verdadeiro e a troca incompleta bloquearia.
+  // O Estilo de Luta do nível 1 (#159) vai preenchido: a medição é só a troca.
   const p = await personagemMulticlasse([{ classe: 'Mago', nivel: 5 }]);
   const r = await levelup.subirDeNivel(p,
-    { ignorar_xp: true, classe: 'Guerreiro', estilo_luta_trocar_de: 'Duelismo' });
+    { ignorar_xp: true, classe: 'Guerreiro', estilo_luta: 'Defensivo', estilo_luta_trocar_de: 'Duelismo' });
   assert.equal(r.sucesso, true,
     `1º nível de Guerreiro não pode pedir a troca de Estilo de Luta: ${JSON.stringify(r)}`);
+});
+
+test('subida: entrar em Guerreiro por multiclasse exige o Estilo de Luta e preserva o de outra classe (#159)', async () => {
+  const { levelup } = mods;
+  const semEstilo = await personagemMulticlasse([{ classe: 'Mago', nivel: 5 }]);
+  const pend = await levelup.subirDeNivel(semEstilo, { ignorar_xp: true, classe: 'Guerreiro' });
+  assert.equal(pend.tipo_pendencia, 'estilo_luta');
+
+  const paladino = await personagemMulticlasse([{ classe: 'Paladino', nivel: 2 }]);
+  paladino.escolhas_classe = { estilo_luta: ['Duelismo'] };
+  const r = await levelup.subirDeNivel(paladino, { ignorar_xp: true, classe: 'Guerreiro', estilo_luta: 'Defensivo' });
+  assert.equal(r.sucesso, true, JSON.stringify(r));
+  assert.deepEqual(paladino.escolhas_classe.estilo_luta, ['Duelismo', 'Defensivo']);
 });
 
 test('subida: características do nível NA CLASSE (Ladino 5->6 = "Especialista", não as do total)', async () => {

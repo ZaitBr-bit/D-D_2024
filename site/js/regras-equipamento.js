@@ -31,6 +31,8 @@ export function temProficienciaArma(personagem, arma, catalogo = null) {
   // As categorias vem da UNIAO das classes da ficha (livro:2051), nao do
   // espelho `personagem.classe`. Num Mago 5/Guerreiro 1 o espelho aponta
   // para o Mago e o Guerreiro nao concedia arma nenhuma.
+  // Arma do Pacto da Lâmina: proficiência concedida pelo vínculo (livro, Pacto da Lâmina).
+  if (arma?.arma_pacto) return true;
   const armasClasse = armasDoPersonagem(personagem);
   if (!armasClasse.length && !(personagem?.proficiencias_extra || []).length) return false;
   const cat = (arma?.categoria || '').toLowerCase();

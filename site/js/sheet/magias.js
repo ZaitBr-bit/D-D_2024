@@ -6,11 +6,12 @@
 // ============================================================
 import { atributoEfetivo } from '../regras-atributos.js';
 import { comQuadrados, textoComQuadrados } from '../regras-distancia.js';
+import { duracaoDeUmMinutoOuMais, textosMetamagia } from '../regras-metamagia.js';
 import { ATRIBUTO_NOME_PARA_KEY, CLASSES_CONJURADORAS, CLASSES_INFO } from '../dados-classes.js';
 import { getMagiasClasse, getMagiasPorCirculo } from '../db.js';
 import { consumirPergaminho, magiasDeItens, opcoesDeCusto, pagarConjuracao, rotuloConjuracao, rotuloCusto, situacaoConjuracao } from '../regras-magias-itens.js';
 import { perguntarUltimaCarga } from './ultima-carga.js';
-import { abrirModal, bonusProficiencia, calcAtaqueMagia, calcCDMagia, calcMod, escHtml, getBonusTruquesOrdem, getLimitesMagias, getMagiaPreparadas, mdParaHtml, circuloSuperiorHtml, classesDaMagiaHtml, semAcento, toast } from '../utils.js';
+import { abrirModal, bonusProficiencia, calcAtaqueMagia, calcCDMagia, calcMod, escHtml, getBonusTruquesOrdem, getLimitesMagias, getMagiaPreparadas, mdParaHtml, blocosCirculoMagiaHtml, classesDaMagiaHtml, semAcento, toast } from '../utils.js';
 import { getEstadoFuria } from './classes/barbaro.js';
 import { renderSecaoPactoBruxo, rotuloEfeitoInvocacaoTruque } from './classes/bruxo.js';
 import { interceptarConvocarFamiliar, registrarFamiliarPendente } from './familiar.js';
@@ -47,7 +48,7 @@ import { nivelNa, temClasse } from '../regras-multiclasse.js';
 // comentario de `espacos` (mais abaixo) para a limitacao conhecida da
 // leitura combinada por CIRCULO (sem distinguir fonte).
 import { gastarEspaco, recuperarUmEspaco, reservasDeEspacos } from './reservas-espacos.js';
-import { abrirModalAdicionarTalento, abrirModalEditarIniciadoEmMagia } from './talentos.js';
+import { abrirModalAdicionarTalento, abrirModalEditarIniciadoEmMagia, abrirModalRemoverTalento } from './talentos.js';
 // preparadasPorClasse (Tarefa 4 do sub-projeto "magia sabe a classe"):
 // fonte única dos três baldes desta/deOutra/semClasse -- ver o comentário
 // de renderSecaoMagias, abaixo, para o "contador honesto" que esta função
@@ -172,6 +173,7 @@ export function normalizarMagiaPersonalizada(m, indice) {
     ritual: Boolean(magia.ritual),
     // Issues #98/#111/#123: campos opcionais; ausente ou inválido = "".
     circulo_superior: typeof magia.circulo_superior === 'string' ? magia.circulo_superior : '',
+    conjuracao_circulo: typeof magia.conjuracao_circulo === 'string' ? magia.conjuracao_circulo : '',
     fonte: typeof magia.fonte === 'string' ? magia.fonte.trim().slice(0, 40) : '',
     classes: Array.isArray(magia.classes)
       ? [...new Set(magia.classes.filter(c => CLASSES_CONJURADORAS.includes(c)))]
@@ -298,14 +300,12 @@ export function renderDetalhesMagiaPersonalizada(magia) {
     .map(escHtml)
     .join(' | ');
   const dano = magia.dano ? `<div style="margin-top:6px"><strong>Dano / efeito:</strong> ${mdParaHtml(textoComQuadrados(magia.dano))}</div>` : '';
-  const upcast = magia.circulo_superior
-    ? `<div class="info-box info" style="margin-top:6px"><div class="md-content">${circuloSuperiorHtml(magia.circulo_superior, magia.circulo)}</div></div>`
-    : '';
+  const blocosCirculo = blocosCirculoMagiaHtml(magia, magia.circulo, { margem: 6 });
   return `
     ${meta ? `<div class="magia-meta" style="margin-bottom:4px">${meta}</div>` : ''}
     ${magia.descricao ? `<div class="md-content">${mdParaHtml(textoComQuadrados(magia.descricao))}</div>` : ''}
     ${dano}
-    ${upcast}
+    ${blocosCirculo}
     ${classesDaMagiaHtml(magia.classes)}
   `;
 }
@@ -1535,19 +1535,29 @@ function htmlMagiasDeItens() {
 }
 
 // Mapa unificado de magias com efeitos mecanicos quando conjuradas
-// Opcoes de Metamagia (Feiticeiro) - constante global para uso no cast engine e config
+// Opcoes de Metamagia (Feiticeiro) - constante global para uso no cast engine e config.
+// `desc` é o resumo do modal de conjuração; o texto do livro vem de `textoMetamagia` (#157/#158).
 export const OPCOES_METAMAGIA = [
-  { nome: 'Magia Acelerada', custo: 2, desc: 'Ao conjurar uma magia com tempo de 1 ação, gaste 2 PF para mudar para Ação Bônus.', validar: (info) => info && /^Ação$/i.test((info.tempo_conjuracao || '').trim()), combina: false },
-  { nome: 'Magia Agravada', custo: 2, desc: 'Ao conjurar com teste de resistência, gaste 2 PF para dar Desvantagem na salvaguarda.', validar: null, combina: false },
-  { nome: 'Magia Buscadora', custo: 1, desc: 'Jogada de ataque com magia que erra: gaste 1 PF para re-jogar (deve usar o novo resultado).', validar: null, combina: true },
-  { nome: 'Magia Cautelosa', custo: 1, desc: 'Ao conjurar com salvaguarda, gaste 1 PF e escolha criaturas = mod. Car. que passam automaticamente.', validar: null, combina: false },
-  { nome: 'Magia Distante', custo: 1, desc: 'Magia com alcance 1,5m+: gaste 1 PF para dobrar. Alcance Toque vira 9m.', validar: (info) => info && info.alcance && !/pessoal/i.test(info.alcance), combina: false },
-  { nome: 'Magia Duplicada', custo: 1, desc: 'Magia que mira apenas uma criatura e não tem auto-alcance: gaste 1 PF para mirar uma segunda.', validar: (info) => info && info.alcance && !/pessoal/i.test(info.alcance), combina: false },
-  { nome: 'Magia Persistente', custo: 1, desc: 'Ao conjurar com Concentração e duração 1 min+: gaste 1 PF, não requer Concentração por 1 min.', validar: (info) => info && /concentra/i.test(info.duracao || ''), combina: false },
-  { nome: 'Magia Potencializada', custo: 1, desc: 'Ao rolar dano de magia: gaste 1 PF para re-jogar até mod. Car. dados de dano (deve usar novos).', validar: null, combina: true },
-  { nome: 'Magia Sutil', custo: 1, desc: 'Ao conjurar: gaste 1 PF para conjurar sem componentes Verbais ou Somáticos.', validar: (info) => info && /[VS]/.test(info.componentes || 'V, S'), combina: false },
-  { nome: 'Magia Transmutada', custo: 1, desc: 'Ao conjurar com dano: gaste 1 PF para trocar tipo de dano por Ácido/Elétrico/Gélido/Ígneo/Trovejante/Venenoso.', validar: null, combina: false }
+  { nome: 'Magia Acelerada', custo: 2, desc: 'Magia de 1 ação vira Ação Bônus. Não vale se já conjurou magia de 1º círculo+ neste turno, e depois dela não pode conjurar outra de 1º círculo+.', validar: (info) => info && /^Ação$/i.test((info.tempo_conjuracao || '').trim()), combina: false },
+  { nome: 'Magia Agravada', custo: 2, desc: 'Magia que força salvaguarda: um alvo tem Desvantagem nas salvaguardas contra ela.', validar: null, combina: false },
+  { nome: 'Magia Buscadora', custo: 1, desc: 'Errou a jogada de ataque da magia: joga o d20 de novo e usa o novo resultado. Combina com outra Metamagia.', validar: null, combina: true },
+  { nome: 'Magia Cautelosa', custo: 1, desc: 'Magia que força salvaguarda: até mod. Car. criaturas (mín. 1) passam automaticamente e não sofrem dano se sofreriam metade no sucesso.', validar: null, combina: false },
+  { nome: 'Magia Distante', custo: 1, desc: 'Magia com alcance de 1,5 m ou mais: alcance dobra. Alcance Toque vira 9 m.', validar: (info) => info && info.alcance && !/pessoal/i.test(info.alcance), combina: false },
+  { nome: 'Magia Duplicada', custo: 1, desc: 'Magia que atinge uma criatura a mais em círculo superior (ex.: Enfeitiçar Pessoa): o círculo efetivo sobe 1.', validar: (info) => info && info.alcance && !/pessoal/i.test(info.alcance), combina: false },
+  { nome: 'Magia Persistente', custo: 1, desc: 'Magia com duração de 1 minuto ou mais: duração dobra (máx. 24 h). Se exigir Concentração, Vantagem nas salvaguardas para mantê-la.', validar: (info) => info && duracaoDeUmMinutoOuMais(info.duracao), combina: false },
+  { nome: 'Magia Potencializada', custo: 1, desc: 'Ao rolar dano da magia: joga de novo até mod. Car. dados de dano (mín. 1) e usa os novos. Combina com outra Metamagia.', validar: null, combina: true },
+  { nome: 'Magia Sutil', custo: 1, desc: 'Conjura sem componentes Verbais, Somáticos ou Materiais, exceto Material consumido ou com custo.', validar: (info) => info && /[VSM]/.test(info.componentes || 'V, S'), combina: false },
+  { nome: 'Magia Transmutada', custo: 1, desc: 'Magia com dano Ácido, Elétrico, Gélido, Ígneo, Trovejante ou Venenoso: troca por outro tipo da lista.', validar: null, combina: false }
 ];
+
+/**
+ * Texto do livro de uma opção de Metamagia, lido dos dados do Feiticeiro.
+ * Volta para o resumo `desc` se os dados da classe não estiverem carregados.
+ */
+export function textoMetamagia(nome) {
+  const textos = textosMetamagia(dadosDe('Feiticeiro')?.texto_completo);
+  return textos[nome] || OPCOES_METAMAGIA.find(o => o.nome === nome)?.desc || '';
+}
 
 const MAGIAS_EFEITO = {
   // --- Efeitos de CA (ja implementados) ---
@@ -1900,15 +1910,23 @@ function _aplicarEfeitoMetamagia(metaNome, nomeMagia, circ) {
 
   switch (metaNome) {
     case 'Magia Persistente': {
-      // Remover flag de concentracao do efeito da magia recem-aplicada
+      // PHB 2024: dobra a duração e dá Vantagem para manter a Concentração; a Concentração continua (#157).
       const efConc = char.efeitos_magicos.find(e => {
         const base = e.nome.replace(/ \(.*\)$/, '');
         return base === nomeMagia && e.concentracao;
       });
       if (efConc) {
-        efConc.concentracao = false;
         efConc.metamagia_persistente = true;
-        efConc.rotulo = (efConc.rotulo || '') + ' [Persistente]';
+        efConc.rotulo = (efConc.rotulo || '') + ' [Persistente: duração dobrada, Vantagem na Concentração]';
+      } else {
+        char.efeitos_magicos.push({
+          nome: `${nomeMagia} (Persistente)`,
+          tipo: 'metamagia_info',
+          concentracao: false,
+          circulo: parseInt(circ) || 0,
+          rotulo: 'Persistente: duração dobrada (máx. 24 h)',
+          temporario: true
+        });
       }
       break;
     }
@@ -2986,13 +3004,8 @@ export function setupEventosEspacosMagia() {
       const magiaEhConc = ehMagiaConcentracao(nome);
       const concAtiva = getConcentracaoAtiva();
       if (magiaEhConc && concAtiva && concAtiva !== nome) {
-        confirmar(
-          `Você já está concentrando em <strong>${escHtml(concAtiva)}</strong>. Deseja perder a concentração e conjurar <strong>${escHtml(nome)}</strong> gratuitamente?`,
-          () => {
-            removerConcentracao();
-            _executarConjuracaoGratis(entrada, nome);
-          }
-        );
+        // A concentração anterior é substituída ao aplicar o efeito da nova magia.
+        confirmarSubstituirConcentracao(concAtiva, nome, () => _executarConjuracaoGratis(entrada, nome));
         return;
       }
 
@@ -3244,7 +3257,7 @@ export function setupEventosEspacosMagia() {
               <span>${magia.duracao}</span>
             </div>
             <div class="md-content">${mdParaHtml(textoComQuadrados(magia.descricao))}</div>
-            ${magia.circulo_superior ? `<div class="info-box info" style="margin-top:4px"><div class="md-content">${circuloSuperiorHtml(magia.circulo_superior, circ)}</div></div>` : ''}
+            ${blocosCirculoMagiaHtml(magia, circ, { margem: 4 })}
             ${classesDaMagiaHtml(magia.classes)}
           `;
         }
@@ -3273,6 +3286,9 @@ export function setupEventosEspacosMagia() {
 
   // Adicionar talento manualmente
   document.getElementById('btn-add-talento')?.addEventListener('click', () => abrirModalAdicionarTalento());
+  document.querySelectorAll('[data-talento-acao="remover"]').forEach(btn => {
+    btn.addEventListener('click', () => abrirModalRemoverTalento(parseInt(btn.dataset.talentoIdx)));
+  });
   document.querySelectorAll('[data-talento-recurso]').forEach(btn => {
     btn.addEventListener('click', () => {
       const recursos = char.recursos?.talentos;

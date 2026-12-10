@@ -9,6 +9,7 @@ import { ATRIBUTOS_KEYS, ATRIBUTOS_NOMES } from '../dados-classes.js';
 import { getMagiasClasse, getTalentos } from '../db.js';
 import { bindEscolhasTalento, renderEscolhasTalento } from '../levelup-ui.js';
 import { aplicarASITalento, comAjustePvPorCon, exigeDadivaEpica, obterAtributosASITalento, obterTalentosElegiveis, registrarDadivaEpicaLegada, talentoPermitidoNaRecuperacaoDadiva, validarDistribuicaoASI } from '../levelup.js';
+import { desfazerConcessao, fotografarConcessoes, registrarConcessao, temConcessao } from '../regras-talento-concessoes.js';
 import { aplicarEfeitoTalento, getRegraTalento, obterEscolhasObrigatoriasTalento, validarEscolhasTalento } from '../regras-cobertura.js';
 import { aplicarDeltaSistema } from '../ficha-edicoes.js';
 import { abrirModal, escHtml, mdParaHtml, nomesMagiaCirculo1Conhecidas, semAcento, toast } from '../utils.js';
@@ -283,12 +284,65 @@ export function renderSecaoTalentos() {
                 </div>
               ` : ''}
               ${infoEscolhas}
+              ${typeof t === 'object' && t?.origem ? '' : `<div class="no-print" style="margin-top:6px">
+                <button class="btn btn-sm btn-danger" data-talento-acao="remover" data-talento-idx="${tIdx}" data-talento-nome="${escHtml(nome)}">Remover talento</button>
+              </div>`}
             </div>
           </details>
         `;
       }).join('')}
     </div>
   `;
+}
+
+/**
+ * Remove de `personagem.talentos` o talento na posição `indice` (#161). No Iniciado em Magia,
+ * tira também a instância correspondente e os truques/magia que ela concedeu.
+ * @returns {string|null} nome do talento removido, ou null se o índice não existe
+ */
+export function removerTalentoDaFicha(personagem, indice) {
+  const lista = personagem.talentos || [];
+  const entrada = lista[indice];
+  if (entrada === undefined) return null;
+  const nome = typeof entrada === 'string' ? entrada : entrada?.nome || '';
+  const ehIM = (n) => n.replace(/\s*\(.*\)$/, '').trim() === 'Iniciado em Magia';
+  if (ehIM(nome) && Array.isArray(personagem.iniciado_em_magia_instancias)) {
+    const ordinal = lista.slice(0, indice).filter(x => ehIM(typeof x === 'string' ? x : x?.nome || '')).length;
+    const [inst] = personagem.iniciado_em_magia_instancias.splice(ordinal, 1);
+    if (inst) {
+      const concedidas = new Set([...(inst.truques || []), inst.magia].filter(Boolean));
+      const semAsDoIM = (arr) => (arr || []).filter(m => !(m?.origem === 'iniciado_em_magia' && concedidas.has(m.nome)));
+      personagem.magias_conhecidas = semAsDoIM(personagem.magias_conhecidas);
+      personagem.magias_preparadas = semAsDoIM(personagem.magias_preparadas);
+    }
+  }
+  // Desfaz atributo e proficiências só de talento com registro; PV acompanha a Constituição.
+  comAjustePvPorCon(personagem, () => desfazerConcessao(personagem, nome));
+  lista.splice(indice, 1);
+  return nome;
+}
+
+/** Popup de confirmação do botão "Remover talento"; ao confirmar, remove e salva a ficha. */
+export function abrirModalRemoverTalento(indice) {
+  const entrada = char.talentos?.[indice];
+  if (entrada === undefined) return;
+  const nome = typeof entrada === 'string' ? entrada : entrada?.nome || '';
+  // Com registro de concessão o aviso é outro; limite conhecido: proficiência dada por duas fontes sai junto.
+  const aviso = temConcessao(char, nome)
+    ? 'Os efeitos automáticos do talento deixam de valer. Atributo e proficiências que ele concedeu também saem. Proficiência dada também por outra fonte pode precisar ser recolocada em Editar ficha.'
+    : 'Os efeitos automáticos do talento deixam de valer. Aumento de atributo e proficiências que ele concedeu não são desfeitos: ajuste em Editar ficha, se for o caso.';
+  abrirModal('Remover talento', `
+    <p>Remover <strong>${escHtml(nome)}</strong> da ficha?</p>
+    <div class="info-box warning" style="font-size:0.8rem">${aviso}</div>
+  `, '<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button><button class="btn btn-danger" id="btn-confirmar-remover-talento">Remover</button>');
+  document.getElementById('btn-confirmar-remover-talento')?.addEventListener('click', () => {
+    const removido = removerTalentoDaFicha(char, indice);
+    if (!removido) return;
+    salvar();
+    window.fecharModal();
+    renderFichaCompleta();
+    toast(`Talento "${removido}" removido`, 'success');
+  });
 }
 
 /** Sincroniza char.talentos com talentos concedidos por invocações (Lições dos Grandes Antigos) */
@@ -627,6 +681,7 @@ export function aplicarTalentoNaFicha(personagem, { nome, talento, atributoASI, 
       else personagem[campo] = valor;
     }
   };
+  const antesConcessao = fotografarConcessoes(personagem);
   const resultadoAumento = comAjustePvPorCon(personagem, () => {
     if (nome === 'Aumento no Valor de Atributo') {
       for (const [atributo, valor] of Object.entries(aumentosAtributo)) {
@@ -642,6 +697,7 @@ export function aplicarTalentoNaFicha(personagem, { nome, talento, atributoASI, 
   if (!resultadoEfeito.sucesso) { restaurar(); return resultadoEfeito; }
   if (!personagem.talentos) personagem.talentos = [];
   personagem.talentos.push(nome);
+  registrarConcessao(personagem, nome, antesConcessao);
   return { sucesso: true };
 }
 

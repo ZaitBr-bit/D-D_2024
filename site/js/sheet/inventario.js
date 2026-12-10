@@ -16,7 +16,8 @@ import { _salvarEstadoColapso, _secoesInvColapsadas } from './colapso.js';
 import { ataqueImprudenteAtivo, calcVantagemDesvantagemAtaque, temArmaduraPesadaEquipada } from './combate.js';
 import { sheetBadgeProf, sheetTemProfArma, sheetTemProfArmadura, visaoNoEscuroDaEspecie } from './condicoes.js';
 import { char, especiesCache, salvar } from './estado.js';
-import { calcularAtaqueItem, atributoPadraoEfetivoArma, htmlSeloAtributoArma } from './ataque-calculo.js';
+import { armaPactoAtiva, atributoArmaPacto } from '../regras-pacto-lamina.js';
+import { calcularAtaqueItem, atributoPadraoEfetivoArma, htmlSeloArmaPacto, htmlSeloAtributoArma } from './ataque-calculo.js';
 import { ATRIBUTOS_MODIFICADOR, ehArmaDeAtaque, atributoExplicito, equiparComAjusteDeMaos, textoCADaArmadura } from '../regras-ataque.js';
 import { renderFichaCompleta } from './ficha.js';
 import { descricaoDePropriedade, mesclarDadosItemCustomizado, htmlFormularioItemCustomizado, lerFormularioItemCustomizado, ligarEventosFormularioItemCustomizado } from './item-customizado-form.js';
@@ -236,7 +237,7 @@ function renderSheetInvItem(item, idx) {
   // Badge de proficiência
   let profBadge = '';
   if ((item.tipo === 'arma' || ehArmaCustom) && item.dados?.categoria) {
-    profBadge = sheetBadgeProf(sheetTemProfArma({ nome: item.dados.nome_base || item.nome, categoria: item.dados.categoria, dano: item.dados.dano, propriedades: item.dados.propriedades || '', maestria: item.dados.maestria }));
+    profBadge = sheetBadgeProf(sheetTemProfArma({ nome: item.dados.nome_base || item.nome, categoria: item.dados.categoria, dano: item.dados.dano, propriedades: item.dados.propriedades || '', maestria: item.dados.maestria, arma_pacto: armaPactoAtiva(char, item) }));
   }
   if ((item.tipo === 'armadura' || item.tipo === 'escudo') && item.dados?.categoria) {
     profBadge = sheetBadgeProf(sheetTemProfArmadura({ categoria: item.dados.categoria, nome: nomeBaseDoItem(item) }));
@@ -258,6 +259,8 @@ function renderSheetInvItem(item, idx) {
     tipoBadge += ' <span class="badge badge-secondary" style="font-size:0.6rem">Em branco</span>';
   }
 
+  // Selo da arma vinculada ao Pacto da Lâmina.
+  if (armaPactoAtiva(char, item)) tipoBadge += ` ${htmlSeloArmaPacto(item)}`;
   // Selos de origem: item replicado (Artífice) e item temporário (expira no descanso).
   if (item.origem?.tipo === 'replicado') {
     tipoBadge += ' <span class="badge badge-secondary" style="font-size:0.6rem">Replicado</span>';
@@ -1740,7 +1743,9 @@ export function htmlDetalheItem(item, propsDescs = [], { somenteLeitura = false 
     && (catArmadura === 'Leve' || catArmadura === 'Média'
       || (catArmadura !== 'Pesada' && /modificador de des/i.test(item.dados?.ca || '')));
   if (ehArmaDeAtaque(item) || ehArmaduraComModificador) {
-    const padraoId = ehArmaDeAtaque(item) ? atributoPadraoEfetivoArma(item) : 'destreza';
+    // Arma do pacto ativa: o rótulo "Padrão" mostra o atributo que o cálculo usa (Carisma quando superior).
+    const padraoArma = ehArmaDeAtaque(item) ? atributoPadraoEfetivoArma(item) : 'destreza';
+    const padraoId = ehArmaDeAtaque(item) && armaPactoAtiva(char, item) ? atributoArmaPacto(char, item, padraoArma) : padraoArma;
     const sigla = id => ATRIBUTOS_MODIFICADOR.find(a => a.id === id)?.sigla || '';
     const atual = atributoExplicito(item) || '';
     const limiteMedia = catArmadura === 'Média' ? ', máx. 2' : '';

@@ -12,7 +12,7 @@ import { selosDeEfeitos } from '../itens-magicos-catalogo.js';
 import { efeitosDaArma, itemAtivo } from '../regras-itens-magicos.js';
 import { magiasDeItens, rotuloConjuracao, rotuloCusto } from '../regras-magias-itens.js';
 import { rotuloRecursosImpressao } from '../regras-recursos-itens.js';
-import { bonusProficiencia, calcAtaqueMagia, calcCDMagia, calcBonusPericia, calcCA, calcIntuicaoPassiva, calcInvestigacaoPassiva, calcMod, calcPercepcaoPassiva, calcSalvaguarda, conjuracoesPorClasse, escHtml, fmtMod, getDeslocamento, getTamanho, mdParaHtml, circuloSuperiorHtml, toast } from '../utils.js';
+import { bonusProficiencia, calcAtaqueMagia, calcCDMagia, calcBonusPericia, calcCA, calcIntuicaoPassiva, calcInvestigacaoPassiva, calcMod, calcPercepcaoPassiva, calcSalvaguarda, conjuracoesPorClasse, escHtml, fmtMod, getDeslocamento, getTamanho, mdParaHtml, blocosCirculoMagiaHtml, toast } from '../utils.js';
 import { SUBTRACOS_ESPECIE, gerarTracoSinteticoEspecie } from './caracteristicas.js';
 import { getEstadoRecursosBruxo } from './classes/bruxo.js';
 import { forcaPrimordialAtiva, getAtaquesPorAcao, getDeslocamentoFinal, getModIniciativa, textoDadosExtrasIniciativa } from './combate.js';
@@ -307,9 +307,7 @@ function htmlMagiaImpressao(nome, circulo, cacheMagias, origemExtra) {
     meta = [magia.escola, magia.tempo_conjuracao, comQuadrados(magia.alcance), magia.componentes, magia.duracao]
       .filter(Boolean).join(' | ');
     desc = mdParaHtml(textoComQuadrados(magia.descricao || ''));
-    if (magia.circulo_superior) {
-      upcast = `<div class="print-spell-upcast">${circuloSuperiorHtml(magia.circulo_superior, circulo)}</div>`;
-    }
+    upcast = blocosCirculoMagiaHtml(magia, circulo, { impressao: true });
   } else if (infoIdx) {
     meta = [infoIdx.escola, infoIdx.tempo_conjuracao, comQuadrados(infoIdx.alcance), infoIdx.duracao]
       .filter(Boolean).join(' | ');

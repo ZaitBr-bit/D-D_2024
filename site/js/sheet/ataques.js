@@ -5,13 +5,14 @@
 import { escHtml, fmtMod, toast } from '../utils.js';
 import { char, salvar } from './estado.js';
 import { renderFichaCompleta } from './ficha.js';
-import { calcularAtaqueItem, htmlSeloAtributoArma, htmlSeloMaldicao } from './ataque-calculo.js';
+import { calcularAtaqueItem, htmlSeloArmaPacto, htmlSeloAtributoArma, htmlSeloMaldicao } from './ataque-calculo.js';
 import { ehArmaDeAtaque, ehItemDeMao, ehItemVersatilDeMao, maosOcupadas, maosEmUso, maosTotais, excedeMaos, avisoRecarga, danoVersatil, verificarEquipar } from '../regras-ataque.js';
 import { ehNecromante, estadoNecromante, livroEmpunhado, nivelDoMago } from '../regras-necromante.js';
 import { abrirDetalheLivro } from './necromante.js';
 import { abrirModalMaos } from './maos-ui.js';
 import { sheetBadgeProf, sheetTemProfArma } from './condicoes.js';
 import { mostrarDetalheItemSheet } from './inventario.js';
+import { armaPactoAtiva } from '../regras-pacto-lamina.js';
 
 /** Armas equipadas (ativas) do personagem, na ordem do inventário. */
 function armasEquipadas() {
@@ -45,8 +46,8 @@ function htmlLinhaAtaque(item, idx) {
     ? `<button class="btn btn-sm btn-secondary no-print" data-ataque-empunhar="${idx}">${item.dados.empunhadura === 'duas' ? 'Empunhar com uma mão' : 'Empunhar com duas mãos'}</button>`
     : '';
   // Selos como na linha do inventário: proficiência e raridade/sintonização de arma mágica do acervo.
-  const profBadge = sheetBadgeProf(sheetTemProfArma({ nome: item.dados.nome_base || item.nome, categoria: item.dados.categoria || '', dano: item.dados.dano, propriedades: item.dados.propriedades || '', maestria: item.dados.maestria }));
-  let magicoBadge = '';
+  const profBadge = sheetBadgeProf(sheetTemProfArma({ nome: item.dados.nome_base || item.nome, categoria: item.dados.categoria || '', dano: item.dados.dano, propriedades: item.dados.propriedades || '', maestria: item.dados.maestria, arma_pacto: armaPactoAtiva(char, item) }));
+  let magicoBadge = armaPactoAtiva(char, item) ? `${htmlSeloArmaPacto(item)} ` : '';
   if (item.dados.magico_id) {
     if (item.dados.raridade) magicoBadge += `<span class="badge" style="font-size:0.6rem;background:#f3e5f5;color:#6a1b9a;border:1px solid #ce93d8">${escHtml(item.dados.raridade)}</span> `;
     if (item.dados.requer_sintonizacao) magicoBadge += `<span class="badge" style="font-size:0.6rem;background:#e0f2f1;color:#00695c;border:1px solid #80cbc4">Sintonização</span> `;

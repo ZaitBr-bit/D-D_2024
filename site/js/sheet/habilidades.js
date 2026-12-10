@@ -10,7 +10,7 @@
 import { atributoEfetivo } from '../regras-atributos.js';
 import { comQuadrados } from '../regras-distancia.js';
 import { abrirModal, bonusProficiencia, calcMod, coletarCAsAlternativas, detectarRecarga, ehHabilidadeAtiva, equipamentoDeCA, escHtml, escolherCAAlternativa, fmtMod, getDeslocamento, mdParaHtml, semAcento, toast } from '../utils.js';
-import { featureConcedeUsoGratisSemEspaco } from '../levelup.js';
+import { featureConcedeUsoGratisSemEspaco, obterMagiasAutomaticasDoPersonagem, obterTodasMagiasSemprePreparadas, trocarTerrenoCirculoTerra } from '../levelup.js';
 import { contagemUsosGratisDaFeature, featureTemUsoGratisPorRecursoDedicado } from '../regras-usos-gratis-magia.js';
 import { _abrirEscolhaAnimalFuria, getEstadoFuria } from './classes/barbaro.js';
 import { getEstadoInspiracaoBardo } from './classes/bardo.js';
@@ -18,7 +18,7 @@ import { abrirSelecaoFamiliar, interceptarConvocarFamiliar, registrarFamiliarPen
 import { aplicarResilienciaSepulcral } from './necromante.js';
 import { abrirGerenciarFormas, encerrarFormaSelvagem, iniciarFormaSelvagem, motivoSemConjuracaoEmForma } from './forma-selvagem.js';
 import { dispensarFamiliar } from '../regras-familiar.js';
-import { abrirModalPactoDoTomo, abrirModalProtetores, abrirModalRecursosBruxo, alternarDisparoProtetores, conjurarPorInvocacao, getEstadoRecursosBruxo, recuperarEspacosMagiaBruxo, usarPunicaoMistica, usarSorvedouroVida } from './classes/bruxo.js';
+import { abrirModalArmaPacto, abrirModalPactoDoTomo, encerrarVinculoArmaPacto, abrirModalProtetores, abrirModalRecursosBruxo, alternarDisparoProtetores, conjurarPorInvocacao, getEstadoRecursosBruxo, recuperarEspacosMagiaBruxo, usarPunicaoMistica, usarSorvedouroVida } from './classes/bruxo.js';
 import { getEstadoRecursosClerigo, getEstadoSubclassesClerigo, getProgressaoClerigo } from './classes/clerigo.js';
 import { consumirUsoFormaSelvagem, getEstadoRecursosDruida } from './classes/druida.js';
 import { gastarPontosFeiticaria, getEstadoRecursosFeiticeiro, recuperarPontosFeiticaria } from './classes/feiticeiro.js';
@@ -31,11 +31,11 @@ import { controleCaracteristicaArtifice } from './classes/artifice.js';
 import { getEstadoRecursosMonge } from './classes/monge.js';
 import { getEstadoRecursosPaladino } from './classes/paladino.js';
 import { ataqueImprudenteAtivo, formatarMetros, getDeslocamentoFinal, parseMetros, temArmaduraPesadaEquipada } from './combate.js';
-import { char, especiesCache, salvar } from './estado.js';
+import { char, definirMagiasSempre, especiesCache, salvar } from './estado.js';
 import { renderFichaCompleta } from './ficha.js';
 import { numberPickerHtml, setupNumberPicker } from './hp-descanso.js';
 import { abrirModalMaestrias, tetoMaestrias } from './maestrias.js';
-import { OPCOES_METAMAGIA, conjurarSemEspaco, consumirEspacoMagiaDisponivel, recuperarEspacoMagia } from './magias.js';
+import { OPCOES_METAMAGIA, textoMetamagia, conjurarSemEspaco, consumirEspacoMagiaDisponivel, recuperarEspacoMagia } from './magias.js';
 import { normalizarEstiloLuta } from '../talentos-effects.js';
 import { nivelNa, subclasseDe, temClasse } from '../regras-multiclasse.js';
 // preparadasPorClasse (Item 1/Minor "consertar agora" 1 da revisão final do
@@ -57,7 +57,49 @@ import { superficieAtivaDaFicha } from './contexto-classe.js';
 // quatro -- correto pela regra, não workaround: nenhuma das três classes
 // (Feiticeiro/Paladino/Mago) tem Magia de Pacto.
 import { gastarEspaco, recuperarUmEspaco, reservasDeEspacos } from './reservas-espacos.js';
-import { aplicarEscolhaSubclasse, linhasDaSubclasseNoNivel, opcoesDaLinha } from '../regras-subclasse-escolhas.js';
+import { aplicarEscolhaSubclasse, linhasDaSubclasseNoNivel, opcoesDaLinha, TERRENOS_CIRCULO_TERRA } from '../regras-subclasse-escolhas.js';
+import { montarSeletor } from '../ui-opcoes.js';
+
+/**
+ * Abre o popup de troca de terreno do Círculo da Terra (cards, max 1, atual
+ * pré-selecionado) e, ao confirmar, aplica a troca, salva e redesenha a ficha.
+ */
+function abrirTrocaTerrenoTerra() {
+  const atual = char.escolhas_classe?.circulo_terra_terreno || '';
+  let escolhido = atual;
+  const nivel = nivelNa(char, 'Druida');
+  const subclasse = subclasseDe(char, 'Druida');
+  const opcoes = TERRENOS_CIRCULO_TERRA.map(t => ({
+    id: t, nome: t,
+    resumo: `Magias de Círculo Druídico do terreno ${t.toLowerCase()}`,
+    detalhe: async () => {
+      const magias = await obterTodasMagiasSemprePreparadas('Druida', subclasse, nivel, t);
+      return `<ul>${magias.map(m => `<li>${escHtml(m.nome)} (${m.circulo === 0 ? 'truque' : `${m.circulo}º círculo`})</li>`).join('')}</ul>`;
+    },
+  }));
+  abrirModal('Trocar terreno', `
+    <div class="info-box info" style="font-size:0.8rem;margin-bottom:8px">Pelo livro, o terreno muda ao terminar um Descanso Longo. As magias sempre preparadas do terreno antigo saem e as do novo entram.</div>
+    <div id="terreno-terra-lista"></div>
+  `, `
+    <button class="btn btn-secondary" onclick="window.fecharModal()">Cancelar</button>
+    <button class="btn btn-accent" id="btn-confirmar-terreno">Confirmar</button>
+  `);
+  montarSeletor(document.getElementById('terreno-terra-lista'), {
+    opcoes, max: 1, selecionadas: atual ? [atual] : [],
+    aoMudar: (ids) => { escolhido = ids[0] || ''; },
+  });
+  document.getElementById('btn-confirmar-terreno')?.addEventListener('click', async () => {
+    if (!escolhido) { toast('Escolha um terreno.', 'error'); return; }
+    if (escolhido === atual) { window.fecharModal(); return; }
+    const { removidas, adicionadas } = await trocarTerrenoCirculoTerra(char, escolhido);
+    // O cache de sempre preparadas é montado ao abrir a ficha: refaz com o terreno novo.
+    definirMagiasSempre((await obterMagiasAutomaticasDoPersonagem(char)).sempre);
+    window.fecharModal();
+    salvar();
+    renderFichaCompleta();
+    toast(`Terreno ${escolhido}: ${adicionadas.length} magia(s) adicionada(s), ${removidas.length} removida(s).`, 'success');
+  });
+}
 
 /**
  * A linha de catálogo do Estilo de Luta Adicional do Campeão (nível 7).
@@ -77,6 +119,9 @@ function linhaEstiloLutaExtra() {
  * `aplicarEscolhaSubclasse` grava e que `getEstiloAtivo` lê.
  */
 function estiloLutaExtraDoCampeao() {
+  const proprio = char?.escolhas_classe?.estilo_luta_campeao;
+  if (proprio) return proprio;
+  // Ficha antiga sem o campo próprio: o adicional é o segundo item da lista.
   const lista = char?.escolhas_classe?.estilo_luta;
   return (Array.isArray(lista) ? lista[1] : '') || '';
 }
@@ -114,9 +159,10 @@ function abrirEscolhaEstiloLutaExtra() {
     if (!Array.isArray(char.escolhas_classe.estilo_luta)) {
       char.escolhas_classe.estilo_luta = [char.escolhas_classe.estilo_luta].filter(Boolean);
     }
-    // Trocar SUBSTITUI o adicional (o Campeão ganha um, não uma coleção): o
-    // que estiver depois do estilo de classe sai antes de aplicar o novo.
-    char.escolhas_classe.estilo_luta.splice(1);
+    // Trocar SUBSTITUI só o adicional anterior do Campeão; estilos de outras classes ficam.
+    const anterior = estiloLutaExtraDoCampeao();
+    const pos = char.escolhas_classe.estilo_luta_campeao ? char.escolhas_classe.estilo_luta.lastIndexOf(anterior) : 1;
+    if (anterior && pos >= 1) char.escolhas_classe.estilo_luta.splice(pos, 1);
     aplicarEscolhaSubclasse(char, linha, escolhido);
     salvar();
     window.fecharModal();
@@ -698,6 +744,8 @@ export function setupEventosHabilidades() {
       const acao = el.dataset.druidaSubclasseAcao;
       const sub = char.recursos.druida.subclasses;
 
+      if (acao === 'trocar_terreno') { abrirTrocaTerrenoTerra(); return; }
+
       // Passo Lunar
       if (acao === 'passo_lunar') {
         if (estado.passoLunarDisponiveis <= 0) { toast('Sem usos de Passo Lunar.', 'error'); return; }
@@ -1059,7 +1107,7 @@ export function setupEventosHabilidades() {
                 <div style="margin-bottom:10px">
                   <span class="badge badge-primary">${opcao.custo} PF</span>
                 </div>
-                <div style="font-size:0.9rem;line-height:1.6">${opcao.desc}</div>
+                <div style="font-size:0.9rem;line-height:1.6;white-space:pre-line">${escHtml(textoMetamagia(opcao.nome)).replace(/\*([^*]+)\*/g, '<em>$1</em>')}</div>
               `, '<button class="btn btn-primary" onclick="fecharModal()">Fechar</button>');
             });
           });
@@ -1364,6 +1412,16 @@ export function setupEventosHabilidades() {
       e.stopPropagation();
       e.preventDefault();
       abrirModalPactoDoTomo();
+    });
+  });
+
+  // Arma do Pacto da Lâmina: abrir o popup de vínculo/conjuração e encerrar o vínculo.
+  document.querySelectorAll('[data-pacto-lamina-acao]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (btn.dataset.pactoLaminaAcao === 'abrir') abrirModalArmaPacto();
+      else if (btn.dataset.pactoLaminaAcao === 'encerrar') encerrarVinculoArmaPacto();
     });
   });
 
@@ -2143,6 +2201,7 @@ export function setupEventosHabilidades() {
           </div>
           ${opcoesHtml}
           <div id="recuperar-total" style="font-size:0.8rem;margin-top:8px;color:var(--text-muted)">Total: 0 / ${estado.recuperacaoArcanaMax}</div>
+          <div id="recuperar-aviso-sobra" class="info-box warning" style="display:none;font-size:0.8rem;margin-top:8px"></div>
         `, `
           <button class="btn btn-secondary" onclick="window.fecharModal()">Cancelar</button>
           <button class="btn btn-accent" id="btn-recuperar-confirmar">Recuperar</button>
@@ -2156,6 +2215,15 @@ export function setupEventosHabilidades() {
           });
           const el = document.getElementById('recuperar-total');
           if (el) el.textContent = `Total: ${total} / ${estado.recuperacaoArcanaMax}`;
+          // Uso único por Descanso Longo (PHB 2024): o orçamento não usado se perde ao confirmar.
+          const aviso = document.getElementById('recuperar-aviso-sobra');
+          const sobra = estado.recuperacaoArcanaMax - total;
+          if (aviso) {
+            aviso.style.display = total > 0 && sobra > 0 ? '' : 'none';
+            aviso.textContent = sobra === 1
+              ? 'O 1 círculo restante não fica guardado: a Recuperação Arcana só volta no Descanso Longo.'
+              : `Os ${sobra} círculos restantes não ficam guardados: a Recuperação Arcana só volta no Descanso Longo.`;
+          }
           document.querySelectorAll('.recuperar-slot').forEach(inp => {
             const c = parseInt(inp.dataset.circulo);
             const atual = parseInt(inp.value) || 0;
@@ -2974,6 +3042,7 @@ export function renderFeatureItem(f, source, ctx) {
   const ehLuaPassoLunar = ehSubclasseDruida && ctx.subclasse === 'Círculo da Lua' && f.nome === 'Passo Lunar';
   // Círculo da Terra
   const ehTerraRecuperacao = ehSubclasseDruida && ctx.subclasse === 'Círculo da Terra' && f.nome === 'Recuperação Natural';
+  const ehTerraMagias = ehSubclasseDruida && ctx.subclasse === 'Círculo da Terra' && f.nome === 'Magias do Círculo da Terra';
   // Círculo das Estrelas (Mapa Estelar migrou para o botão "Grátis" da
   // lista de Magias -- issue #76 -- e não tem mais botão próprio aqui)
   const ehEstrelasForma = ehSubclasseDruida && ctx.subclasse === 'Círculo das Estrelas' && f.nome === 'Forma Estrelada';
@@ -3934,6 +4003,16 @@ export function renderFeatureItem(f, source, ctx) {
       </div>
     `;
     recarga = 'longo';
+  } else if (ehTerraMagias) {
+    // Círculo da Terra nv3: Magias do Círculo da Terra — troca de terreno
+    const terrenoAtual = char.escolhas_classe?.circulo_terra_terreno || 'Nenhum';
+    usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${escHtml(terrenoAtual)}</span>`;
+    usosHtmlBody = `
+      <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
+        <button class="btn btn-sm btn-accent" data-druida-subclasse-acao="trocar_terreno">Trocar terreno</button>
+        <span style="font-size:0.75rem;color:var(--text-muted)">Terreno: ${escHtml(terrenoAtual)} · pelo livro, ao terminar um Descanso Longo</span>
+      </div>
+    `;
   } else if (ehTerraRecuperacao && estadoDruidaSub) {
     // Círculo da Terra nv6: Recuperação Natural — 1 magia grátis/longo + slots/curto(1/longo)
     const magiaStatus = estadoDruidaSub.recuperacaoNaturalMagiaUsada ? 'Usada' : 'Disponível';
@@ -5357,4 +5436,4 @@ function carimbarClasse(html, ctx) {
   // funcao aceita ser chamada sem contexto.
   const classe = escHtml(ctx.classe);
   return html.replace(/<(button|select|input|textarea)\b/g, (_m, tag) => `<${tag} data-classe="${classe}"`);
-}
+}

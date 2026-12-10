@@ -13,13 +13,77 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.4.1';
+export const VERSAO_ATUAL = '3.4.2';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.4.2',
+    data: '2026-12-10',
+    rotulo: 'Pacto e talentos',
+    resumo: 'Arma do Pacto da Lâmina, troca de terreno do Druida da Terra, '
+      + 'remoção de talentos, magias personalizadas mais compactas, '
+      + 'distâncias em quadrados e correções de metamagia, multiclasse e '
+      + 'preparo de magias.',
+    melhorias: [
+      {
+        grupo: '✨ Melhorias',
+        itens: [
+          'Pacto da Lâmina: o card do pacto tem o botão Arma do pacto. Você '
+            + 'vincula uma arma mágica do Inventário ou conjura uma arma '
+            + 'corpo a corpo Simples ou Marcial. A arma do pacto tem '
+            + 'proficiência, usa o Carisma no ataque e no dano quando ele é '
+            + 'maior e permite trocar o tipo de dano para Necrótico, '
+            + 'Psíquico ou Radiante. Vincular outra arma desfaz a conjurada.',
+          'Druida do Círculo da Terra: o botão Trocar terreno troca o tipo '
+            + 'de terreno pela ficha, e as magias do terreno novo entram no '
+            + 'lugar das do antigo.',
+          'Talentos: cada talento tem o botão Remover talento. Nos talentos '
+            + 'adicionados a partir de agora, o aumento de atributo e as '
+            + 'proficiências que eles deram também saem. Os talentos antigos '
+            + 'saem da lista, e o aviso lembra de ajustar o resto em Editar '
+            + 'ficha.',
+          'Magia personalizada: novo campo Conjuração como Magia de Círculo, '
+            + 'que aparece na descrição da magia, e formulário mais curto, '
+            + 'com descrição, círculo superior, fonte e classes em seções '
+            + 'recolhidas.',
+          'Distâncias da ficha em metros e em quadrados do grid, como '
+            + '9 m (6 q): deslocamento, sentidos, alcance de magias, '
+            + 'invocações e selos de item, e também no texto das descrições '
+            + 'de magia.',
+          'Recuperação Arcana: o aviso do popup lembra que o que sobra do '
+            + 'limite não fica guardado até o próximo Descanso Longo.',
+          'Preparar Magias: quando sobra vaga em Bardo, Bruxo ou '
+            + 'Feiticeiro, você consegue escolher o truque ou a magia que '
+            + 'falta, e desfazer o que acabou de marcar.',
+        ],
+      },
+      {
+        grupo: '🐛 Correções',
+        itens: [
+          'Metamagia do Feiticeiro: o popup de cada opção mostra o texto do '
+            + 'livro, incluindo a Magia Cautelosa (a criatura escolhida não '
+            + 'sofre dano nem pela metade). A Magia Persistente deixou de '
+            + 'tirar a Concentração: ela dobra a duração e dá Vantagem para '
+            + 'manter a Concentração, com selo V* na salvaguarda de '
+            + 'Constituição.',
+          'Multiclasse: ao entrar em Guerreiro, a subida de nível passa a '
+            + 'pedir o Estilo de Luta, e o estilo que o personagem já tinha '
+            + 'de outra classe não some mais. O Estilo de Luta Adicional do '
+            + 'Campeão ficou separado do estilo da classe.',
+          'Druida do Círculo da Terra: o terreno escolhido não concedia '
+            + 'nenhuma magia sempre preparada, nem na subida de nível. Agora '
+            + 'concede as do terreno.',
+          'Conjurar de graça uma magia de Concentração com outra '
+            + 'Concentração ativa agora pergunta se você quer trocar, em vez '
+            + 'de não fazer nada.',
+        ],
+      },
+    ],
+  },
   {
     versao: '3.4.1',
     data: '2026-11-08',

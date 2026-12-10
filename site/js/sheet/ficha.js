@@ -537,6 +537,12 @@ export function renderFichaCompleta() {
             indicadorSalv += `<span class="pericia-vd-badge vantagem-nota" data-vd-info="${vd.notas.map(escHtml).join('; ')}">V*</span>`;
           }
           // Canção da Lâmina: + Int nas salvaguardas de Constituição para manter Concentração.
+          // Magia Persistente numa magia de Concentração: Vantagem para manter a Concentração (#157).
+          const persistente = key === 'constituicao'
+            && (char.efeitos_magicos || []).find(e => e?.metamagia_persistente && e.concentracao);
+          if (persistente) {
+            indicadorSalv += `<span class="pericia-vd-badge vantagem-nota" data-vd-info="Magia Persistente (${escHtml(persistente.nome)}): Vantagem para manter a Concentração">V*</span>`;
+          }
           if (key === 'constituicao' && cancaoAtiva(char)) {
             indicadorSalv += `<span class="pericia-vd-badge vantagem-nota" data-vd-info="Canção da Lâmina: +${bonusCancao(char)} para manter a Concentração">+${bonusCancao(char)}C</span>`;
           }

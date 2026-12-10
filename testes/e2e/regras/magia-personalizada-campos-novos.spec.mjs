@@ -4,7 +4,7 @@
 // formulário, na linha da ficha e na grade de Preparar Magias.
 // ============================================================
 import { test, expect } from '@playwright/test';
-import { abrirFicha, assentar, personagemSalvo, ATRIBUTOS_REGRAS } from './helpers-regras.mjs';
+import { abrirFicha, assentar, personagemSalvo, abrirSecoesMagiaCustom, ATRIBUTOS_REGRAS } from './helpers-regras.mjs';
 
 const MAGO_5 = {
   nome: 'Aluno', especie: 'Humano', classe: 'Mago', subclasse: '',
@@ -64,6 +64,7 @@ test('#98 criar com "Círculo superior": grava e mostra o padrão do livro no de
   await page.locator('#btn-add-magia-custom').click();
   await assentar(page).catch(() => {});
   await preencherBasico(page, 'Chama Azul');
+  await abrirSecoesMagiaCustom(page);
   await page.locator('#mc-circulo-superior').fill('O dano aumenta em 1d6 por círculo.');
   await page.locator('#btn-salvar-mc').click();
   await assentar(page).catch(() => {});
@@ -97,6 +98,7 @@ test('#111 o formulário grava a fonte', async ({ context }) => {
   await page.locator('#btn-add-magia-custom').click();
   await assentar(page).catch(() => {});
   await preencherBasico(page, 'Selo');
+  await abrirSecoesMagiaCustom(page);
   await page.locator('#mc-fonte').fill('Xanathar');
   await page.locator('#btn-salvar-mc').click();
   await assentar(page).catch(() => {});
@@ -127,6 +129,7 @@ test('#123 o formulário grava as classes e a magia nova de multiclasse nasce co
   await expect(page.locator('[data-mc-classe="Druida"]')).toBeChecked();
   await expect(page.locator('[data-mc-classe="Mago"]')).not.toBeChecked();
   await preencherBasico(page, 'Selo');
+  await abrirSecoesMagiaCustom(page);
   await page.locator('[data-mc-classe="Druida"]').uncheck();
   await page.locator('#btn-salvar-mc').click();
   await assentar(page).catch(() => {});
