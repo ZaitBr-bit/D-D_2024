@@ -17,6 +17,7 @@ import { getEstadoFuria } from './classes/barbaro.js';
 import { getProgressaoMonge } from './classes/monge.js';
 import { char, passivosTalentosCache } from './estado.js';
 import { getEstadoCarga } from './inventario.js';
+import { getConcentracaoAtiva } from './magias.js';
 import { notaEscaparImobilizado, tamanhoParaCarga } from '../regras-carga.js';
 import { deslocamentoMinimoDeItens, ROTULO_MODO, vantagensDeItens, velocidadesDeItens } from '../regras-passivos-itens.js';
 
@@ -194,6 +195,12 @@ export function calcVantagemDesvantagemSalvaguarda(nomeAtributo) {
   for (const v of vantagensDeItens(char).salvaguardas.filter(x => !x.atributo || x.atributo === nomeAtributo)) {
     if (v.contexto) notas.push(`${v.origem}: Vantagem ${v.contexto}`);
     else vantagens.push(v.origem);
+  }
+
+  // Conjurador Bélico: Vantagem só na salvaguarda para manter a Concentração; vira nota, fora do cálculo de V/D.
+  if (nomeAtributo === 'Constituição' && passivosTalentosCache?.flags?.conjurador_belico_concentracao
+      && getConcentracaoAtiva()) {
+    notas.push('Conjurador Bélico: Vantagem para manter a Concentração');
   }
 
   return { vantagens, desvantagens, falhaAutomatica: fontesFalha.length > 0, fontesFalha, notas };
