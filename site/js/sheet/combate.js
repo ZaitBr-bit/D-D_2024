@@ -8,7 +8,7 @@
 // ============================================================
 import { atributoEfetivo } from '../regras-atributos.js';
 import { PERICIAS } from '../dados-classes.js';
-import { abrirModal, calcMod, escHtml, fmtPeso, getMultiplicadorCarga, PERICIAS_CONHECIMENTO_PRIMORDIAL, somaModificadoresManuais, toast } from '../utils.js';
+import { abrirModal, calcMod, escHtml, fmtPeso, getMultiplicadorCarga, PERICIAS_CONHECIMENTO_PRIMORDIAL, semAcento, somaModificadoresManuais, toast } from '../utils.js';
 import { nivelNa, subclasseDe } from '../regras-multiclasse.js';
 import { estaIncapacitado } from '../regras-condicoes.js';
 import { cancaoAtiva, SUBCLASSE_LAMINA } from '../regras-lamina-cantante.js';
@@ -197,10 +197,14 @@ export function calcVantagemDesvantagemSalvaguarda(nomeAtributo) {
     else vantagens.push(v.origem);
   }
 
-  // Conjurador Bélico: Vantagem só na salvaguarda para manter a Concentração; vira nota, fora do cálculo de V/D.
-  if (nomeAtributo === 'Constituição' && passivosTalentosCache?.flags?.conjurador_belico_concentracao
-      && getConcentracaoAtiva()) {
-    notas.push('Conjurador Bélico: Vantagem para manter a Concentração');
+  // Vantagem só para manter a Concentração (Conjurador Bélico, Mente Mística): vira nota, fora do cálculo de V/D.
+  if (nomeAtributo === 'Constituição' && getConcentracaoAtiva()) {
+    if (passivosTalentosCache?.flags?.conjurador_belico_concentracao) {
+      notas.push('Conjurador Bélico: Vantagem para manter a Concentração');
+    }
+    const temMenteMistica = (char.recursos?.bruxo?.invocacoes || [])
+      .some(i => semAcento(typeof i === 'string' ? i : i?.nome || '') === 'mente mistica');
+    if (temMenteMistica) notas.push('Mente Mística: Vantagem para manter a Concentração');
   }
 
   return { vantagens, desvantagens, falhaAutomatica: fontesFalha.length > 0, fontesFalha, notas };
