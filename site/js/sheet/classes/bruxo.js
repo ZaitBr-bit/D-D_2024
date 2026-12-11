@@ -10,7 +10,7 @@ import { getMagiasClasse, getTalentos } from '../../db.js';
 import { abrirModal, calcMod, escHtml, mdParaHtml, semAcento, toast } from '../../utils.js';
 import { char, indiceMagiasCache, salvar } from '../estado.js';
 import { renderFichaCompleta } from '../ficha.js';
-import { achatarMagiasClasse, badgesMagiaRapidos, conjurarSemEspaco } from '../magias.js';
+import { achatarMagiasClasse, badgesMagiaRapidos, conjurarSemEspaco, marcaMagiaAtivaHtml } from '../magias.js';
 import { abrirModalIniciadoEmMagiaFicha, sincronizarTalentosInvocacoes } from '../talentos.js';
 import { gastarDadosVida, nivelNa, reservasDadosVida, temClasse } from '../../regras-multiclasse.js';
 import { dadosDe } from '../contexto-classe.js';
@@ -1056,14 +1056,19 @@ export function renderSecaoPactoBruxo() {
             <div style="font-size:0.7rem;font-weight:700;color:var(--secondary)">Truques do Livro das Sombras:</div>
             ${tomoData.truques.map(t => {
               const conflito = truquesConhecidos.has(t.nome);
+              const marca = marcaMagiaAtivaHtml(t.nome);
               return `
-              <div class="magia-item ${conflito ? '' : ''}" data-magia-nome="${t.nome}" data-magia-circ="0" style="margin:2px 0;padding:4px 8px;border-left:2px solid ${conflito ? 'var(--danger)' : 'var(--accent)'};cursor:pointer">
+              <div class="magia-item${marca.classe}" data-magia-nome="${t.nome}" data-magia-circ="0" style="margin:2px 0;padding:4px 8px;border-left:2px solid ${conflito ? 'var(--danger)' : 'var(--accent)'};cursor:pointer">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div class="magia-nome" style="font-size:0.8rem">${t.nome} <span style="font-size:0.6rem;color:var(--text-muted)">(${t.classe || '?'})</span>${conflito ? ' <span style="font-size:0.6rem;color:var(--danger);font-weight:700">Duplicado</span>' : ''}</div>
                     ${t.nome ? badgesMagiaRapidos(t.nome) : ''}
+                    ${marca.selo}
                   </div>
-                  <button class="btn btn-sm btn-primary no-print" data-conjurar-pacto="${t.nome}" data-conjurar-pacto-circ="0" style="font-size:0.7rem;flex-shrink:0">Conjurar</button>
+                  <div class="no-print" style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                    ${marca.encerrar}
+                    <button class="btn btn-sm btn-primary" data-conjurar-pacto="${t.nome}" data-conjurar-pacto-circ="0" style="font-size:0.7rem">Conjurar</button>
+                  </div>
                 </div>
                 <div class="magia-desc" style="margin-top:4px;font-size:0.78rem;color:var(--text-muted)"></div>
               </div>`;
@@ -1075,14 +1080,17 @@ export function renderSecaoPactoBruxo() {
             <div style="font-size:0.7rem;font-weight:700;color:var(--secondary)">Rituais do Livro das Sombras:</div>
             ${tomoData.rituais.map(r => {
               const conflito = magiasPreparadas.has(r.nome);
+              const marca = marcaMagiaAtivaHtml(r.nome);
               return `
-              <div class="magia-item" data-magia-nome="${r.nome}" data-magia-circ="1" style="margin:2px 0;padding:4px 8px;border-left:2px solid ${conflito ? 'var(--danger)' : 'var(--accent)'};cursor:pointer">
+              <div class="magia-item${marca.classe}" data-magia-nome="${r.nome}" data-magia-circ="1" style="margin:2px 0;padding:4px 8px;border-left:2px solid ${conflito ? 'var(--danger)' : 'var(--accent)'};cursor:pointer">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div class="magia-nome" style="font-size:0.8rem">${r.nome} <span style="font-size:0.6rem;color:var(--text-muted)">(${r.classe || '?'}) - Ritual</span>${conflito ? ' <span style="font-size:0.6rem;color:var(--danger);font-weight:700">Duplicado</span>' : ''}</div>
                     ${r.nome ? badgesMagiaRapidos(r.nome) : ''}
+                    ${marca.selo}
                   </div>
                   <div class="no-print" style="display:flex;gap:4px;flex-shrink:0">
+                    ${marca.encerrar}
                     <button class="btn btn-sm ${slotEsgotado ? 'btn-secondary' : 'btn-primary'}" data-conjurar="${r.nome}" data-conj-circ="${circuloPacto}" style="font-size:0.7rem" ${slotEsgotado ? 'disabled style="font-size:0.7rem;opacity:0.5;cursor:not-allowed"' : ''}>Conjurar (${circuloPacto}o)</button>
                     <button class="btn btn-sm btn-secondary" data-conjurar-pacto="${r.nome}" data-conjurar-pacto-circ="1" style="font-size:0.7rem">Ritual</button>
                   </div>
@@ -1159,15 +1167,20 @@ export function renderSecaoPactoBruxo() {
       const nota = gasto ? 'uso gasto até o Descanso Longo'
         : limite.usoChave ? '1 uso grátis por Descanso Longo'
         : limite.condicao ? 'exige Meia-luz ou Escuridão' : 'sem gastar espaco';
+      const marca = marcaMagiaAtivaHtml(inv.magia);
       html += `
-        <div class="magia-item" data-magia-nome="${inv.magia}" data-magia-circ="${circ}" style="margin:2px 0;padding:4px 8px;border-left:2px solid var(--secondary);cursor:pointer">
+        <div class="magia-item${marca.classe}" data-magia-nome="${inv.magia}" data-magia-circ="${circ}" style="margin:2px 0;padding:4px 8px;border-left:2px solid var(--secondary);cursor:pointer">
           <div style="display:flex;justify-content:space-between;align-items:center">
             <div>
               <div class="magia-nome" style="font-size:0.8rem">${inv.magia}</div>
               ${inv.magia ? badgesMagiaRapidos(inv.magia) : ''}
+              ${marca.selo}
               <div style="font-size:0.6rem;color:var(--text-muted)">${inv.invocacao} (${nota})</div>
             </div>
-            <button class="btn btn-sm btn-primary no-print" data-conjurar-pacto="${inv.magia}" data-conjurar-pacto-inv="${inv.invocacao}" data-conjurar-pacto-circ="${circ}" style="font-size:0.7rem;flex-shrink:0${gasto ? ';opacity:0.5;cursor:not-allowed' : ''}" ${gasto ? 'disabled' : ''}>Conjurar</button>
+            <div class="no-print" style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+              ${marca.encerrar}
+              <button class="btn btn-sm btn-primary" data-conjurar-pacto="${inv.magia}" data-conjurar-pacto-inv="${inv.invocacao}" data-conjurar-pacto-circ="${circ}" style="font-size:0.7rem${gasto ? ';opacity:0.5;cursor:not-allowed' : ''}" ${gasto ? 'disabled' : ''}>Conjurar</button>
+            </div>
           </div>
           <div class="magia-desc" style="margin-top:4px;font-size:0.78rem;color:var(--text-muted)"></div>
         </div>`;

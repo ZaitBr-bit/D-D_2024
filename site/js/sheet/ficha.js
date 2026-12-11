@@ -78,7 +78,7 @@ function restaurarEstadoDetails(estado) {
 function chipsEfeitosMagicos(filtro) {
   const vistos = new Set();
   const unicos = (char.efeitos_magicos || []).filter((ef) => {
-    if (ef.tipo === 'concentracao_generica' || !filtro(ef)) return false;
+    if (ef.tipo === 'concentracao_generica' || ef.tipo === 'magia_ativa' || !filtro(ef)) return false;
     const base = ef.nome.replace(/ \(.*\)$/, '');
     if (vistos.has(base)) return false;
     vistos.add(base);

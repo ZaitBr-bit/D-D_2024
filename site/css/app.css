@@ -977,6 +977,26 @@ tr:hover td { background: #faf8f4; }
 .magia-dominio { border-left: 3px solid var(--secondary); }
 .badge-dominio { color: var(--secondary); font-size: 0.8rem; margin-right: 4px; }
 
+/* Magia ativa: card com borda forte e fundo verde claro, selo "ATIVA" e faixa de chips no topo da seção */
+.magia-item.magia-ativa { border-left: 6px solid var(--success) !important; background: #e8f5e9; }
+.magia-item.magia-ativa:hover { background: #dcedc8; }
+.magia-ativa-selo {
+  display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 10px;
+  background: #c8e6c9; color: #1b5e20; border: 1px solid var(--success);
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.03em;
+}
+.faixa-magias-ativas {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+  margin: 0 0 8px; padding: 4px 8px; font-size: 0.8rem;
+  background: #e8f5e9; border: 1px solid var(--success); border-radius: var(--radius-sm); color: #1b5e20;
+}
+.chip-magia-ativa {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px;
+  background: #c8e6c9; color: #1b5e20; border: 1px solid var(--success);
+  font: inherit; font-size: 0.75rem; font-weight: 600; cursor: default;
+}
+button.chip-magia-ativa { cursor: pointer; }
+
 /* Botão de remover/despreparar magia */
 .btn-magia-remover {
   font-size: 0.7rem; padding: 2px 6px; border-radius: 4px;

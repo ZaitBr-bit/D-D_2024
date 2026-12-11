@@ -7,6 +7,7 @@
 import { atributoEfetivo } from '../regras-atributos.js';
 import { comQuadrados, textoComQuadrados } from '../regras-distancia.js';
 import { duracaoDeUmMinutoOuMais, textosMetamagia } from '../regras-metamagia.js';
+import { encerrarMagiaAtiva, listaMagiasAtivas, magiaEstaAtiva, registrarMagiaAtiva } from '../regras-magias-ativas.js';
 import { ATRIBUTO_NOME_PARA_KEY, CLASSES_CONJURADORAS, CLASSES_INFO } from '../dados-classes.js';
 import { getMagiasClasse, getMagiasPorCirculo } from '../db.js';
 import { consumirPergaminho, magiasDeItens, opcoesDeCusto, pagarConjuracao, rotuloConjuracao, rotuloCusto, situacaoConjuracao } from '../regras-magias-itens.js';
@@ -431,8 +432,9 @@ function renderLinhaMagiaPersonalizada(magia, indice) {
               ${todosEsgotados ? 'disabled' : ''}>Conjurar</button>
       ${magia.ritual ? `<button class="btn btn-sm btn-secondary" data-conjurar-ritual-custom="${indice}" title="Conjurar como Ritual (sem gastar espaço)">Ritual</button>` : ''}
     `;
+  const marca = marcaMagiaAtivaHtml(magia.nome);
   return `
-    <div class="magia-item magia-personalizada${rotuloOrigem ? ' magia-dominio' : ''}" data-magia-custom-index="${indice}" data-magia-circ="${magia.circulo}">
+    <div class="magia-item magia-personalizada${rotuloOrigem ? ' magia-dominio' : ''}${marca.classe}" data-magia-custom-index="${indice}" data-magia-circ="${magia.circulo}">
       <div style="display:flex;justify-content:space-between;align-items:center">
         <div>
           <div class="magia-nome">${rotuloOrigem ? '<span class="badge-dominio">&#9733;</span> ' : ''}${escHtml(magia.nome)} <span class="badge badge-secondary" style="font-size:0.6rem">Personalizada</span>${magia.fonte ? ` <span class="badge badge-primary" style="font-size:0.6rem">${escHtml(magia.fonte)}</span>` : ''}${ritual}</div>
@@ -441,9 +443,11 @@ function renderLinhaMagiaPersonalizada(magia, indice) {
           ${magia.naoPreparada ? '<div style="font-size:0.65rem;color:var(--text-muted);font-style:italic">Não preparada</div>' : ''}
           ${magia.naoConhecido ? '<div style="font-size:0.65rem;color:var(--text-muted);font-style:italic">Não conhecido</div>' : ''}
           ${tags.length ? `<div class="magia-tags">${tags.join('')}</div>` : ''}
+          ${marca.selo}
         </div>
         <div class="no-print" style="display:flex;align-items:center;gap:4px">
           ${botaoGratis}
+          ${marca.encerrar}
           ${controlesConjuracao}
           <button class="btn btn-sm btn-secondary btn-icon" data-editar-magia-custom="${indice}" title="Editar magia personalizada">&#9998;</button>
           <button class="btn btn-sm btn-danger btn-icon" data-remover-magia-custom="${indice}" title="Remover magia personalizada">&times;</button>
@@ -457,17 +461,21 @@ function magiaPersonalizadaEhConcentracao(magia) {
   return /concentra/i.test(String(magia?.duracao || ''));
 }
 
-function registrarConcentracaoMagiaPersonalizada(magia, circulo) {
-  if (!magiaPersonalizadaEhConcentracao(magia)) return;
-  if (!char.efeitos_magicos) char.efeitos_magicos = [];
-  char.efeitos_magicos = char.efeitos_magicos.filter(efeito => !efeito.concentracao);
-  char.efeitos_magicos.push({
-    nome: magia.nome,
-    tipo: 'concentracao_generica',
-    concentracao: true,
-    circulo: Number(circulo) || 0,
-    rotulo: `Concentrando em ${magia.nome}`
-  });
+/** Registra a Concentração e a marca de magia ativa da magia personalizada conjurada. */
+function registrarEstadoAtivoMagiaPersonalizada(magia, circulo) {
+  if (magiaPersonalizadaEhConcentracao(magia)) {
+    if (!char.efeitos_magicos) char.efeitos_magicos = [];
+    char.efeitos_magicos = char.efeitos_magicos.filter(efeito => !efeito.concentracao);
+    char.efeitos_magicos.push({
+      nome: magia.nome,
+      tipo: 'concentracao_generica',
+      concentracao: true,
+      circulo: Number(circulo) || 0,
+      rotulo: `Concentrando em ${magia.nome}`
+    });
+  }
+  // Magia personalizada de 1 minuto ou mais sem Concentração também fica ativa.
+  registrarMagiaAtiva(char, { nome: magia.nome, circulo: Number(circulo) || 0, duracao: magia.duracao });
 }
 
 function conjurarMagiaPersonalizada(indice, circuloSelecionado, fonte) {
@@ -499,7 +507,7 @@ function conjurarMagiaPersonalizada(indice, circuloSelecionado, fonte) {
     return false;
   }
 
-  registrarConcentracaoMagiaPersonalizada(magia, circulo);
+  registrarEstadoAtivoMagiaPersonalizada(magia, circulo);
   salvar();
   renderFichaCompleta();
   toast(`${magia.nome} conjurada${circulo > circuloBase ? ` no ${circulo}º círculo` : ''}!`, 'success');
@@ -699,6 +707,41 @@ export function badgesMagiaRapidos(nomeMagia) {
   }
 
   return `<div class="magia-tags">${badges.join('')}</div>`;
+}
+
+/**
+ * Marca de magia ativa de um card: classe CSS, selo "ATIVA" e botão Encerrar (só para
+ * `magia_ativa`; Concentração e efeito curado têm o próprio × na ficha). Vazio se inativa.
+ * @param {string} nome nome da magia
+ * @returns {{classe: string, selo: string, encerrar: string}}
+ */
+export function marcaMagiaAtivaHtml(nome) {
+  const entrada = magiaEstaAtiva(char, nome);
+  if (!entrada) return { classe: '', selo: '', encerrar: '' };
+  const duracao = entrada.duracao ? ` · ${escHtml(entrada.duracao)}` : '';
+  const conc = entrada.concentracao ? ' (C)' : '';
+  const selo = `<div><span class="magia-ativa-selo" data-magia-ativa-selo>ATIVA${duracao}${conc}</span></div>`;
+  const encerrar = entrada.tipo === 'magia_ativa'
+    ? `<button class="btn btn-sm btn-secondary" data-encerrar-magia-ativa="${escHtml(nome)}" title="Encerrar a magia ativa">Encerrar</button>`
+    : '';
+  return { classe: ' magia-ativa', selo, encerrar };
+}
+
+/**
+ * Faixa "Magias ativas" do topo da seção Magias: um chip por magia ativa; o chip de
+ * `magia_ativa` encerra ao toque. Vazia (sem elemento) quando não há magia ativa.
+ * @returns {string} HTML
+ */
+function faixaMagiasAtivasHtml() {
+  const ativas = listaMagiasAtivas(char);
+  if (!ativas.length) return '';
+  const chips = ativas.map(a => {
+    const rotulo = `${escHtml(a.nome)}${a.duracao ? ` · ${escHtml(a.duracao)}` : ''}${a.concentracao ? ' (C)' : ''}`;
+    return magiaEstaAtiva(char, a.nome)?.tipo === 'magia_ativa'
+      ? `<button type="button" class="chip-magia-ativa" data-encerrar-faixa-magia-ativa="${escHtml(a.nome)}" title="Encerrar a magia ativa">${rotulo} &times;</button>`
+      : `<span class="chip-magia-ativa">${rotulo}</span>`;
+  }).join('');
+  return `<div id="faixa-magias-ativas" class="faixa-magias-ativas no-print"><strong>Magias ativas:</strong> ${chips}</div>`;
 }
 
 export function renderSecaoMagias(faixaRecursosHtml = '') {
@@ -987,6 +1030,7 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
           <button class="btn btn-sm btn-secondary" id="btn-add-magia-custom">Magia Personalizada</button>
         </div>`}
       </div>
+      ${faixaMagiasAtivasHtml()}
       ${faixaRecursosHtml}
       ${(char._slots_truque_livre || 0) > 0 && tipoConj === 'conhecidas' && !soMagiasDeItens ? `
         <div class="info-box warning no-print" style="margin:0 0 8px;font-size:0.85rem;display:flex;align-items:center;justify-content:space-between;gap:8px">
@@ -1287,14 +1331,16 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
               // no comentario de `espacos`, acima -- so desabilita quando
               // NENHUMA fonte do circulo tem espaco, nao so a prioritaria.
               const todosEsgotados = circulos.every(c => !circulosComEspacoDisponivel.has(parseInt(c)));
+              const marca = marcaMagiaAtivaHtml(m.nome);
               return `
-              <div class="magia-item preparada ${ehEspecial ? 'magia-dominio' : ''}" data-magia-nome="${m.nome}" data-magia-circ="${m.circulo}">
+              <div class="magia-item preparada ${ehEspecial ? 'magia-dominio' : ''}${marca.classe}" data-magia-nome="${m.nome}" data-magia-circ="${m.circulo}">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div class="magia-nome">
                       ${ehEspecial ? `<span class="badge-dominio">&#9733;</span> ` : ''}${m.nome}
                     </div>
                     ${badgesMagiaRapidos(m.nome)}
+                    ${marca.selo}
                     ${ehEspecial ? `<div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">${origemLabel}${superficies.length > 1 && m.classe ? ` · ${escHtml(m.classe)}` : ''}</div>` : ''}
                     ${(!ehEspecial && superficies.length > 1) ? `<div style="font-size:0.65rem;color:var(--text-muted);margin-top:1px" title="Classe desta magia preparada">${m.classe ? escHtml(m.classe) : 'Sem classe conhecida'}</div>` : ''}
                   </div>
@@ -1305,6 +1351,7 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
                       </select>
                     ` : ''}
                     ${gratisDisponivel ? `<button class="btn btn-sm btn-accent" data-conjurar-gratis="${m.nome}">Grátis${(() => { const c = gratisFixa === null ? contagemUsosGratisDaMagia(m.nome) : null; return c ? ` (${c.disponiveis}/${c.max})` : ''; })()}</button>` : ''}
+                    ${marca.encerrar}
                     <button class="btn btn-sm ${todosEsgotados ? 'btn-secondary' : 'btn-primary'}" data-conjurar="${m.nome}" data-conj-circ="${circulos[0] || m.circulo}" ${todosEsgotados ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Conjurar</button>
                     ${ehMagiaRitual(m.nome) ? `<button class="btn btn-sm btn-secondary" data-conjurar-ritual="${m.nome}" data-conj-circ="${m.circulo}" title="Conjurar como Ritual (sem gastar espaço)">Ritual</button>` : ''}
                   </div>
@@ -1324,59 +1371,73 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
             Truques (${truquesNoLimite.length}${maxTruques ? ' / ' + maxTruques : ''}${truquesSemClasse.length > 0 ? ` + ${truquesSemClasse.length} sem classe` : ''}${truquesEspecie.length > 0 ? ` + ${truquesEspecie.length} espécie` : ''}${truquesTalento.length > 0 ? ` + ${truquesTalento.length} talento` : ''}${truquesSempre.length > 0 ? ` + ${truquesSempre.length} subclasse` : ''}${truquesPersonalizadosSempreConhecidos.length > 0 ? ` + ${truquesPersonalizadosSempreConhecidos.length} personalizado` : ''})
           </summary>
           <div style="padding-top:4px">
-            ${truquesEspecie.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => `
-              <div class="magia-item magia-dominio" data-magia-nome="${m.nome}" data-magia-circ="0">
+            ${truquesEspecie.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => {
+              const marca = marcaMagiaAtivaHtml(m.nome);
+              return `
+              <div class="magia-item magia-dominio${marca.classe}" data-magia-nome="${m.nome}" data-magia-circ="0">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${m.nome}</div>
                     ${badgesMagiaRapidos(m.nome)}
+                    ${marca.selo}
                     <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">Espécie</div>
                   </div>
-                  <button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button>
+                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button></div>
                 </div>
                 <div class="magia-desc"></div>
               </div>
-            `).join('')}
-            ${truquesTalento.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => `
-              <div class="magia-item magia-dominio" data-magia-nome="${m.nome}" data-magia-circ="0">
+            `;
+            }).join('')}
+            ${truquesTalento.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => {
+              const marca = marcaMagiaAtivaHtml(m.nome);
+              return `
+              <div class="magia-item magia-dominio${marca.classe}" data-magia-nome="${m.nome}" data-magia-circ="0">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${m.nome}</div>
                     ${badgesMagiaRapidos(m.nome)}
+                    ${marca.selo}
                     <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">${rotuloOrigemMagia(m)}</div>
                   </div>
-                  <button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button>
+                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button></div>
                 </div>
                 <div class="magia-desc"></div>
               </div>
-            `).join('')}
-            ${truquesSempre.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => `
-              <div class="magia-item magia-dominio" data-magia-nome="${m.nome}" data-magia-circ="0">
+            `;
+            }).join('')}
+            ${truquesSempre.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => {
+              const marca = marcaMagiaAtivaHtml(m.nome);
+              return `
+              <div class="magia-item magia-dominio${marca.classe}" data-magia-nome="${m.nome}" data-magia-circ="0">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${m.nome}</div>
                     ${badgesMagiaRapidos(m.nome)}
+                    ${marca.selo}
                     <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">Subclasse</div>
                   </div>
-                  <button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button>
+                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button></div>
                 </div>
                 <div class="magia-desc"></div>
               </div>
-            `).join('')}
+            `;
+            }).join('')}
             ${truquesClasseDoAcervo.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => {
               const mods = truquesModificadosMapa[m.nome] || [];
               const modHtml = mods.length > 0
                 ? `<div style="font-size:0.6rem;color:var(--accent);font-weight:600;margin-top:1px">${mods.map(mod => `${mod.invocacao}: ${mod.efeito}`).join(' | ')}</div>`
                 : '';
+              const marca = marcaMagiaAtivaHtml(m.nome);
               return `
-              <div class="magia-item ${mods.length > 0 ? 'magia-dominio' : ''}" data-magia-nome="${m.nome}" data-magia-circ="0">
+              <div class="magia-item ${mods.length > 0 ? 'magia-dominio' : ''}${marca.classe}" data-magia-nome="${m.nome}" data-magia-circ="0">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div class="magia-nome">${mods.length > 0 ? '<span class="badge-dominio">&#9889;</span> ' : ''}${m.nome}</div>
                     ${badgesMagiaRapidos(m.nome)}
                     ${modHtml}
+                    ${marca.selo}
                   </div>
-                  <button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button>
+                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button></div>
                 </div>
                 <div class="magia-desc"></div>
               </div>`;
@@ -1428,15 +1489,18 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
               const atributoMagia = custom
                 ? `data-magia-custom-index="${custom.indicePersonalizada}"`
                 : `data-magia-nome="${m.nome}"`;
+              const marca = marcaMagiaAtivaHtml(m.nome);
               return `
-              <div class="magia-item ${jaPreparada ? 'preparada' : ''} ${ehRitual && !jaPreparada ? 'magia-dominio' : ''}" ${atributoMagia} data-magia-circ="${m.circulo}">
+              <div class="magia-item ${jaPreparada ? 'preparada' : ''} ${ehRitual && !jaPreparada ? 'magia-dominio' : ''}${marca.classe}" ${atributoMagia} data-magia-circ="${m.circulo}">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div style="opacity:${jaPreparada || ehRitual ? '1' : '0.7'}">
                     <div class="magia-nome">${m.nome} ${jaPreparada ? '<span class="badge badge-success" style="font-size:0.6rem">Preparada</span>' : ''}${ehRitual ? ' <span class="badge" style="font-size:0.6rem;background:var(--secondary);color:#fff">Ritual</span>' : ''}</div>
                     <div class="magia-meta"><span>${m.circulo}º Círculo</span></div>
+                    ${marca.selo}
                     ${!jaPreparada && !ehRitual ? '<div style="font-size:0.65rem;color:var(--text-muted);font-style:italic">Não preparada</div>' : ''}
                   </div>
                   <div class="no-print" style="display:flex;gap:4px;align-items:center">
+                    ${marca.encerrar}
                     ${jaPreparada ? `
                       ${temUpcast ? `
                         <select class="form-input" data-conj-select="${m.nome}" style="width:auto;padding:2px 4px;font-size:0.75rem">
@@ -1514,15 +1578,18 @@ function htmlMagiasDeItens() {
       <div style="padding-top:4px">
       ${linhas.map(({ idx, item, k, magia, situacao }) => {
         const rc = rotuloConjuracao(magia, conj);
+        const marca = marcaMagiaAtivaHtml(magia.nome);
         return `
-        <div class="magia-item" data-magia-nome="${escHtml(magia.nome)}" data-magia-circ="${magia.circulo_base ?? 0}">
+        <div class="magia-item${marca.classe}" data-magia-nome="${escHtml(magia.nome)}" data-magia-circ="${magia.circulo_base ?? 0}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
             <div style="min-width:0">
               <div class="magia-nome">${escHtml(magia.nome)}</div>
               ${badgesMagiaRapidos(magia.nome)}
+              ${marca.selo}
               <div style="font-size:0.65rem;color:var(--text-muted);margin-top:1px">${escHtml(item.nome)} · ${escHtml(rotuloCusto(magia, item))}${rc.texto ? ` · <span title="${escHtml(rc.title)}">${escHtml(rc.texto)}</span>` : ''}</div>
             </div>
             <div class="no-print" style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+              ${marca.encerrar}
               <button class="btn btn-sm btn-primary" data-conjurar-item="${idx}" data-conjurar-magia="${k}"
                 ${situacao.ok ? '' : `disabled title="${escHtml(situacao.motivo)}"`}>Conjurar</button>
             </div>
@@ -2317,6 +2384,16 @@ function rastrearConcentracaoGenerica(nome, circulo) {
 }
 
 /**
+ * Registra a magia conjurada como ativa (duração de 1 minuto ou mais, lida do índice).
+ * Rota única das conjurações; magia que já tem efeito curado ou Concentração não duplica.
+ * @returns {boolean} true se criou a entrada `magia_ativa`
+ */
+function registrarAtivaDaConjuracao(nome, circulo) {
+  const duracao = indiceMagiasCache?.find(m => m.nome === nome)?.duracao;
+  return registrarMagiaAtiva(char, { nome, circulo: parseInt(circulo) || 0, duracao });
+}
+
+/**
  * Pergunta como calcular os PV de uma magia de dados: pela média ou pela soma que o
  * jogador rolou. Fechar o modal sem escolher não conjura a magia.
  * @param {string} nome Nome da magia.
@@ -2385,6 +2462,7 @@ function aplicarEfeitoSelfComSelecao(nome, circulo, config, concluir, podeAplica
  */
 function aplicarConjuracaoSemEspaco(nome, circulo, mensagem, aoConcluir = null, podeAplicar = null, opcoesEfeito = null) {
   const finalizar = () => {
+    registrarAtivaDaConjuracao(nome, circulo);
     registrarFamiliarPendente(nome);
     aposConjurarMagia(nome, { circulo: Number(circulo) || 0, comEspaco: false });
     salvar();
@@ -2472,7 +2550,7 @@ function conjurarMagiaDeItem(item, magia, opcao) {
     const { ok, ultimaCarga } = pagarConjuracao(item, opcao);
     if (!ok) {
       // Sem pagamento não há conjuração: remove a concentração que o efeito registrou.
-      char.efeitos_magicos = (char.efeitos_magicos || []).filter(e => !(e.concentracao && (e.nome === magia.nome || e.nome === `${magia.nome} (Desv.)` || e.nome === `${magia.nome} (PV Máx)`)));
+      char.efeitos_magicos = (char.efeitos_magicos || []).filter(e => !((e.concentracao || e.tipo === 'magia_ativa') && (e.nome === magia.nome || e.nome === `${magia.nome} (Desv.)` || e.nome === `${magia.nome} (PV Máx)`)));
       salvar();
       renderFichaCompleta();
       avisoSemCusto();
@@ -2482,7 +2560,7 @@ function conjurarMagiaDeItem(item, magia, opcao) {
     // consumo falhar (item fora do inventário), a conjuração é tratada como
     // não aplicada: desfaz a concentração registrada e avisa em erro, sem toast de sucesso.
     if (opcao.consome && !consumirPergaminho(char, item)) {
-      char.efeitos_magicos = (char.efeitos_magicos || []).filter(e => !(e.concentracao && (e.nome === magia.nome || e.nome === `${magia.nome} (Desv.)` || e.nome === `${magia.nome} (PV Máx)`)));
+      char.efeitos_magicos = (char.efeitos_magicos || []).filter(e => !((e.concentracao || e.tipo === 'magia_ativa') && (e.nome === magia.nome || e.nome === `${magia.nome} (Desv.)` || e.nome === `${magia.nome} (PV Máx)`)));
       salvar();
       renderFichaCompleta();
       avisoSemCusto();
@@ -2629,6 +2707,15 @@ function decidirFonteEContinuar(nome, circulo, continuar) {
 }
 
 export function setupEventosEspacosMagia() {
+  // Encerrar magia ativa (botão do card e chip da faixa): remove só a entrada `magia_ativa`.
+  document.querySelectorAll('[data-encerrar-magia-ativa], [data-encerrar-faixa-magia-ativa]').forEach(btn => btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const nome = btn.dataset.encerrarMagiaAtiva ?? btn.dataset.encerrarFaixaMagiaAtiva;
+    if (!encerrarMagiaAtiva(char, nome)) return;
+    salvar();
+    renderFichaCompleta();
+    toast(`${nome} encerrada.`, 'info');
+  }));
   // Fecha o aviso de truques do personagem inteiro e não o mostra mais nesta ficha.
   document.getElementById('btn-dispensar-aviso-truques')?.addEventListener('click', () => {
     char.config = char.config || {};
@@ -2900,6 +2987,7 @@ export function setupEventosEspacosMagia() {
       // Registrar concentracao generica
       char.efeitos_magicos.push({ nome: nome, tipo: 'concentracao_generica', concentracao: true, circulo: parseInt(circ) || 0, rotulo: `Concentrando em ${nome}` });
     }
+    registrarAtivaDaConjuracao(nome, circ);
 
     // Processar metamagias aplicadas (Feiticeiro)
     let metaTexto = '';
@@ -3036,6 +3124,7 @@ export function setupEventosEspacosMagia() {
         const config = MAGIAS_EFEITO[nome];
         if (config && config.truque && config.permite_self) {
           aplicarEfeitoMagico(nome, 0);
+          registrarAtivaDaConjuracao(nome, 0);
           salvar();
           renderFichaCompleta();
           toast(`${nome} lançado (em você)!`, 'success');
@@ -3046,6 +3135,8 @@ export function setupEventosEspacosMagia() {
           if (!char.efeitos_magicos) char.efeitos_magicos = [];
           char.efeitos_magicos = char.efeitos_magicos.filter(e => !e.concentracao);
           char.efeitos_magicos.push({ nome: nome, tipo: 'concentracao_generica', concentracao: true, circulo: 0, rotulo: `Concentrando em ${nome}` });
+        }
+        if (registrarAtivaDaConjuracao(nome, 0) || truqueEhConc) {
           salvar();
           renderFichaCompleta();
         }
@@ -3123,7 +3214,7 @@ export function setupEventosEspacosMagia() {
       if (magia.circulo !== 0) return;
 
       const executar = () => {
-        registrarConcentracaoMagiaPersonalizada(magia, 0);
+        registrarEstadoAtivoMagiaPersonalizada(magia, 0);
         salvar();
         renderFichaCompleta();
         toast(`${magia.nome} lançado!`, 'success');
@@ -3185,6 +3276,7 @@ export function setupEventosEspacosMagia() {
             rotulo: `Concentrando em ${nome}`,
           });
         }
+        registrarAtivaDaConjuracao(nome, Number(btn.dataset.conjCirc) || 0);
         registrarFamiliarPendente(nome);
         salvar();
         renderFichaCompleta();
@@ -3218,7 +3310,7 @@ export function setupEventosEspacosMagia() {
       if (!magia.ritual || magia.circulo <= 0) return;
 
       const executar = () => {
-        registrarConcentracaoMagiaPersonalizada(magia, magia.circulo);
+        registrarEstadoAtivoMagiaPersonalizada(magia, magia.circulo);
         salvar();
         renderFichaCompleta();
         toast(`${magia.nome} conjurada como Ritual (sem gastar espaço).`, 'success');
