@@ -4,6 +4,7 @@
 // Consultado pela ficha, pelos descansos e pelas habilidades ativas.
 // Extraido de site/js/pages/sheet.js sem alteracao de comportamento.
 // ============================================================
+import { devolverAdicaoManual } from '../../regras-magias-manuais.js';
 import { atributoEfetivo } from '../../regras-atributos.js';
 import { char, salvar } from '../estado.js';
 import { temClasse, nivelNa, subclasseDe } from '../../regras-multiclasse.js';
@@ -257,7 +258,7 @@ export function sincronizarMagiasFixasMago() {
     // Fora as que não são mais escolha desta característica
     const antes = char.magias_preparadas.length;
     char.magias_preparadas = char.magias_preparadas.filter(
-      m => m?.origem !== tipo || nomes.has(m.nome));
+      m => m?.origem !== tipo || nomes.has(m.nome) || devolverAdicaoManual(m));
     if (char.magias_preparadas.length !== antes) alterado = true;
 
     // Dentro as que faltam (sem duplicar uma magia que já está preparada

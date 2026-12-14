@@ -126,7 +126,7 @@ export async function modulosApp() {
          // Guardiao), consumido via
          // regrasUsosGratisMagia.magiaRecursoDedicadoGratisDisponivel/
          // consumirUsoRecursoDedicadoGratis.
-         regrasUsosGratisMagia, regrasAtaque, sheetAtaqueCalculo] = await Promise.all([
+         regrasUsosGratisMagia, regrasAtaque, sheetAtaqueCalculo, magiasManuais, talentosFicha] = await Promise.all([
     importar('site/js/regras-cobertura.js'),
     importar('site/js/talentos-effects.js'),
     importar('site/js/store.js'),
@@ -207,6 +207,9 @@ export async function modulosApp() {
     importar('site/js/regras-usos-gratis-magia.js'),
     importar('site/js/regras-ataque.js'),
     importar('site/js/sheet/ataque-calculo.js'),
+    // Regra pura da magia adicionada manualmente (magias-manuais.test.mjs).
+    importar('site/js/regras-magias-manuais.js'),
+    importar('site/js/sheet/talentos.js'),
   ]);
   // Um modulo de classe por nome de ARQUIVO (minusculo, sem acento -- ex.:
   // sheetClasses.clerigo, sheetClasses.paladino), e nao pelo nome que o app
@@ -226,7 +229,7 @@ export async function modulosApp() {
              multiclasseProgressao, contextoClasse, sheetCaracteristicas, sheetFicha,
              proficiencias, magiaClasse, regrasPreparoMagias, sheetClasses, sheetHabilidades,
              sheetMaestrias, sheetHpDescanso, sheetCombate, itemCustomForm, sintonizacao, sheetEdicao,
-             regrasUsosGratisMagia, regrasAtaque, sheetAtaqueCalculo };
+             regrasUsosGratisMagia, regrasAtaque, sheetAtaqueCalculo, magiasManuais, talentosFicha };
   return _cache;
 }
 

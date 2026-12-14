@@ -5,6 +5,7 @@
 // Dadiva Epica.
 // Extraido de site/js/pages/sheet.js sem alteracao de comportamento.
 // ============================================================
+import { devolverAdicaoManual } from '../regras-magias-manuais.js';
 import { ATRIBUTOS_KEYS, ATRIBUTOS_NOMES } from '../dados-classes.js';
 import { getMagiasClasse, getTalentos } from '../db.js';
 import { bindEscolhasTalento, renderEscolhasTalento } from '../levelup-ui.js';
@@ -311,7 +312,7 @@ export function removerTalentoDaFicha(personagem, indice) {
     const [inst] = personagem.iniciado_em_magia_instancias.splice(ordinal, 1);
     if (inst) {
       const concedidas = new Set([...(inst.truques || []), inst.magia].filter(Boolean));
-      const semAsDoIM = (arr) => (arr || []).filter(m => !(m?.origem === 'iniciado_em_magia' && concedidas.has(m.nome)));
+      const semAsDoIM = (arr) => (arr || []).filter(m => !(m?.origem === 'iniciado_em_magia' && concedidas.has(m.nome)) || devolverAdicaoManual(m));
       personagem.magias_conhecidas = semAsDoIM(personagem.magias_conhecidas);
       personagem.magias_preparadas = semAsDoIM(personagem.magias_preparadas);
     }
@@ -628,7 +629,7 @@ export async function abrirModalEditarIniciadoEmMagia(ordinal) {
     for (const nome of oldTruques) {
       if (estado.truques.includes(nome)) continue;
       if (truquesOutras.has(nome)) continue;
-      char.magias_conhecidas = char.magias_conhecidas.filter(m => !(m.nome === nome && m.circulo === 0 && m.origem === 'iniciado_em_magia'));
+      char.magias_conhecidas = char.magias_conhecidas.filter(m => !(m.nome === nome && m.circulo === 0 && m.origem === 'iniciado_em_magia') || devolverAdicaoManual(m));
     }
     // Adicionar truques novos
     for (const nome of estado.truques) {
@@ -639,7 +640,7 @@ export async function abrirModalEditarIniciadoEmMagia(ordinal) {
     // Trocar magia de 1º círculo, se mudou
     if (oldMagia !== estado.magia) {
       if (oldMagia && !magiasOutras.has(oldMagia)) {
-        char.magias_preparadas = char.magias_preparadas.filter(m => !(m.nome === oldMagia && m.origem === 'iniciado_em_magia'));
+        char.magias_preparadas = char.magias_preparadas.filter(m => !(m.nome === oldMagia && m.origem === 'iniciado_em_magia') || devolverAdicaoManual(m));
       }
       const existenteIM = char.magias_preparadas.find(m => m.nome === estado.magia);
       if (existenteIM) {

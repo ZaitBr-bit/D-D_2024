@@ -6,6 +6,7 @@
 // estiver convertido.
 // Extraido de site/js/pages/sheet.js sem alteracao de comportamento.
 // ============================================================
+import { devolverAdicaoManual } from '../regras-magias-manuais.js';
 import { CLASSES_INFO } from '../dados-classes.js';
 import { PROFICIENCIAS_FIXAS_TALENTO } from '../regras-cobertura.js';
 import { MAGIAS_LEGADO_ESPECIE, _concederMagiaAutomatica } from '../levelup.js';
@@ -172,13 +173,14 @@ export function migrarMagiasSemprePreparadas() {
     if (m?.origem !== 'sempre') return true;
     if (nomesSempre.has(m.nome)) return true;
     alterado = true;
-    return false;
+    return devolverAdicaoManual(m);
   });
 
   char.magias_preparadas.forEach(m => {
     if (nomesSempre.has(m.nome) && m.origem !== 'dominio' && m.origem !== 'sempre' && m.origem !== 'especie_legado') {
       m.origem = 'sempre';
-      slotsLiberados++;
+      // Adição manual nunca ocupou vaga: nada a repor.
+      if (!m.adicao_manual) slotsLiberados++;
       alterado = true;
     }
     if (m.origem === 'sempre' && nomesGratisSemEspaco.has(m.nome) && m.gratis_usado === undefined) {

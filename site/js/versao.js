@@ -13,13 +13,44 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.4.2';
+export const VERSAO_ATUAL = '3.4.3';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.4.3',
+    data: '2026-12-14',
+    rotulo: 'Magias na ficha',
+    resumo: 'Adicionar magias à mão como sempre preparadas, magias ativas '
+      + 'visíveis na ficha e Vantagem para manter a Concentração.',
+    melhorias: [
+      {
+        grupo: '✨ Melhorias',
+        itens: [
+          'Magias: o botão Adicionar Magia inclui um truque ou uma magia do '
+            + 'livro, até o maior círculo de espaço do personagem. Ela fica '
+            + 'sempre preparada, não conta no limite e pode ser removida.',
+          'A magia adicionada aceita um motivo opcional, que aparece nos '
+            + 'detalhes dela.',
+          'Magias com duração de 1 minuto ou mais ficam registradas como '
+            + 'ativas, com o selo ATIVA no card, o botão Encerrar e a faixa '
+            + 'Magias ativas.',
+        ],
+      },
+    ],
+    correcoes: [
+      {
+        grupo: '🐛 Correções',
+        itens: [
+          'Conjurador Bélico e Mente Mística mostram a Vantagem para manter a '
+            + 'Concentração na salvaguarda de Constituição.',
+        ],
+      },
+    ],
+  },
   {
     versao: '3.4.2',
     data: '2026-12-10',

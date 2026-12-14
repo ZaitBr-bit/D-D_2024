@@ -55,6 +55,8 @@ import { abrirModalAdicionarTalento, abrirModalEditarIniciadoEmMagia, abrirModal
 // de renderSecaoMagias, abaixo, para o "contador honesto" que esta função
 // substitui.
 import { preparadasPorClasse, truquesPorClasse } from '../regras-magia-classe.js';
+import { ORIGEM_MAGIA_MANUAL, botaoRemoverMagiaManualHtml } from '../regras-magias-manuais.js';
+import { motivoMagiaManualHtml, setupEventosMagiasManuais } from './magias-manuais.js';
 
 // `magiaContaNoLimite` e `magiaEhEspecial` moram em regras-origens-magia.js,
 // a fonte única das origens que o jogador não escolheu. Reexportados aqui
@@ -153,6 +155,7 @@ export function rotuloOrigemMagia(magia) {
   if (magia?.origem === 'subclasse_escolha') return 'Subclasse';
   if (magia?.origem === 'maestria_magias') return 'Maestria de Magias';
   if (magia?.origem === 'assinatura_magica') return 'Assinatura Mágica';
+  if (magia?.origem === 'adicionada_manual') return 'Adicionada manualmente';
   return '';
 }
 
@@ -810,7 +813,8 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
   // `subclasse_automatica` -- o contador cobrava do orçamento da classe
   // truques que o livro concede de graça.
   const truquesConcedidos = todosTruques.filter(m => !truqueContaNoLimite(m) && m.origem !== 'especie' && m.origem !== 'sempre');
-  const truquesTalento = truquesConcedidos;
+  const truquesManuais = truquesConcedidos.filter(m => m.origem === 'adicionada_manual');
+  const truquesTalento = truquesConcedidos.filter(m => m.origem !== 'adicionada_manual');
   const truquesSempre = todosTruques.filter(m => m.origem === 'sempre');
   // DUAS PERGUNTAS DIFERENTES, DOIS CONJUNTOS -- não faça um servir aos dois.
   //
@@ -1025,9 +1029,10 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
     <div class="card print-break-before">
       <div class="card-header">
         <h2>Magias</h2>
-        ${soMagiasDeItens ? '' : `<div class="no-print" style="display:flex;gap:4px">
+        ${soMagiasDeItens ? '' : `<div class="no-print" style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">
           <button class="btn btn-sm btn-accent" id="btn-add-magia">Preparar Magias</button>
           <button class="btn btn-sm btn-secondary" id="btn-add-magia-custom">Magia Personalizada</button>
+          <button class="btn btn-sm btn-secondary" id="btn-add-magia-manual">Adicionar Magia</button>
         </div>`}
       </div>
       ${faixaMagiasAtivasHtml()}
@@ -1354,6 +1359,7 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
                     ${marca.encerrar}
                     <button class="btn btn-sm ${todosEsgotados ? 'btn-secondary' : 'btn-primary'}" data-conjurar="${m.nome}" data-conj-circ="${circulos[0] || m.circulo}" ${todosEsgotados ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Conjurar</button>
                     ${ehMagiaRitual(m.nome) ? `<button class="btn btn-sm btn-secondary" data-conjurar-ritual="${m.nome}" data-conj-circ="${m.circulo}" title="Conjurar como Ritual (sem gastar espaço)">Ritual</button>` : ''}
+                    ${botaoRemoverMagiaManualHtml(m)}
                   </div>
                 </div>
                 <div class="magia-desc"></div>
@@ -1368,7 +1374,7 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
       ${todosTruques.length > 0 ? `
         <details id="details-truques"${_truquesColapsados ? '' : ' open'} style="margin-bottom:8px">
           <summary style="font-weight:700;cursor:pointer;padding:6px 0;border-bottom:1px solid var(--border-light)">
-            Truques (${truquesNoLimite.length}${maxTruques ? ' / ' + maxTruques : ''}${truquesSemClasse.length > 0 ? ` + ${truquesSemClasse.length} sem classe` : ''}${truquesEspecie.length > 0 ? ` + ${truquesEspecie.length} espécie` : ''}${truquesTalento.length > 0 ? ` + ${truquesTalento.length} talento` : ''}${truquesSempre.length > 0 ? ` + ${truquesSempre.length} subclasse` : ''}${truquesPersonalizadosSempreConhecidos.length > 0 ? ` + ${truquesPersonalizadosSempreConhecidos.length} personalizado` : ''})
+            Truques (${truquesNoLimite.length}${maxTruques ? ' / ' + maxTruques : ''}${truquesSemClasse.length > 0 ? ` + ${truquesSemClasse.length} sem classe` : ''}${truquesEspecie.length > 0 ? ` + ${truquesEspecie.length} espécie` : ''}${truquesTalento.length > 0 ? ` + ${truquesTalento.length} talento` : ''}${truquesSempre.length > 0 ? ` + ${truquesSempre.length} subclasse` : ''}${truquesManuais.length > 0 ? ` + ${truquesManuais.length} adicionada` : ''}${truquesPersonalizadosSempreConhecidos.length > 0 ? ` + ${truquesPersonalizadosSempreConhecidos.length} personalizado` : ''})
           </summary>
           <div style="padding-top:4px">
             ${truquesEspecie.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => {
@@ -1400,6 +1406,23 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
                     <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">${rotuloOrigemMagia(m)}</div>
                   </div>
                   <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button></div>
+                </div>
+                <div class="magia-desc"></div>
+              </div>
+            `;
+            }).join('')}
+            ${truquesManuais.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => {
+              const marca = marcaMagiaAtivaHtml(m.nome);
+              return `
+              <div class="magia-item magia-dominio${marca.classe}" data-magia-nome="${m.nome}" data-magia-circ="0">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <div>
+                    <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${m.nome}</div>
+                    ${badgesMagiaRapidos(m.nome)}
+                    ${marca.selo}
+                    <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">${rotuloOrigemMagia(m)}</div>
+                  </div>
+                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button>${botaoRemoverMagiaManualHtml(m)}</div>
                 </div>
                 <div class="magia-desc"></div>
               </div>
@@ -1508,7 +1531,7 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
                         </select>
                       ` : ''}
                       <button class="btn btn-sm ${todosEsgotados ? 'btn-secondary' : 'btn-primary'}" data-conjurar="${m.nome}" data-conj-circ="${circulos[0] || m.circulo}" ${todosEsgotados ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Conjurar</button>
-                      <button class="btn btn-sm btn-secondary" data-despreparar-grimorio="${m.nome}" title="Despreparar">✕</button>
+                      ${(char.magias_preparadas || []).some(p => p.nome === m.nome && p.origem === ORIGEM_MAGIA_MANUAL) ? '' : `<button class="btn btn-sm btn-secondary" data-despreparar-grimorio="${m.nome}" title="Despreparar">✕</button>`}
                     ` : `
                       <button class="btn btn-sm btn-accent" data-preparar-grimorio="${m.nome}" data-prep-circ="${m.circulo}">Preparar</button>
                       ${ehRitual ? (custom
@@ -3343,6 +3366,7 @@ export function setupEventosEspacosMagia() {
         const magia = dados?.magias?.find(m => m.nome === nome);
         if (magia) {
           descEl.innerHTML = `
+            ${item.querySelector('[data-magia-manual-acao]') ? motivoMagiaManualHtml(nome) : ''}
             <div class="magia-meta" style="margin-bottom:4px">
               <span>${magia.escola}</span> | <span>${magia.tempo_conjuracao}</span> |
               <span>${escHtml(comQuadrados(magia.alcance))}</span> | <span>${magia.componentes}</span> |
@@ -3421,6 +3445,8 @@ export function setupEventosEspacosMagia() {
   // Preencher slot de magia liberado por ajuste automático (bug de magia passiva duplicada)
   document.getElementById('btn-preencher-slot-magia')?.addEventListener('click', () => abrirPreenchimentoSlotMagia('magia'));
   document.getElementById('btn-preencher-slot-truque')?.addEventListener('click', () => abrirPreenchimentoSlotMagia('truque'));
+
+  setupEventosMagiasManuais();
 
   // Adicionar magia customizada
   document.getElementById('btn-add-magia-custom')?.addEventListener('click', () => mostrarFormMagiaCustom());
@@ -3558,7 +3584,7 @@ export function setupEventosEspacosMagia() {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const nome = btn.dataset.desprepararGrimorio;
-      char.magias_preparadas = (char.magias_preparadas || []).filter(m => m.nome !== nome);
+      char.magias_preparadas = (char.magias_preparadas || []).filter(m => m.nome !== nome || m.origem === ORIGEM_MAGIA_MANUAL);
       salvar();
       renderFichaCompleta();
       toast(`${nome} despreparada (permanece no grimório)`, 'info');
@@ -3576,7 +3602,7 @@ export function setupEventosEspacosMagia() {
       );
       document.getElementById('btn-confirmar-remover-grimorio')?.addEventListener('click', () => {
         // Também remover das preparadas se estava preparada
-        char.magias_preparadas = (char.magias_preparadas || []).filter(m => m.nome !== nome);
+        char.magias_preparadas = (char.magias_preparadas || []).filter(m => m.nome !== nome || m.origem === ORIGEM_MAGIA_MANUAL);
         char.grimorio = (char.grimorio || []).filter(m => m.nome !== nome);
         fecharModal();
         salvar();

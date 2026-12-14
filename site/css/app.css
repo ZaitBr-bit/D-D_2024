@@ -951,6 +951,10 @@ tr:hover td { background: #faf8f4; }
 }
 .magia-item:hover { background: #faf8f4; }
 .magia-item.preparada { border-left: 3px solid var(--primary); }
+/* Card de magia adicionada manualmente: os botões descem de linha quando apertam o nome. */
+.magia-item:has([data-magia-manual-acao]) > div:first-child { flex-wrap: wrap; gap: 6px; }
+.magia-item:has([data-magia-manual-acao]) > div:first-child > :first-child { flex: 1 1 170px; }
+.magia-item:has([data-magia-manual-acao]) > div:first-child > :last-child { margin-left: auto; }
 .magia-nome { font-weight: 700; font-size: 0.9rem; }
 .magia-meta { font-size: 0.75rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 .magia-desc { font-size: 0.85rem; margin-top: 6px; line-height: 1.5; display: none; }

@@ -86,7 +86,6 @@ export const GATILHOS_SEM_COBERTURA = [
   // considere coberta, e o motor casa por substring. Consertar isso pede
   // mudar `temCobertura` para casar o id com fronteira ('#id' ou id entre
   // aspas), o que esta fora do escopo desta entrega.
-  'btn-confirmar-remover-grimorio',
   'btn-dist-sugerida',
   // 'btn-editar-item-custom' saiu daqui na Tarefa 9 (issue #43):
   // item-customizado-peso.spec.mjs clica nele para editar o peso.

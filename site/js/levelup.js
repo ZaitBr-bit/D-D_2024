@@ -1,6 +1,7 @@
 // ============================================================
 // Sistema de Level-Up D&D 2024
 // ============================================================
+import { devolverAdicaoManual } from './regras-magias-manuais.js';
 import { CLASSES_INFO, ESCOLAS_SUBCLASSE_MAGO } from './dados-classes.js';
 import { getClasse, getEspecies, getIndiceMagias, getTalentos, getMagiasRituais, getPlanosArtifice, getItensMagicos, getArmas, getArmaduras } from './db.js';
 import { getTruquesFixosSubclasse, getTruquesFixosAcumulados } from './regras-conjuracao-subclasse.js';
@@ -1152,6 +1153,7 @@ export async function trocarTerrenoCirculoTerra(personagem, terreno) {
     personagem[campo] = personagem[campo].filter(m => {
       const ehSempreDeDruida = m.origem === 'sempre' && (typeof m.classe !== 'string' || m.classe === 'Druida');
       if (!ehSempreDeDruida || !nomesAntigos.has(m.nome) || nomesNovos.has(m.nome)) return true;
+      if (devolverAdicaoManual(m)) return true;
       // Magia que o jogador já tinha preparado à mão volta a ser comum em vez de sair da lista.
       if (m.preparada_manual === true) {
         delete m.origem;

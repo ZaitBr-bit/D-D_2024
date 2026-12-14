@@ -42,6 +42,7 @@ export const ORIGENS_MAGIA_ISENTA = [
                             // escolhe QUAIS, mas depois "sempre as tem preparadas"
   'maestria_magias',        // Mago nível 18
   'assinatura_magica',      // Mago nível 20
+  'adicionada_manual',      // adicionada à mão na ficha, com motivo opcional
 ];
 
 /**
@@ -82,6 +83,7 @@ export const ORIGENS_TRUQUE_NAO_TROCAVEL = [
                             // característica, ao ganhar nível de Bardo). Está também
                             // em ORIGENS_MAGIA_ISENTA, acima: a mesma escolha pode
                             // cair dos dois lados, conforme o círculo.
+  'adicionada_manual',      // adicionado à mão na ficha, com motivo opcional
 ];
 
 /**
