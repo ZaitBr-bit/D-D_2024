@@ -28,9 +28,12 @@ async function adicionar(page, nome, { motivo, classe } = {}) {
   await page.locator('#btn-add-magia-manual').click();
   await page.locator('#magia-manual-seletor .opcao-busca').fill(nome);
   await page.locator(`#magia-manual-seletor [data-opcao="${nome}"] .opcao-check`).click();
+  await expect(page.locator('#magia-manual-motivo')).toHaveCount(0);
+  await page.locator('#btn-confirmar-magia-manual').click();
   if (motivo) await page.locator('#magia-manual-motivo').fill(motivo);
   if (classe) await page.locator('#magia-manual-classe').selectOption(classe);
-  await page.locator('#btn-confirmar-magia-manual').click();
+  await page.locator('#btn-salvar-magia-manual').click();
+  await expect(page.locator('#modal-overlay')).not.toBeVisible();
   await assentar(page);
   await abrirBlocos(page);
 }

@@ -1,7 +1,7 @@
 // Magia adicionada manualmente: modal de inclusão, motivo e remoção.
 import { montarSeletor } from '../ui-opcoes.js';
 import { deMagias } from '../opcoes-dominio.js';
-import { abrirModal, escHtml, toast } from '../utils.js';
+import { abrirModal, escHtml, fecharModalTodos, toast } from '../utils.js';
 import {
   ORIGEM_MAGIA_MANUAL, circuloMaximoDasReservas, listaDestinoMagiaManual,
   magiasAdicionaveis, montarEntradaMagiaManual, nomesDeMagiasDoPersonagem,
@@ -23,24 +23,45 @@ export function motivoMagiaManualHtml(nome) {
   return motivo ? `<div class="magia-motivo-manual" style="margin-bottom:6px"><strong>Motivo:</strong> ${escHtml(motivo)}</div>` : '';
 }
 
-/** Abre o modal de inclusão: seletor de cards até o círculo máximo, motivo e classe. */
-export function abrirModalAdicionarMagiaManual() {
-  const teto = circuloMaximoDasReservas(reservasDeEspacos());
-  const disponiveis = magiasAdicionaveis(indiceMagiasCache, teto)
-    .slice().sort((a, b) => a.circulo - b.circulo || a.nome.localeCompare(b.nome, 'pt-BR'));
-  const opcoes = deMagias(disponiveis, { jaTem: nomesDeMagiasDoPersonagem(char) });
+/** Segundo passo: motivo e classe da magia escolhida, sobre o seletor. */
+function abrirModalConfirmarMagiaManual(magia) {
   const classes = superficiesDaFicha(char).map(s => s.classe);
-
-  abrirModal('Adicionar Magia', `
-    <p style="font-size:0.8rem;color:var(--text-muted)">Fica sempre preparada e não conta no limite.</p>
-    <div id="magia-manual-seletor"></div>
+  abrirModal(`Adicionar ${escHtml(magia.nome)}`, `
     ${classes.length > 1 ? `
       <label class="form-label" for="magia-manual-classe">Classe (define CD e ataque)</label>
       <select class="form-input" id="magia-manual-classe">
         ${classes.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('')}
       </select>` : ''}
     <label class="form-label" for="magia-manual-motivo">Motivo (opcional)</label>
-    <textarea class="form-input" id="magia-manual-motivo" rows="2"></textarea>`,
+    <textarea class="form-input" id="magia-manual-motivo" rows="3"></textarea>`,
+    '<button class="btn btn-secondary" onclick="fecharModal()">Voltar</button><button class="btn btn-primary" id="btn-salvar-magia-manual">Salvar</button>');
+
+  document.getElementById('btn-salvar-magia-manual').addEventListener('click', () => {
+    const lista = listaDestinoMagiaManual(magia.circulo);
+    if (!Array.isArray(char[lista])) char[lista] = [];
+    char[lista].push(montarEntradaMagiaManual({
+      nome: magia.nome,
+      circulo: magia.circulo,
+      observacao: document.getElementById('magia-manual-motivo').value,
+      classe: document.getElementById('magia-manual-classe')?.value || classes[0],
+    }));
+    fecharModalTodos();
+    salvar();
+    renderFichaCompleta();
+    toast(`${magia.nome} adicionada.`, 'success');
+  });
+}
+
+/** Abre o modal de inclusão: seletor de cards até o círculo máximo do personagem. */
+export function abrirModalAdicionarMagiaManual() {
+  const teto = circuloMaximoDasReservas(reservasDeEspacos());
+  const disponiveis = magiasAdicionaveis(indiceMagiasCache, teto)
+    .slice().sort((a, b) => a.circulo - b.circulo || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const opcoes = deMagias(disponiveis, { jaTem: nomesDeMagiasDoPersonagem(char) });
+
+  abrirModal('Adicionar Magia', `
+    <p style="font-size:0.8rem;color:var(--text-muted)">Fica sempre preparada e não conta no limite.</p>
+    <div id="magia-manual-seletor"></div>`,
     '<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button><button class="btn btn-primary" id="btn-confirmar-magia-manual" disabled>Adicionar</button>');
 
   const botao = document.getElementById('btn-confirmar-magia-manual');
@@ -56,19 +77,7 @@ export function abrirModalAdicionarMagiaManual() {
   });
 
   botao.addEventListener('click', () => {
-    if (!escolhida) return;
-    const lista = listaDestinoMagiaManual(escolhida.circulo);
-    if (!Array.isArray(char[lista])) char[lista] = [];
-    char[lista].push(montarEntradaMagiaManual({
-      nome: escolhida.nome,
-      circulo: escolhida.circulo,
-      observacao: document.getElementById('magia-manual-motivo').value,
-      classe: document.getElementById('magia-manual-classe')?.value || classes[0],
-    }));
-    window.fecharModal();
-    salvar();
-    renderFichaCompleta();
-    toast(`${escolhida.nome} adicionada.`, 'success');
+    if (escolhida) abrirModalConfirmarMagiaManual(escolhida);
   });
 }
 
