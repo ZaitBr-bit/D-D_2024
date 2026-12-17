@@ -5,6 +5,7 @@
 // Extraido de site/js/pages/sheet.js sem alteracao de comportamento.
 // ============================================================
 import { atributoEfetivo } from '../../regras-atributos.js';
+import { INVOCACOES_EM_INGLES, idiomaDaBusca, normalizarBusca } from '../../regras-busca-invocacoes.js';
 import { comQuadrados } from '../../regras-distancia.js';
 import { getMagiasClasse, getTalentos } from '../../db.js';
 import { abrirModal, calcMod, escHtml, mdParaHtml, semAcento, toast } from '../../utils.js';
@@ -422,7 +423,8 @@ export async function abrirModalRecursosBruxo() {
     return [];
   }
 
-  function renderCard(o, invArr) {
+  /** Card de uma invocação; `mostrarIngles` inclui o nome em inglês que casou com a busca. */
+  function renderCard(o, invArr, mostrarIngles = false) {
     const qtd = contarInv(invArr, o.nome);
     const sel = qtd > 0;
     const validacao = avaliarPrerequisitoInvocacaoBruxoComSel(o.prerequisito, new Set(nomesDoArr(invArr)));
@@ -462,6 +464,7 @@ export async function abrirModalRecursosBruxo() {
               ${preResumo ? `<span style="font-size:0.65rem">${preResumo}</span>` : ''}
               ${o.repetivel ? '<span style="font-size:0.65rem;color:var(--accent)">Repetivel</span>' : ''}
             </div>
+            ${mostrarIngles ? `<div style="font-size:0.65rem;color:var(--text-muted)">Em inglês: ${escHtml(INVOCACOES_EM_INGLES[o.nome])}</div>` : ''}
           </div>
         </div>
         ${paramHtml}
@@ -518,19 +521,20 @@ export async function abrirModalRecursosBruxo() {
   const gridEl = document.getElementById('bruxo-inv-grid');
 
   function renderGrid() {
-    const termo = semAcento(document.getElementById('busca-inv-bruxo')?.value || '');
+    const termo = normalizarBusca(document.getElementById('busca-inv-bruxo')?.value);
     if (termo.length >= 2) {
       const gruposFiltrados = grupos.map(g => ({
         ...g,
-        items: g.items.filter(o => semAcento(o.nome).includes(termo))
+        items: g.items.filter(o => idiomaDaBusca(o.nome, termo))
       })).filter(g => g.items.length > 0);
       let html = `<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px">
         Selecionadas: <strong>${invSelecionadas.length}</strong> / ${estado.invocacoesMax}
       </div>`;
       for (const grupo of gruposFiltrados) {
         html += `<div style="font-size:0.75rem;font-weight:700;color:var(--secondary);margin:10px 0 4px">${grupo.label}</div>`;
-        html += `<div class="opcao-grid densa">${grupo.items.map(o => renderCard(o, invSelecionadas)).join('')}</div>`;
+        html += `<div class="opcao-grid densa">${grupo.items.map(o => renderCard(o, invSelecionadas, idiomaDaBusca(o.nome, termo) === 'en')).join('')}</div>`;
       }
+      if (!gruposFiltrados.length) html += '<div style="color:var(--text-muted);text-align:center;padding:16px">Nenhuma invocação encontrada.</div>';
       gridEl.innerHTML = html;
     } else {
       gridEl.innerHTML = buildInvocacoesHtml(invSelecionadas);
