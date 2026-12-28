@@ -216,6 +216,16 @@ export async function processarFilaSync() {
   await _processarFilaSync();
 }
 
+/**
+ * Diz se duas entradas da fila são o mesmo envio: mesmo personagem, ação e conteúdo.
+ * Compara o conteúdo porque dois salvamentos no mesmo milissegundo têm o mesmo carimbo.
+ */
+function _mesmoEnvio(a, b) {
+  return a.id === b.id && a.acao === b.acao
+    && JSON.stringify(a.dados) === JSON.stringify(b.dados);
+}
+
+/** Envia à nuvem as entradas da fila, uma passada por vez. */
 async function _processarFilaSync() {
   if (_processando) return;
 
@@ -242,9 +252,9 @@ async function _processarFilaSync() {
         const resultado = await salvarPersonagemCloud(entrada.dados);
         if (resultado && !resultado.gravado && resultado.remoto) _adotarVersaoDaNuvem(entrada.id, resultado.remoto);
       }
-      // Remover da fila após sucesso
+      // Remove só o que foi enviado: salvar ou excluir durante o envio troca a entrada do mesmo id.
       const f = _lerFila();
-      _salvarFila(f.filter(e => e.id !== entrada.id));
+      _salvarFila(f.filter(e => !_mesmoEnvio(e, entrada)));
     } catch (err) {
       console.warn(`Sync falhou para ${entrada.id} (tentativa ${(entrada.tentativas || 0) + 1}):`, err.message);
       _registrarErro(entrada, err);
@@ -265,6 +275,9 @@ async function _processarFilaSync() {
   const filaRestante = _lerFila();
   if (filaRestante.length === 0) {
     _setStatus(houveErro ? 'erro' : 'ok');
+  } else if (!houveErro && getUsuario()) {
+    // Sem falha, o que restou entrou na fila durante o envio: segue na hora.
+    await _processarFilaSync();
   } else {
     _setStatus('erro');
     // Agendar retry com backoff
