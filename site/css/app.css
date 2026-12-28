@@ -1029,7 +1029,49 @@ button.chip-magia-ativa { cursor: pointer; }
   opacity: 0.8;
 }
 
-/* --- Home: lista de personagens --- */
+/* --- Tela inicial: cartões das áreas --- */
+.area-lista { display: flex; flex-direction: column; gap: 12px; }
+.area-card {
+  display: grid; grid-template-columns: 48px 1fr; column-gap: 14px; align-items: center;
+  width: 100%; margin: 0; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+}
+.area-card:hover { box-shadow: var(--shadow-lg); }
+.area-icone { grid-row: span 2; width: 48px; height: 48px; color: var(--primary); }
+.area-titulo { font-size: 1.05rem; font-weight: 700; }
+.area-detalhe { font-size: 0.8rem; color: var(--text-muted); }
+.area-card-desativada { cursor: default; color: var(--text-muted); }
+.area-card-desativada:hover { box-shadow: var(--shadow); }
+.area-card-desativada .area-icone { color: #9a9a9a; }
+
+/* --- Pastas e ordenação da lista --- */
+.ordem-linha { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.8rem; }
+.ordem-linha select { width: auto; flex: 0 1 200px; }
+.pasta { margin-bottom: 12px; }
+.pasta > summary {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer;
+  background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius);
+}
+.pasta > summary::before { content: '▸'; }
+.pasta[open] > summary { margin-bottom: 8px; }
+.pasta[open] > summary::before { content: '▾'; }
+.pasta > summary::-webkit-details-marker { display: none; }
+.pasta-nome { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.pasta-total, .pasta-vazia { color: var(--text-muted); font-size: 0.8rem; }
+.pasta-solta h3 { font-size: 0.9rem; margin-bottom: 8px; color: var(--text-muted); }
+.alca { cursor: grab; color: var(--text-muted); padding: 4px; touch-action: none; user-select: none; }
+.char-actions { display: flex; gap: 4px; margin-left: 8px; }
+.arrastar-clone { position: fixed; z-index: 9999; margin: 0; opacity: 0.85; pointer-events: none; box-shadow: var(--shadow-lg); }
+.arrastar-origem { opacity: 0.4; }
+.arrastar-alvo { outline: 2px dashed var(--primary); outline-offset: 2px; border-radius: var(--radius); }
+.modal-corpo strong, .modal-corpo .opcao-nome { overflow-wrap: anywhere; }
+.modal-corpo .opcao-card { min-width: 0; }
+#pasta-erro { color: var(--danger); font-size: 0.85rem; margin-top: 8px; }
+@media (max-width: 480px) {
+  .char-card { flex-wrap: wrap; }
+  .char-actions { flex-basis: 100%; justify-content: flex-end; margin-left: 0; }
+}
+
+/* --- Personagens: lista de fichas --- */
 .char-list { display: flex; flex-direction: column; gap: 10px; }
 .char-card {
   display: flex; align-items: center; gap: 12px;

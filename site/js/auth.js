@@ -179,6 +179,34 @@ export async function buscarPersonagemCloud(id) {
 }
 
 /**
+ * Lê uma preferência da conta (users/{uid}/preferencias/{nome}).
+ * @returns {Promise<object|null>} null se não existe ou não há login.
+ */
+export async function buscarPreferencia(nome) {
+  if (!_db || !_usuario) return null;
+  const { doc, getDoc } = await _getFirestoreModules();
+  const snap = await getDoc(doc(_db, `users/${_usuario.uid}/preferencias`, nome));
+  return snap.exists() ? snap.data() : null;
+}
+
+/**
+ * Grava uma preferência só se o documento ainda tiver o carimbo lido e não for de formato futuro.
+ * @returns {Promise<{gravado: boolean}>}
+ */
+export async function salvarPreferencia(nome, dados, carimboLido) {
+  if (!_db || !_usuario) return { gravado: false };
+  const { doc, runTransaction } = await _getFirestoreModules();
+  const ref = doc(_db, `users/${_usuario.uid}/preferencias`, nome);
+  return runTransaction(_db, async (tx) => {
+    const snap = await tx.get(ref);
+    const remoto = snap.exists() ? snap.data() : null;
+    if (remoto?.versao > dados.versao || (remoto?.atualizado_em ?? '') !== carimboLido) return { gravado: false };
+    tx.set(ref, dados);
+    return { gravado: true };
+  });
+}
+
+/**
  * Busca personagens da nuvem (Firestore), sem as lápides de exclusão.
  * Os personagens locais sao tratados separadamente (backup/restore).
  */

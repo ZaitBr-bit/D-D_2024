@@ -49,7 +49,8 @@ async function abrirHome(context) {
   await context.addInitScript(INSTRUMENTO);
   const { page } = await abrirSite(context);
   await semearPersonagem(page, SEMENTE, 'regras-exp-robusto');
-  await page.goto(NOVO, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${NOVO}#personagens`, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await assentar(page);
   return page;
 }

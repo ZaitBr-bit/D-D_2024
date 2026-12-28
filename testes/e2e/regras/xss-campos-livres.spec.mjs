@@ -169,14 +169,15 @@ const SEMENTE_FOTO = {
   imagem: CARGA_SRC,
 };
 
-test('home: foto de personagem importado nao escapa do atributo src', async ({ context }) => {
+test('lista: foto de personagem importado nao escapa do atributo src', async ({ context }) => {
   const { page } = await abrirSite(context);
   await semearPersonagem(page, SEMENTE_FOTO, 'regras-xss-foto');
-  await page.goto(page.url().split('#')[0] + '#home', { waitUntil: 'domcontentloaded' });
+  await page.goto(page.url().split('#')[0] + '#personagens', { waitUntil: 'domcontentloaded' });
   await assentar(page);
 
   const { scriptRodou } = await medirInjecao(page);
-  expect(scriptRodou, 'a foto executou script na lista da tela inicial').toBeNull();
+  expect(scriptRodou, 'a foto executou script na lista de personagens').toBeNull();
+  await expect(page.locator('.char-card .char-avatar img')).toHaveCount(1);
   expect(await page.locator('[onerror]').count(), 'a injecao criou um onerror no DOM').toBe(0);
 });
 

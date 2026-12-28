@@ -70,15 +70,27 @@ let _containerFicha = null;
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('personagem-atualizado-da-nuvem', (ev) => {
     if (!_containerFicha || !char || ev.detail?.id !== char.id) return;
+    // Com outra ficha abrindo, `char` ainda é a anterior: ela não pode ser redesenhada.
+    if (location.hash !== `#ficha/${char.id}`) return;
     toast('Esta ficha tinha uma versão mais nova na nuvem e foi atualizada.', 'info');
     renderSheet(_containerFicha, char.id);
   });
 }
 
+/** Número da última abertura de ficha pedida. */
+let _abertura = 0;
+
+/** Indica se esta abertura foi superada: a rota saiu desta ficha ou ela foi pedida de novo. */
+function _aberturaSuperada(abertura, charId) {
+  return abertura !== _abertura || location.hash !== `#ficha/${charId}`;
+}
+
 export async function renderSheet(container, charId) {
+  const abertura = ++_abertura;
   _containerFicha = container;
   definirContainer(container);
   await _atualizarDaNuvemAntesDeAbrir(charId);
+  if (_aberturaSuperada(abertura, charId)) return;
   definirChar(getPersonagem(charId));
   // Seletor de superficie de conjuracao (Tarefa 4, sub-projeto "tela
   // magias por classe"): a escolha e uma variavel de MODULO
@@ -87,7 +99,7 @@ export async function renderSheet(container, charId) {
   // do mesmo nome herdaria a classe escolhida no personagem anterior.
   resetarSuperficieSelecionada();
   if (!char) {
-    container.innerHTML = '<div class="empty-state"><h2>Personagem não encontrado</h2><button class="btn btn-primary" onclick="navegar(\'home\')">Voltar</button></div>';
+    container.innerHTML = '<div class="empty-state"><h2>Personagem não encontrado</h2><button class="btn btn-primary" onclick="navegar(\'personagens\')">Voltar</button></div>';
     return;
   }
 
@@ -228,6 +240,8 @@ export async function renderSheet(container, charId) {
     _carregarEstadoColapso();
     // Catálogo de armas em cache antes do 1º render: a proficiência por assinatura (arma renomeada) o lê de forma síncrona.
     await carregarDadosEquipSheet().catch(() => {});
+    // Carga lenta não pode desenhar a ficha por cima da tela para onde o jogador já foi.
+    if (_aberturaSuperada(abertura, charId)) return;
     renderFichaCompleta();
   } finally {
     concluirAberturaFicha();

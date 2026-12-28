@@ -23,6 +23,7 @@ import { sincronizarBonusPvNivel } from '../levelup.js';
 // "(Subclasse)" ao lado da classe, igual ao comportamento de sempre.
 import { SUBCLASSES_CONJURADORAS } from '../regras-conjuracao-subclasse.js';
 import { removerPersonagem } from '../store.js';
+import { esquecerFichaExcluida } from '../pastas.js';
 import { abrirModal, calcMod, detectarRecarga, escHtml, semAcento, toast } from '../utils.js';
 // restaurarEspacosDeConjuracao/restaurarEspacosDePacto (Tarefa 4, sub-
 // projeto 4, Ruling 11): o bloco do Descanso Longo que reescrevia
@@ -1775,8 +1776,9 @@ export function setupEventosDescanso() {
     );
     document.getElementById('btn-confirmar-del')?.addEventListener('click', () => {
       removerPersonagem(char.id);
+      esquecerFichaExcluida(char.id);
       window.fecharModal();
-      window.navegar('home');
+      window.navegar('personagens');
     });
   });
 }

@@ -56,7 +56,8 @@ test('home: exportar e importar de volta preserva o personagem inteiro', async (
   await semearPersonagem(page, SEMENTE, ID);
   // A home já tinha renderizado vazia; recarregar é o que faz os botões de
   // exportar/importar da lista aparecerem.
-  await page.goto(NOVO, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${NOVO}#personagens`, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await assentar(page);
 
   const original = (await personagensSalvos(page))[0];
@@ -81,7 +82,8 @@ test('home: exportar e importar de volta preserva o personagem inteiro', async (
   // armazenamento limpo) e evita o desvio de `importarPersonagens`, que
   // ignora id já existente.
   await esvaziarArmazenamento(page);
-  await page.goto(NOVO, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${NOVO}#personagens`, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await assentar(page);
   await expect(page.locator('.char-card'),
     'depois de esvaziar, a home não deveria listar nada').toHaveCount(0);

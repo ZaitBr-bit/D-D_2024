@@ -28,7 +28,8 @@ async function homeComMulticlasse(context) {
     classe: 'Mago', subclasse: 'Evocação', nivel: 8,
     classes: CLASSES_MC, schema_versao: 2,
   }, 'home-mc-1');
-  await page.goto(NOVO, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${NOVO}#personagens`, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await assentar(page).catch(() => {});
   return page;
 }
@@ -65,7 +66,8 @@ test('ficha de classe UNICA continua sem nivel repetido no cartao', async ({ con
     classes: [{ classe: 'Mago', subclasse: 'Evocação', nivel: 5, ordem: 0 }],
     schema_versao: 2,
   }, 'home-solo-1');
-  await page.goto(NOVO, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${NOVO}#personagens`, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await assentar(page).catch(() => {});
 
   const texto = (await page.locator('.char-card .char-detalhe').textContent())

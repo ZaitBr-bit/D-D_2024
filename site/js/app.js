@@ -1,7 +1,9 @@
 // ============================================================
 // App principal - Router SPA e inicialização
 // ============================================================
-import { renderHome, sincronizarHomeAoVoltar } from './pages/home.js';
+import { renderHome } from './pages/home.js';
+import { renderPersonagens } from './pages/personagens.js';
+import { sincronizarAoVoltar } from './conta.js';
 import { renderCreator } from './pages/creator.js';
 import { renderSheet } from './pages/sheet.js';
 import { inicializarSync } from './sync.js';
@@ -23,6 +25,7 @@ import { carregarFontes } from './fontes.js';
 function resolverRota(pagina) {
   switch (pagina) {
     case 'home': return renderHome;
+    case 'personagens': return renderPersonagens;
     case 'criar': return renderCreator;
     case 'ficha': return renderSheet;
     default: return null;
@@ -122,19 +125,22 @@ function processarRota() {
     acoes.appendChild(btnNotas);
   }
 
-  // Na ficha: botao voltar vira casinha para home; nas demais: seta para history.back()
+  // Em Personagens o voltar é a casinha; na ficha e na criação, a seta para a lista.
   const iconeVoltar = document.getElementById('icone-voltar');
-  if (pagina === 'ficha') {
+  if (pagina === 'personagens') {
     iconeVoltar.innerHTML = '<path d="M3 12l9-9 9 9"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>';
     btnVoltar.onclick = () => navegar('home');
   } else {
     iconeVoltar.innerHTML = '<path d="M15 18l-6-6 6-6"/>';
-    btnVoltar.onclick = () => window.history.back();
+    btnVoltar.onclick = (pagina === 'ficha' || pagina === 'criar')
+      ? () => navegar('personagens')
+      : () => window.history.back();
   }
 
   // Definir título padrão
   const titulos = new Map([
     ['home', 'Ficha 5.5'],
+    ['personagens', 'Personagens'],
     ['criar', 'Novo Personagem'],
     ['ficha', 'Ficha'],
   ]);
@@ -340,9 +346,9 @@ function init() {
   // Listener de rota
   window.addEventListener('hashchange', processarRota);
 
-  // Voltou ao primeiro plano: reconcilia a lista com a nuvem se estiver na home.
+  // Voltou ao primeiro plano: reconcilia com a nuvem na inicial e em Personagens.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') sincronizarHomeAoVoltar();
+    if (document.visibilityState === 'visible') sincronizarAoVoltar();
   });
 
   // Registro de livros de origem: carregado cedo para o chip já nascer com a sigla.

@@ -37,7 +37,11 @@ build: o navegador carrega os módulos como estão no repositório.
 | Arquivo | Responsabilidade |
 |---|---|
 | `app.js` | Router SPA (hash), init, registro do Service Worker, botão de reportar bug |
-| `pages/home.js` | Tela inicial: lista de personagens, import/export, login |
+| `pages/home.js` | Tela inicial: cartões Personagens, Mesas e HomeBrew (os dois últimos desativados) |
+| `pages/personagens.js` | Lista de fichas: pastas, ordenação, import/export |
+| `conta.js` | Barra da conta Google e sincronização, usadas pelas duas telas acima |
+| `pastas.js` | Registro das pastas no aparelho e na conta; não grava em ficha nem usa a fila |
+| `arrastar.js` | Arrastar e soltar pela alça ☰ (mouse e toque) |
 | `pages/creator.js` | Entrada da rota do criador: monta o estado inicial e chama o wizard |
 | `pages/sheet.js` | Entrada da rota da ficha: carrega o personagem, roda as migrações e chama o render |
 | `creator/*.js` | Assistente de criação, um arquivo por passo — ver tabela abaixo |
@@ -226,7 +230,8 @@ atribuir direto. `scripts/verificar_extracao.py` checa isso a cada execução.
 ## Dependências entre módulos
 
 ```
-app.js  → pages/{home,creator,sheet}.js
+app.js  → pages/{home,personagens,creator,sheet}.js
+pages/{home,personagens}.js → conta.js → pastas.js → regras-pastas.js, auth.js
 pages/sheet.js   → sheet/{estado,migracoes,ficha}.js → sheet/**
 pages/creator.js → creator/wizard.js → creator/passo-*.js
 sheet/**, creator/** → db.js (dados), store.js (persistência),
@@ -248,6 +253,7 @@ Baseado em `window.location.hash`:
 | Hash | Página | Função |
 |---|---|---|
 | `#home` (padrão) | Home | `renderHome(content)` |
+| `#personagens` | Lista de fichas | `renderPersonagens(content)` |
 | `#criar` | Criação | `renderCreator(content, param)` |
 | `#ficha/<id>` | Ficha | `renderSheet(content, param)` — `param` é o id do personagem |
 
@@ -259,7 +265,15 @@ despacha. Cada render recebe o container `#app-content` e reescreve seu
 
 Criado por `store.js:criarPersonagemVazio()`. Persistido como array em
 `localStorage['dnd_personagens']` (backup em `dnd_personagens_backup`, fila de
-sync em `dnd_sync_queue`). Campos principais:
+sync em `dnd_sync_queue`).
+
+As pastas ficam fora da ficha, em um registro único
+`{ versao, pastas: [{id, nome}], fichas: {[pid]: pastaId}, ordem, atualizado_em }`:
+`dnd_pastas` no aparelho (`dnd_pastas_backup` e `dnd_pastas_somado` controlam o login, `dnd_pastas_base` guarda a
+última versão sincronizada, usada para juntar mudanças de aparelhos diferentes,
+`dnd_pastas_abertas` as pastas abertas) e `users/{uid}/preferencias/pastas` na nuvem.
+
+Campos principais da ficha:
 
 ```js
 {

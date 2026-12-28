@@ -67,7 +67,6 @@ export const GATILHOS_SEM_COBERTURA = [
   'btn-aplicar-incansavel',
   'btn-bastiao-lei',
   'btn-campeao-curar',
-  'btn-confirmar-excluir',
   // 'btn-confirmar-preencher' saiu daqui na Tarefa 5 do sub-projeto
   // 2026-08-29-magia-sabe-a-classe (rodada 2 de revisao): o cenario 7 de
   // magia-classe.spec.mjs clica nele para confirmar o preenchimento da
@@ -98,8 +97,6 @@ export const GATILHOS_SEM_COBERTURA = [
   // o gerenciador de condições.
   'btn-gerenciar-defesas',
   'btn-limpar-rolagem',
-  'btn-login-google',
-  'btn-logout',
   // 'btn-lvlup-magias' saiu daqui em 2026-08-31 (issue #44): o spec
   // testes/e2e/regras/bardo-conhecimento-descobertas.spec.mjs CLICA nele
   // para satisfazer o passo de magias do Bardo nível 6 e escolhe uma magia
@@ -140,7 +137,6 @@ export const GATILHOS_SEM_COBERTURA = [
   'btn-salvar-taxas',
   'btn-salvar-xp',
   'btn-slot-para-pf',
-  'btn-sync-cloud',
   'btn-usar-dv',
   'clerigo-cd-acao=expulsar',
   'clerigo-cd-acao=fulminar',

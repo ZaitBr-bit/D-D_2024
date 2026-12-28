@@ -21,7 +21,8 @@ async function importarArquivo(page, nome, conteudo) {
 test('home: arquivo que não é JSON abre o relatório, copia e aponta para a issue', async ({ context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const { page, erros } = await abrirSite(context);
-  await page.goto(NOVO, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${NOVO}#personagens`, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await assentar(page);
 
   await importarArquivo(page, 'ficha-quebrada.json', '{ "id": "x", ');
@@ -50,7 +51,8 @@ test('home: arquivo que não é JSON abre o relatório, copia e aponta para a is
 
 test('home: ficha inválida no meio do arquivo entra no relatório e a válida é importada', async ({ context }) => {
   const { page, erros } = await abrirSite(context);
-  await page.goto(NOVO, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${NOVO}#personagens`, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await assentar(page);
 
   await importarArquivo(page, 'duas-fichas.json', JSON.stringify([

@@ -8,7 +8,8 @@ import { ATRIBUTOS_REGRAS, NOVO, abrirFicha, assentar } from './helpers-regras.m
 /** Abre a home de um navegador que já tem um personagem salvo. */
 async function abrirHomeComPersonagem(context, id) {
   const { page, erros } = await abrirFicha(context, { classe: 'Guerreiro', nivel: 1, atributos: ATRIBUTOS_REGRAS }, id);
-  await page.goto(NOVO, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${NOVO}#personagens`, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await assentar(page).catch(() => {});
   await expect(page.locator('.char-card').first()).toBeVisible();
   return { page, erros };
