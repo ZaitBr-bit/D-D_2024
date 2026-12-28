@@ -258,7 +258,8 @@ export function recuperarEspacosMagiaBruxo(parcial = false) {
   return recuperar - restante;
 }
 
-function extrairOpcoesInvocacoesBruxo() {
+/** Invocações do texto do livro; vazio sem a classe Bruxo. */
+export function extrairOpcoesInvocacoesBruxo() {
   if (!temClasse(char, 'Bruxo')) return [];
   // dadosDe('Bruxo') em vez de classeData: o texto que carrega a secao
   // "## Opções de Invocações Místicas" e o do bruxo.json. Com classeData, o

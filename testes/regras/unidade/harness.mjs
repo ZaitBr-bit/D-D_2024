@@ -126,7 +126,8 @@ export async function modulosApp() {
          // Guardiao), consumido via
          // regrasUsosGratisMagia.magiaRecursoDedicadoGratisDisponivel/
          // consumirUsoRecursoDedicadoGratis.
-         regrasUsosGratisMagia, regrasAtaque, sheetAtaqueCalculo, magiasManuais, talentosFicha] = await Promise.all([
+         regrasUsosGratisMagia, regrasAtaque, sheetAtaqueCalculo, magiasManuais, talentosFicha,
+         especializacaoLadino] = await Promise.all([
     importar('site/js/regras-cobertura.js'),
     importar('site/js/talentos-effects.js'),
     importar('site/js/store.js'),
@@ -210,6 +211,8 @@ export async function modulosApp() {
     // Regra pura da magia adicionada manualmente (magias-manuais.test.mjs).
     importar('site/js/regras-magias-manuais.js'),
     importar('site/js/sheet/talentos.js'),
+    // Regra pura da Especialização de entrada do Ladino (issue #162).
+    importar('site/js/regras-especializacao-ladino.js'),
   ]);
   // Um modulo de classe por nome de ARQUIVO (minusculo, sem acento -- ex.:
   // sheetClasses.clerigo, sheetClasses.paladino), e nao pelo nome que o app
@@ -229,7 +232,8 @@ export async function modulosApp() {
              multiclasseProgressao, contextoClasse, sheetCaracteristicas, sheetFicha,
              proficiencias, magiaClasse, regrasPreparoMagias, sheetClasses, sheetHabilidades,
              sheetMaestrias, sheetHpDescanso, sheetCombate, itemCustomForm, sintonizacao, sheetEdicao,
-             regrasUsosGratisMagia, regrasAtaque, sheetAtaqueCalculo, magiasManuais, talentosFicha };
+             regrasUsosGratisMagia, regrasAtaque, sheetAtaqueCalculo, magiasManuais, talentosFicha,
+             especializacaoLadino };
   return _cache;
 }
 
@@ -1108,6 +1112,14 @@ async function responderPendencia(opcoes, tipo, personagem, classeData, nomeClas
           throw new Error('responderPendencia: nenhum instrumento livre em INSTRUMENTOS_MUSICAIS');
         }
         opcoes.instrumento_classe_nova = instrumento;
+      }
+      // Ladino também pede Especialização e idioma do nível 1 (issue #162).
+      if (nomeClasse === 'Ladino') {
+        const { especializacaoLadino } = await modulosApp();
+        const elegiveis = especializacaoLadino.periciasParaEspecializacao(personagem, opcoes.pericia_classe_nova);
+        opcoes.ladino_especializacao_inicial = elegiveis
+          .slice(0, especializacaoLadino.quantidadeEspecializacoes(elegiveis));
+        opcoes.idioma_classe_nova = especializacaoLadino.idiomasParaEscolher(personagem)[0];
       }
       return;
     }

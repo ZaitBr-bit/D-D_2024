@@ -13,13 +13,46 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.4.3';
+export const VERSAO_ATUAL = '3.4.4';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.4.4',
+    data: '2026-12-28',
+    rotulo: 'Ladino e Bruxo',
+    resumo: 'Especialização do Ladino na multiclasse, invocações do Bruxo no '
+      + 'PDF e correções do Surto de Ação e das magias acima do limite.',
+    melhorias: [
+      {
+        grupo: '✨ Melhorias',
+        itens: [
+          'PDF da ficha: o Bruxo tem a seção Invocações Místicas, com as '
+            + 'invocações escolhidas, o texto de cada uma e o truque ou '
+            + 'talento ligado a ela.',
+          'Bruxo: a busca de invocações aceita o nome em inglês e avisa '
+            + 'quando não encontra nada.',
+        ],
+      },
+    ],
+    correcoes: [
+      {
+        grupo: '🐛 Correções',
+        itens: [
+          'Guerreiro: o botão Usar Surto de Ação volta a descontar o uso.',
+          'Ladino como segunda classe: a subida de nível pede as duas '
+            + 'Especializações e o idioma da Gíria do Ladrão. Quem já subiu '
+            + 'escolhe as Especializações pelo botão na característica '
+            + 'Especialista; o idioma pode ser adicionado em Editar ficha.',
+          'Bardo, Bruxo e Feiticeiro: em Consultar Magias, dá para remover '
+            + 'magias de círculo enquanto a classe estiver acima do limite.',
+        ],
+      },
+    ],
+  },
   {
     versao: '3.4.3',
     data: '2026-12-14',

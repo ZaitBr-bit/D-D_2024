@@ -179,6 +179,7 @@ test('entrar em Ladino concede Ferramentas de Ladrao automaticamente', async () 
   const p = await personagemMulticlasse([{ classe: 'Mago', nivel: 5 }]);
   const r = await levelup.subirDeNivel(p, {
     classe: 'Ladino', pericia_classe_nova: 'Furtividade', ignorar_xp: true,
+    ladino_especializacao_inicial: ['Furtividade'], idioma_classe_nova: 'Élfico',
   });
   assert.equal(r.sucesso, true, r.mensagem);
   assert.ok(p.proficiencias_ferramentas.includes('Ferramentas de Ladrão'));

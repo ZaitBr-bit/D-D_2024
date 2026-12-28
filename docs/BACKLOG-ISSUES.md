@@ -1,6 +1,6 @@
 # Backlog de Issues — ZaitBr-bit/D-D_2024
 
-> Revalidado em 2026-12-10, a partir da API do GitHub (issues abertas, sem PRs).
+> Revalidado em 2026-12-28, a partir da API do GitHub (issues abertas, sem PRs).
 > Ordenado por **tipo** (Bug / Melhoria) e depois por **complexidade**. Ticket
 > aqui é a issue do GitHub — ver [`TRIAGEM-ISSUES.md`](TRIAGEM-ISSUES.md) para
 > o procedimento de investigar e corrigir.
@@ -156,14 +156,29 @@
 > abertas** (contagem conferida na API). Não há bug aberto. Junto, sem issue: o
 > modal da Recuperação Arcana avisa que o orçamento não usado se perde. Ver notas
 > de manutenção. Última versão publicada: 3.4.2.
+>
+> **Revalidação de 2026-12-28**: 34 issues abertas (contagem conferida na API,
+> lista batendo uma a uma). Nenhuma saiu. Entraram sete, **#162 a #168**, triadas
+> por leitura do código, sem reprodução em tela. Os dois bugs têm causa
+> confirmada: **#165** (Surto de Ação não desconta) e **#162** (Ladino por
+> multiclasse sem Especialização). Consolidação: #167 com #47 + #32. A **#163** é
+> atendida em parte pela 3.4.3. Última versão: 3.4.3 (2026-12-14); a busca de
+> invocações em inglês (`3d09072`, 2026-12-17) entrou depois, sem versão própria.
+>
+> Ordem sugerida: **#165** (P1, correção de uma linha), **#162** (P2), **#166** e
+> **#163** (P2); a **#164** depois. A **#168** é decisão do dono (P4).
 
 ---
 
 ## 🐛 Bugs
 
+### Baixa
+
+- [x] **#165** *(corrigida na 3.4.4, sem commit; ver notas)* (NOVA, 2026-12-20, **P1**) — Guerreiro: "Usar Surto de Ação" não desconta o uso (fica 1/1). **Causa confirmada no código**: o botão tem `data-guerreiro-ação="usar-surto"`, com acento (`site/js/sheet/habilidades.js:4442`), e o listener procura `[data-guerreiro-acao]` (linha 2518), então o clique não tem handler. Regressão do commit `4568ecb` (2026-10-03, versões 3.0.19/3.0.20), que acentuou textos; é a única ocorrência de `data-*-ação` em `site/js`. Um comentário na issue aponta a mesma causa. Correção: tirar o acento do atributo. Falta spec que clique no botão (`usar-surto` também não está em `gatilhos-sem-cobertura.mjs`); vale uma guarda contra atributo `data-*` com acento.
+
 ### Média
 
-_(nenhum bug aberto no momento — ver notas de manutenção)_
+- [x] **#162** *(corrigida na 3.4.4, sem commit; ver notas)* (NOVA, 2026-12-14, **P2**) — Ladino como segunda classe não recebe a Especialização do nível 1 (duas perícias). **Causa confirmada no código**: `exigeEspecializacaoLadino` (`site/js/levelup.js:528`) só vale no nível 6, porque a do nível 1 é escolhida no criador, por onde a multiclasse não passa. É o mesmo tipo de lacuna da #159 (Estilo de Luta do Guerreiro). Junto: o idioma extra da Gíria do Ladrão (nível 1) também não é oferecido na subida. Decidir o que fazer com fichas que já entraram em Ladino sem a escolha.
 
 ---
 
@@ -175,10 +190,12 @@ _(nenhuma nesta faixa no momento — ver notas de manutenção)_
 
 ### Baixa–Média
 
-_(nenhuma nesta faixa no momento — ver notas de manutenção)_
+- [x] **#163** *(corrigida na 3.4.4, sem commit; ver notas)* (NOVA, 2026-12-15, **P2**) — Adicionar e remover qualquer magia da lista (o autor passou do limite de magias conhecidas e não consegue tirar). **Atendida em parte**: a 3.4.3 trouxe o Adicionar Magia, que só remove o que foi adicionado por ele. O que falta: em Bardo, Bruxo e Feiticeiro (tela de consulta), o **truque** acima do limite já pode ser removido (`excedenteRemovivel`, `sheet/grimorio.js:859`), mas a **magia de círculo** não; ali `vagaLivreMagia` só desfaz o que entrou na mesma sessão (linha 962). A issue não informa a classe nem a versão.
+- [x] **#166** *(corrigida na 3.4.4, sem commit; ver notas)* (NOVA, 2026-12-21, **P2**) — Invocações Místicas do Bruxo no PDF, com acompanhamento das trocas por nível. Investigado: `sheet/impressao.js` só aproveita as magias ligadas às invocações (linha 263) e não lista as invocações escolhidas. Listar nome e texto delas no PDF é a parte pequena. O histórico por nível não existe na ficha e depende do desenho de #69/#65/#14.
 
 ### Média
 
+- [ ] **#164** (NOVA, 2026-12-18, **P3**) — Artífice Artilheiro: marcar a Arma de Fogo Arcana e somar 1d8 ao dano. Investigado: a característica só aparece como texto (`dados/tasha/artifice/classe.json:459`). Pelo livro, o bônus vale para magia **de Artífice** conjurada pela arma e entra em **uma** das rolagens de dano, não em todas como o pedido diz. Exige vincular o item (Bastão, Cajado, Varinha ou arma Marcial à Distância); o vínculo do Pacto da Lâmina (`regras-pacto-lamina.js`) serve de modelo.
 - [ ] **#22** + **#136** — Modo escuro. **Consolidar as duas** (#136 é o mesmo pedido). Nenhum `prefers-color-scheme`/`data-theme` hoje; exige tokenizar cores em CSS custom properties. Ao fazer, revisar `COR_MOEDA` (`moedas.js`), calibrada contra fundo branco.
 - [ ] **#107** (2026-09-21, **P3**) — Aba de registro de campanha: missões realizadas, histórico de XP (comentário acrescenta criaturas encontradas). Investigado: hoje só existe `char.xp` numérico (editado em `sheet/edicao.js`), sem histórico. Seção nova de diário com entradas datadas; o log de XP pode alimentar `char.xp`.
 - [ ] **#126** — Passar magias e itens de uma ficha para outra (hoje é um a um). Os dois comentários pedem compartilhar magias/itens **personalizados** entre as fichas da conta.
@@ -195,7 +212,8 @@ _(nenhuma nesta faixa no momento — ver notas de manutenção)_
 ### Muito alta
 
 - [ ] **#40** — Classe e subclasse customizadas (núcleo do app: progressão, conjuração, dado de vida, características por nível). Comentário de 2026-10-14 apoia o pedido.
-- [ ] **#47** + **#32** — Homebrew geral com alteração de bônus / homebrew de raças-classes-origens + compartilhar. **Guarda-chuva de #23/#38/#40/#41** — considerar fechar como duplicata se as específicas cobrirem o pedido.
+- [ ] **#47** + **#32** + **#167** — Homebrew geral com alteração de bônus / homebrew de raças-classes-origens + compartilhar. **Guarda-chuva de #23/#38/#40/#41** — considerar fechar como duplicata se as específicas cobrirem o pedido. A #167 (NOVA, 2026-12-22) pede espécies, classes e subclasses homebrew: coberta por #23/#152 e #40.
+- [ ] **#168** (NOVA, 2026-12-23, **P4**) — Mesas online: o mestre cria a mesa, convida por e-mail ou link e vê (ou edita) as fichas dos jogadores em tempo real, com níveis de permissão. Hoje a nuvem é por conta, sem compartilhamento, e o merge escolhe a ficha inteira pela última gravação (decisão da #122). Exigiria modelo de mesa e convite, regras de segurança do Firestore (que não estão no repositório) e tratamento de edição simultânea. Primeira fatia possível: ficha compartilhada só para leitura. Relacionada à #126 (passar magias e itens entre fichas).
 
 ### Conteúdo de outros livros (P4 — decisão do dono por livro)
 
@@ -245,15 +263,19 @@ Wanderer, Spirit Medium).
 
 - [ ] **#149** + **#153** + **#154** (2026-11-05 a 11-29, **P4**) — Níveis 21 a 40 e atributo sem limite. **Consolidar as três**: a #153 e a #154 são do mesmo autor e pedem atributo acima de 30. A #154 veio como bug, mas é pedido de regra da casa. A edição manual aceita até 30 (`TETO_ATRIBUTO_MANUAL`, `site/js/ficha-edicao-validacoes.js:42`), o máximo do livro. Níveis 21 a 40 e aumento de atributo além do máximo (20). O livro termina no nível 20 e as tabelas de classe, espaços de magia e proficiência do app também; seria regra da casa em todas as classes (progressão, dado de vida, conjuração, bônus de proficiência), no peso da #40. Decisão do dono: recusar, ou aceitar como homebrew (#47).
 
-- [ ] **#56** — Compatibilidade com iOS 15. Falta diagnóstico: precisa saber qual API/recurso quebra no dispositivo antes de estimar.
+- [ ] **#56** — Compatibilidade com iOS 15. Falta diagnóstico: precisa saber qual API/recurso quebra no dispositivo antes de estimar. O dono pediu os detalhes ao autor em 2026-12-10, sem resposta até 2026-12-28.
 
 ---
 
 ## Notas de manutenção
 
-- **Magias ativas visíveis, 2026-12-10** (pedido do dono, sem issue; no working tree, sem versão nem commit): toda magia conjurada com duração de 1 minuto ou mais passa a ficar registrada em `char.efeitos_magicos` como `tipo: 'magia_ativa'` (`regras-magias-ativas.js`; registro por um helper único em `sheet/magias.js`, em todas as rotas de conjuração). Antes só a magia da lista curada e a de Concentração ficavam registradas, e o Cão Fiel de Mordenkainen não deixava rastro. O card ganha a classe `magia-ativa`, o selo "ATIVA · duração" (`marcaMagiaAtivaHtml`) e o botão Encerrar; o topo de Magias ganha a faixa `#faixa-magias-ativas`. Magia ativa por Concentração ou efeito curado mostra o selo, mas não o Encerrar (já têm o × da ficha e o Quebrar). Sem contagem regressiva da duração. Adiados: o rollback de pagamento de item apaga a marca de uma conjuração anterior do mesmo nome; `duracaoDeUmMinutoOuMais` usa `/dia/` e casaria "imediata" em magia personalizada de texto livre; o layout das linhas Encerrar + Conjurar em 390 px não foi conferido visualmente. Testes: `magias-ativas.test.mjs`, `magia-ativa-visivel.spec.mjs` e `magia-ativa-listas.spec.mjs`.
+- **Corrigidas no working tree em 2026-12-28** (#165, #162, #163, #166; versão 3.4.4, sem commit): **#165**: o atributo `data-guerreiro-ação` do botão do Surto de Ação perdeu o acento; guarda `atributos-data-sem-acento.test.mjs` e `guerreiro-surto-acao.spec.mjs`. **#162**: entrar em Ladino por multiclasse pede 2 Especializações e o idioma da Gíria do Ladrão (`regras-especializacao-ladino.js`, registro em `escolhas_classe.especialista_ladino`); quem já subiu tem o botão "Escolher Especialização" na característica Especialista (`sheet/ladino-especializacao.js`). Testes: `multiclasse-ladino-especializacao` (unidade e e2e) e `ladino-especializacao-ficha-antiga.spec.mjs`. **#163**: em Consultar Magias, a magia de círculo escolhida tem check de remover enquanto a classe estiver acima do limite (`consultar-magias-excedente.spec.mjs`). **#166**: o PDF lista as Invocações Místicas com o texto do livro (`impressao-invocacoes-bruxo.spec.mjs`); o histórico por nível fica para #69/#65/#14. Spec e plano em `docs/superpowers/` (não versionados).
 
-- **Conjurador Bélico e Mente Mística, 2026-12-10** (relato do dono, sem issue; sem versão nova): o talento marcava a flag `conjurador_belico_concentracao` (`talentos-effects.js`), mas nada a lia, e a invocação Mente Mística do Bruxo só aparecia como texto. `calcVantagemDesvantagemSalvaguarda` (`sheet/combate.js`) passou a incluir a nota "<fonte>: Vantagem para manter a Concentração" (selo V*, fora do cálculo de V/D) na salvaguarda de Constituição com Concentração ativa, para as duas fontes. Testes: `conjurador-belico-concentracao.spec.mjs` e `mente-mistica-concentracao.spec.mjs`.
+- **Entregas sem issue entre 2026-12-14 e 2026-12-17**: **Adicionar Magia** (commit `9d358bd`, versão 3.4.3): o botão inclui truque ou magia do livro, até o maior círculo de espaço do personagem, como sempre preparado e fora do limite, com motivo opcional e remoção (`regras-magias-manuais.js`, `sheet/magias-manuais.js`, origem `adicionada_manual`); o motivo e a classe passaram para uma segunda janela (`3c4c1c6`). Testes: `magias-manuais.test.mjs` e `magia-adicionada-manualmente.spec.mjs`. **Busca de invocações do Bruxo** (commit `3d09072`, sem versão nova): aceita o nome em inglês e avisa quando não há resultado (`regras-busca-invocacoes.js`). Testes: `regras-busca-invocacoes.test.mjs` e `bruxo-busca-invocacoes.spec.mjs`.
+
+- **Magias ativas visíveis, 2026-12-10** (pedido do dono, sem issue; commit `a4ffe31`, versão 3.4.3): toda magia conjurada com duração de 1 minuto ou mais passa a ficar registrada em `char.efeitos_magicos` como `tipo: 'magia_ativa'` (`regras-magias-ativas.js`; registro por um helper único em `sheet/magias.js`, em todas as rotas de conjuração). Antes só a magia da lista curada e a de Concentração ficavam registradas, e o Cão Fiel de Mordenkainen não deixava rastro. O card ganha a classe `magia-ativa`, o selo "ATIVA · duração" (`marcaMagiaAtivaHtml`) e o botão Encerrar; o topo de Magias ganha a faixa `#faixa-magias-ativas`. Magia ativa por Concentração ou efeito curado mostra o selo, mas não o Encerrar (já têm o × da ficha e o Quebrar). Sem contagem regressiva da duração. Adiados: o rollback de pagamento de item apaga a marca de uma conjuração anterior do mesmo nome; `duracaoDeUmMinutoOuMais` usa `/dia/` e casaria "imediata" em magia personalizada de texto livre; o layout das linhas Encerrar + Conjurar em 390 px não foi conferido visualmente. Testes: `magias-ativas.test.mjs`, `magia-ativa-visivel.spec.mjs` e `magia-ativa-listas.spec.mjs`.
+
+- **Conjurador Bélico e Mente Mística, 2026-12-10** (relato do dono, sem issue; commits `02fe872` e `ba1476b`, versão 3.4.3): o talento marcava a flag `conjurador_belico_concentracao` (`talentos-effects.js`), mas nada a lia, e a invocação Mente Mística do Bruxo só aparecia como texto. `calcVantagemDesvantagemSalvaguarda` (`sheet/combate.js`) passou a incluir a nota "<fonte>: Vantagem para manter a Concentração" (selo V*, fora do cálculo de V/D) na salvaguarda de Constituição com Concentração ativa, para as duas fontes. Testes: `conjurador-belico-concentracao.spec.mjs` e `mente-mistica-concentracao.spec.mjs`.
 
 - **Melhorias #151, #127, #160 e #161 ampliada, 2026-12-10** (commit `ebb34d7`, versão 3.4.2; #150 respondida e fechada no GitHub): **#151**: botão "Trocar terreno" no card do Círculo da Terra (`trocarTerrenoCirculoTerra`, `levelup.js`); trocar tira as magias sempre preparadas do terreno antigo e concede as do novo no nível de Druida. Junto, corrigido `extrairMagiasSemprePreparadasTabela`, que devolvia lista vazia para o Círculo da Terra (nenhum terreno concedia magia, nem na subida). **#127**: campo `conjuracao_circulo` (bloco "Conjurando como Magia de Círculo.") e formulário compacto em seções recolhidas (`details.mc-secao`). **#160**: arma do Pacto da Lâmina (`regras-pacto-lamina.js`): vincular arma do inventário ou conjurar do catálogo; proficiência, Carisma (se maior) no ataque e dano e tipo de dano Necrótico/Psíquico/Radiante; só vale com o Pacto da Lâmina ativo. **#161**: remover talento agora desfaz atributo e proficiências dos talentos adicionados DAQUI EM DIANTE (`char.talentos_concessoes`, `regras-talento-concessoes.js`), pela ficha e pela subida de nível; talento antigo e talento de origem do criador não têm registro (aviso antigo); PV de Vigoroso e Dádiva da Fortitude não são desfeitos. **#159**: o adicional do Campeão passou a ter campo próprio (`escolhas_classe.estilo_luta_campeao`) e a fixture `subida-classe-unica.json` foi regenerada. **Decisão do dono (2026-12-10)**: o vínculo do Pacto da Lâmina é só com arma MÁGICA, como no livro (`armaEhMagica`: `magico_id` ou `bonus_ataque` diferente de zero); arma comum entra por "Conjurar arma", que nasce desequipada se não couber nas mãos. Também corrigidos os pontos menores da revisão: terreno ida e volta sem perder magia preparada à mão (`preparada_manual`), cache `magiasSempreCache` atualizado ao trocar terreno, helper único `blocosCirculoMagiaHtml`, desfazer na vaga livre da consulta de magias (#156) e `danoComTipoPacto` robusto. Testes novos: `druida-terra-trocar-terreno.spec.mjs`, `magia-personalizada-conjuracao-circulo.spec.mjs`, `pacto-lamina.test.mjs` + `pacto-lamina-arma.spec.mjs`, `talento-concessoes.test.mjs` e `talento-remover.spec.mjs`.
 

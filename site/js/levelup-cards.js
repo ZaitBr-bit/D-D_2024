@@ -23,6 +23,9 @@ import { podeEntrarEm } from './regras-multiclasse-progressao.js';
 // _INSTRUMENTOS). Importar da outra copia ofereceria uma lista que o
 // motor nao reconhece.
 import { INSTRUMENTOS_MUSICAIS } from './regras-cobertura.js';
+import {
+  IDIOMA_GIRIA_LADROES, periciasParaEspecializacao, quantidadeEspecializacoes, idiomasParaEscolher
+} from './regras-especializacao-ladino.js';
 
 // ============================================================
 // CARD: Classe do Nível (step 'escolha_classe')
@@ -1047,8 +1050,46 @@ export function renderCardProficienciasClasseNova(ctx, state) {
     }
   }
 
+  if (classeQueSobe === 'Ladino') {
+    html += `<div id="ladino-esp-inicial" style="margin-top:10px">${renderEspecializacaoLadinoInicial(char, state)}</div>`;
+    html += `<div style="font-size:0.85rem;margin:8px 0">Automático — Idioma: ${escHtml(IDIOMA_GIRIA_LADROES)}</div>`;
+    const idiomas = idiomasParaEscolher(char);
+    if (idiomas.length) {
+      html += `
+        <div>
+          <label style="display:block;font-size:0.85rem;font-weight:600;margin-bottom:4px">Idioma (Gíria do Ladrão)</label>
+          <select class="input" id="select-idioma-classe-nova">
+            <option value="">— escolha —</option>
+            ${idiomas.map((i) => `<option value="${escHtml(i)}"${state.idiomaClasseNova === i ? ' selected' : ''}>${escHtml(i)}</option>`).join('')}
+          </select>
+        </div>
+      `;
+    }
+  }
+
   html += `</div></div>`;
   return html;
+}
+
+/** Caixas de Especialização do Ladino, refeitas quando a perícia nova muda. */
+export function renderEspecializacaoLadinoInicial(char, state) {
+  const elegiveis = periciasParaEspecializacao(char, state.periciaClasseNova);
+  if (!elegiveis.length) return '';
+  const marcadas = state.ladinoEspecializacaoInicial || [];
+  const quantidade = quantidadeEspecializacoes(elegiveis);
+  return `
+    <div style="font-size:0.85rem;font-weight:600;margin-bottom:4px">Especialização (escolha ${quantidade})</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px">
+      ${elegiveis.map((p) => `
+        <label class="form-check levelup-check-label">
+          <input type="checkbox" data-ladino-esp-inicial="${escHtml(p)}"${marcadas.includes(p) ? ' checked' : ''}> ${escHtml(rotuloPericia(p))}
+        </label>
+      `).join('')}
+    </div>
+    <div class="levelup-counter">
+      Selecionadas: <span id="ladino-esp-inicial-count" style="font-weight:700">${marcadas.length}</span>/${quantidade}
+    </div>
+  `;
 }
 
 // ============================================================
@@ -1231,6 +1272,8 @@ export function renderCardRevisao(ctx, state, steps) {
   // errado" -- que e justamente o que um resumo existe para pegar.
   if (state.periciaClasseNova) html += `<li><strong>Perícia de ${escHtml(ctx.classeQueSobe)}:</strong> ${escHtml(state.periciaClasseNova)}</li>`;
   if (state.instrumentoClasseNova) html += `<li><strong>Instrumento Musical de ${escHtml(ctx.classeQueSobe)}:</strong> ${escHtml(state.instrumentoClasseNova)}</li>`;
+  if ((state.ladinoEspecializacaoInicial || []).length > 0) html += `<li><strong>Especialização de Ladino:</strong> ${escHtml(state.ladinoEspecializacaoInicial.join(', '))}</li>`;
+  if (state.idiomaClasseNova) html += `<li><strong>Idioma de Ladino:</strong> ${escHtml(state.idiomaClasseNova)}</li>`;
 
   if (ctx.ganhaASI) {
     if (state.asiModo === 'atributo' && state.pontosDistribuidos > 0) {

@@ -6,7 +6,7 @@ import { exigeManobrasGuerreiro } from './levelup.js';
 import { validarEscolhasTalento } from './regras-cobertura.js';
 import {
   calcularConjuracao, calcularSubclasseArcana,
-  proficienciaClasseNovaCompleta, ordemClasseNovaCompleta, ritualBonusProficienciaCompleto, planosArtificeCompleto
+  proficienciaClasseNovaCompleta, erroEntradaLadinoDoState, ordemClasseNovaCompleta, ritualBonusProficienciaCompleto, planosArtificeCompleto
 } from './levelup-flow.js';
 
 /**
@@ -141,6 +141,8 @@ export function collectOpcoes(ctx, state) {
   // a subida do mesmo jeito, por não achar a chave.
   opcoes.pericia_classe_nova = state.periciaClasseNova || undefined;
   opcoes.instrumento_classe_nova = state.instrumentoClasseNova || undefined;
+  opcoes.ladino_especializacao_inicial = state.ladinoEspecializacaoInicial || [];
+  opcoes.idioma_classe_nova = state.idiomaClasseNova || undefined;
 
   // Ordem Divina/Primal ao entrar em Clérigo/Druida (issue #59) -- mesma
   // regra de nome de chave EXATO que os dois campos acima: subirDeNivel
@@ -279,6 +281,9 @@ export function validateAll(ctx, state) {
   // da Tarefa 4, rodada 1) — uma escolha que sobrevivia a uma troca de
   // classe passava aqui e só o motor recusava, sem nenhum campo marcado.
   if (ctx.concessoesClasseNova && !proficienciaClasseNovaCompleta(ctx, state)) {
+    const erroLadino = ctx.classeQueSobe === 'Ladino' && state.periciaClasseNova
+      ? erroEntradaLadinoDoState(ctx, state) : null;
+    if (erroLadino) return `${erroLadino} (passo "Proficiências da Classe Nova")`;
     return `Escolha as proficiências concedidas por ${ctx.classeQueSobe} ` +
       '(perícia e/ou Instrumento Musical, no passo "Proficiências da Classe Nova").';
   }

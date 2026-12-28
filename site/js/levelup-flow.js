@@ -8,6 +8,7 @@ import { contextoDeSubida } from './regras-multiclasse-progressao.js';
 import { classesDe } from './regras-multiclasse.js';
 import { concessoesAoEntrarEm } from './regras-multiclasse-proficiencias.js';
 import { ORDEM_CLASSE } from './regras-ordem-classe.js';
+import { erroEntradaLadino } from './regras-especializacao-ladino.js';
 import { atributoEfetivo } from './regras-atributos.js';
 // INSTRUMENTOS_MUSICAIS vem de regras-cobertura.js, a MESMA copia que
 // levelup.js valida (Ruling 8 da Tarefa 4) -- proficienciaClasseNovaCompleta
@@ -571,7 +572,17 @@ export function proficienciaClasseNovaCompleta(ctx, state) {
     const jaTemInstrumento = (ctx.char.proficiencias_instrumentos || []).includes(instrumento);
     if (!instrumento || !INSTRUMENTOS_MUSICAIS.includes(instrumento) || jaTemInstrumento) return false;
   }
+  if (ctx.classeQueSobe === 'Ladino' && erroEntradaLadinoDoState(ctx, state)) return false;
   return true;
+}
+
+/** Aplica `erroEntradaLadino` (a regra do motor) às escolhas do assistente. */
+export function erroEntradaLadinoDoState(ctx, state) {
+  return erroEntradaLadino(ctx.char, {
+    pericia: state.periciaClasseNova,
+    especializacoes: state.ladinoEspecializacaoInicial,
+    idioma: state.idiomaClasseNova,
+  });
 }
 
 /**
@@ -1093,6 +1104,9 @@ export function createInitialState(char) {
     // motor recusaria (achado da revisão da Tarefa 4, rodada 1).
     periciaClasseNova: '',
     instrumentoClasseNova: '',
+    // Especialização e idioma ao entrar em Ladino (issue #162).
+    ladinoEspecializacaoInicial: [],
+    idiomaClasseNova: '',
     // Navegação
     stepAtual: 0
   };

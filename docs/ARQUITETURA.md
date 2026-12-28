@@ -102,6 +102,7 @@ no Bárbaro, `classes/barbaro.js`.
 | `hp-descanso.js` | PV, dados de vida, descanso curto e longo |
 | `habilidades.js` | Habilidades ativas e itens de característica |
 | `combate.js` | Deslocamento, ataques, iniciativa, perícias, carga |
+| `ladino-especializacao.js` | Modal das 2 Especializações de quem entrou em Ladino por multiclasse (botão no card Especialista). Regra pura em `regras-especializacao-ladino.js` |
 | `maestrias.js` | Modais de maestria em arma (Bárbaro, Guerreiro, Guardião, Paladino, Ladino) |
 | `edicao.js` | Modal de edição da ficha e subida de nível |
 | `talentos.js` | Seção de talentos, Iniciado em Magia, Dádiva Épica |
@@ -143,7 +144,7 @@ sem navegador. A tela chama essas funções e só desenha o resultado.
 
 | Assunto | Módulos |
 |---|---|
-| Multiclasse | `regras-multiclasse.js` (acessores: `classesDe`, `nivelNa`, `subclasseDe`, `temClasse`, dados de vida), `regras-multiclasse-conjuracao.js` (nível de conjurador e tabela unificada), `regras-multiclasse-proficiencias.js`, `regras-multiclasse-progressao.js` (pré-requisito de entrada e PV por nível) |
+| Multiclasse | `regras-multiclasse.js` (acessores: `classesDe`, `nivelNa`, `subclasseDe`, `temClasse`, dados de vida), `regras-multiclasse-conjuracao.js` (nível de conjurador e tabela unificada), `regras-multiclasse-proficiencias.js`, `regras-multiclasse-progressao.js` (pré-requisito de entrada e PV por nível), `regras-especializacao-ladino.js` (Especialização e idioma ao entrar em Ladino) |
 | Magias | `regras-magia-classe.js` (a que classe pertence cada magia), `regras-preparo-magias.js` (quando e quanto a lista pode mudar), `regras-origens-magia.js` (fonte única das magias que o jogador não escolheu), `regras-usos-gratis-magia.js`, `regras-conjuracao-subclasse.js` |
 | Atributos e proficiências | `regras-atributos.js` (atributo efetivo, o valor que vale em jogo), `regras-aumento-atributo.js`, `regras-salvaguardas.js`, `regras-ordem-classe.js` (Ordem Divina e Primal), `regras-subclasse-escolhas.js`, `regras-resistencias-especie.js` |
 | Combate | `regras-ataque.js` (atributo do modificador, dano versátil, mãos), `regras-condicoes.js` |

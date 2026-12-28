@@ -14,6 +14,9 @@ import { classesDe, migrarParaMulticlasse, nivelNa, sincronizarEspelhos, subclas
 import { conjuraPorAlgumaClasse } from './regras-multiclasse-conjuracao.js';
 import { armadurasDoPersonagem, concessoesAoEntrarEm } from './regras-multiclasse-proficiencias.js';
 import { ORDEM_CLASSE } from './regras-ordem-classe.js';
+import {
+  IDIOMA_GIRIA_LADROES, erroEntradaLadino, gravarEspecializacaoLadino, idiomasParaEscolher
+} from './regras-especializacao-ladino.js';
 import { concederTruquesDeEntrada, estadoArtifice } from './regras-artifice.js';
 import { validarConhecidos, trocasEntre, chaveConhecido, planosConhecidosMax, ehArmeiroAprimorado, removerItensDeConhecidos } from './regras-planos-artifice.js';
 import { atributoEfetivo } from './regras-atributos.js';
@@ -2008,6 +2011,17 @@ export async function subirDeNivel(personagem, opcoes = {}) {
         };
       }
     }
+    // Ladino: Especialização e idioma do nível 1 (issue #162).
+    if (sub.classe === 'Ladino') {
+      const erroLadino = erroEntradaLadino(personagem, {
+        pericia: opcoes.pericia_classe_nova,
+        especializacoes: opcoes.ladino_especializacao_inicial,
+        idioma: opcoes.idioma_classe_nova,
+      });
+      if (erroLadino) {
+        return { sucesso: false, pendente: true, tipo_pendencia: 'proficiencias_classe_nova', mensagem: erroLadino };
+      }
+    }
   }
 
   // ORDEM DIVINA (Clérigo) / ORDEM PRIMAL (Druida), issue #59. MESMO gate
@@ -2317,6 +2331,14 @@ export async function subirDeNivel(personagem, opcoes = {}) {
         if (!personagem.proficiencias_instrumentos.includes(opcoes.instrumento_classe_nova)) {
           personagem.proficiencias_instrumentos.push(opcoes.instrumento_classe_nova);
         }
+      }
+      // Depois da perícia nova, que pode receber a Especialização.
+      if (sub.classe === 'Ladino') {
+        gravarEspecializacaoLadino(personagem, opcoes.ladino_especializacao_inicial || []);
+        const escolhiveis = idiomasParaEscolher(personagem);
+        if (!Array.isArray(personagem.idiomas)) personagem.idiomas = [];
+        if (!personagem.idiomas.includes(IDIOMA_GIRIA_LADROES)) personagem.idiomas.push(IDIOMA_GIRIA_LADROES);
+        if (escolhiveis.includes(opcoes.idioma_classe_nova)) personagem.idiomas.push(opcoes.idioma_classe_nova);
       }
     }
 

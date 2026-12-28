@@ -38,6 +38,8 @@ import { abrirModalMaestrias, tetoMaestrias } from './maestrias.js';
 import { OPCOES_METAMAGIA, textoMetamagia, conjurarSemEspaco, consumirEspacoMagiaDisponivel, recuperarEspacoMagia } from './magias.js';
 import { normalizarEstiloLuta } from '../talentos-effects.js';
 import { nivelNa, subclasseDe, temClasse } from '../regras-multiclasse.js';
+import { faltaEspecializacaoLadino } from '../regras-especializacao-ladino.js';
+import { abrirModalEspecializacaoLadino } from './ladino-especializacao.js';
 // preparadasPorClasse (Item 1/Minor "consertar agora" 1 da revisão final do
 // sub-projeto "magia sabe a classe"): terceiro caminho para o modal de troca
 // de Memorizar Magia (ver uso perto de `ehMemorizarMagia`, abaixo).
@@ -2074,9 +2076,14 @@ export function setupEventosHabilidades() {
       e.preventDefault();
       // temClasse: o Ladino pode nao ser a classe INICIAL do personagem.
       if (!temClasse(char, 'Ladino')) return;
+      const acao = btn.dataset.ladinoAcao;
+      // Não depende do estado de recursos do Ladino.
+      if (acao === 'escolher-especializacao') {
+        abrirModalEspecializacaoLadino();
+        return;
+      }
       const estado = getEstadoRecursosLadino();
       if (!estado) return;
-      const acao = btn.dataset.ladinoAcao;
 
       if (acao === 'golpe-sorte') {
         if (estado.golpeSorteUsado) {
@@ -3150,6 +3157,7 @@ export function renderFeatureItem(f, source, ctx) {
   const ehAtaqueFurtivo = ehLadino && f.nome === 'Ataque Furtivo';
   const ehGolpeSorte = ehLadino && f.nome === 'Golpe de Sorte';
   const ehMaestriaLadino = ehLadino && f.nome === 'Maestria em Arma';
+  const ehEspecialistaLadinoPendente = ehLadino && f.nome === 'Especialista' && faltaEspecializacaoLadino(char);
   // Adaga Espiritual
   const ehPoderPsionicoLadino = ehLadino && ctx.subclasse === 'Adaga Espiritual' && f.nome === 'Poder Psiônico';
   const ehLaminasAlma = ehLadino && ctx.subclasse === 'Adaga Espiritual' && f.nome === 'Lâminas da Alma';
@@ -4439,7 +4447,7 @@ export function renderFeatureItem(f, source, ctx) {
     usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${estadoGuerreiro.surtoDisponiveis}/${estadoGuerreiro.surtoMax}</span>`;
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
-        <button class="btn btn-sm btn-accent" data-guerreiro-ação="usar-surto" ${estadoGuerreiro.surtoDisponiveis <= 0 ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Usar Surto de Ação</button>
+        <button class="btn btn-sm btn-accent" data-guerreiro-acao="usar-surto" ${estadoGuerreiro.surtoDisponiveis <= 0 ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Usar Surto de Ação</button>
         <span style="font-size:0.75rem;color:var(--text-muted)">1 ação adicional (exceto Usar Magia)</span>
       </div>
     `;
@@ -4637,6 +4645,12 @@ export function renderFeatureItem(f, source, ctx) {
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
         <button class="btn btn-sm btn-accent" data-config-maestrias="1">Definir Maestrias</button>
         <span style="font-size:0.75rem;color:var(--text-muted)">${(char.maestrias_arma || []).join(', ') || 'Nenhuma selecionada'}</span>
+      </div>
+    `;
+  } else if (ehEspecialistaLadinoPendente) {
+    usosHtmlBody = `
+      <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
+        <button class="btn btn-sm btn-accent" data-ladino-acao="escolher-especializacao">Escolher Especialização</button>
       </div>
     `;
   } else if (ehMaestriaLadino) {

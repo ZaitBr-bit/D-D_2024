@@ -887,7 +887,7 @@ export async function mostrarBuscaMagia() {
       // as outras duas fontes de ambiguidade que ela trata (entrada de outra
       // classe, entrada de origem isenta) não têm nada a ver com magia do
       // jogador e continuam valendo para a magia do livro.
-      const preparadasDoCirc = (char.magias_preparadas || []).filter(m => m.circulo === circ);
+      const preparadasDoCirc = (char.magias_preparadas || []).filter(m => Number(m.circulo) === circ);
       const estaPreparada = (m) => preparadasDoCirc.some(p => entradaEhDoCartao(p, m.nome, false));
       // Issue #105 (achado do review, rodada 1): igual ao mapa irmão da aba
       // Truques -- uma preparada carimbada com OUTRA classe (ex.: "Detectar
@@ -962,10 +962,14 @@ export async function mostrarBuscaMagia() {
         const vagaLivreMagia = somenteConsulta && !isDominio && (sel
           ? adicionadasNaSessao.has(m.nome)
           : classificacaoAtiva.desta.length < maxPrep && classificacaoAtiva.semClasse.length === 0);
+        // Issue #163: acima do limite e com contagem certa, a escolhida da classe pode ser removida.
+        const excedenteRemovivelMagia = somenteConsulta && !isDominio
+          && classificacaoAtiva.desta.some((p) => p.nome === m.nome && Number(p.circulo) === circ)
+          && classificacaoAtiva.desta.length > maxPrep && classificacaoAtiva.semClasse.length === 0;
         return `
           <div class="opcao-card ${sel ? 'selecionada' : ''} ${isDominio ? 'magia-dominio' : ''} ${bloqueado ? 'bloqueada' : ''}"
                style="${bloqueado ? 'opacity:0.35;' : ''}${isDominio ? 'opacity:0.7;' : ''}">
-            <span class="opcao-check" ${!isDominio && (!somenteConsulta || vagaLivreMagia) ? `data-circ-check="${escHtml(m.nome)}" data-circ-check-val="${circ}" style="cursor:pointer"` : ''}></span>
+            <span class="opcao-check" ${!isDominio && (!somenteConsulta || vagaLivreMagia || excedenteRemovivelMagia) ? `data-circ-check="${escHtml(m.nome)}" data-circ-check-val="${circ}" style="cursor:pointer"` : ''}></span>
             <div class="opcao-nome" data-detalhe-magia="${escHtml(m.nome)}" data-detalhe-circ="${circ}" style="cursor:pointer">${isDominio ? '<span class="badge-dominio">&#9733;</span> ' : ''}${escHtml(m.nome)}${m.personalizada ? ' <span class="badge badge-secondary" style="font-size:0.6rem">Personalizada</span>' : ''}${m.personalizada && m.fonte ? ` <span class="badge badge-primary" style="font-size:0.6rem">${escHtml(m.fonte)}</span>` : ''}</div>
             <div class="opcao-resumo">
               <span>${escHtml(m.escola || '')}</span>${seloDaMagia(m.nome)}
@@ -1073,7 +1077,10 @@ export async function mostrarBuscaMagia() {
         // Terceiro argumento `false` (issue #46): nenhum cartão desta grade
         // é magia personalizada. Ver `entradaEhDoCartao` e o comentário de
         // `estaPreparada`, acima.
-        const idx = char.magias_preparadas
+        // Com nome repetido, a entrada carimbada com a classe ativa tem precedência.
+        const idxDaClasse = char.magias_preparadas
+          .findIndex(m => m?.nome === nome && Number(m.circulo) === circ && classificacaoAtiva.desta.includes(m));
+        const idx = idxDaClasse >= 0 ? idxDaClasse : char.magias_preparadas
           .findIndex(m => entradaEhDoCartao(m, nome, false));
         if (idx < 0 && char.magias_preparadas.some(m => m?.nome === nome)) {
           // ESTE RAMO VOLTOU A SER ALCANÇÁVEL (achado do review da Tarefa 4,

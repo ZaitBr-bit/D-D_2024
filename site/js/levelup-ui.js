@@ -14,7 +14,7 @@ import { resolvedorDaLinha, opcoesDaLinhaAsync, opcoesDaLinha, cartoesDaLinha, a
 import {
   renderCardEscolhaClasse, renderCardGanhosNivel, renderCardSubclasse, renderCardASI,
   renderCardEscolhasClasse, renderCardMagias, renderCardManobrasGuerreiro, renderCardPlanosArtifice,
-  renderCardProficienciasClasseNova, renderCardOrdemClasseNova, renderCardRitualBonus, renderCardRevisao,
+  renderCardProficienciasClasseNova, renderEspecializacaoLadinoInicial, renderCardOrdemClasseNova, renderCardRitualBonus, renderCardRevisao,
   OPCOES_ESTILO_LUTA_BASE, motivoBloqueio
 } from './levelup-cards.js';
 import { montarSeletor, montarTroca } from './ui-opcoes.js';
@@ -35,6 +35,7 @@ import { abrirGridManobras } from './manobras-ui.js';
 // tarefa corrige.
 import { preparadasPorClasse, truquesPorClasse } from './regras-magia-classe.js';
 import { classeInicial, subclasseDe } from './regras-multiclasse.js';
+import { periciasParaEspecializacao } from './regras-especializacao-ladino.js';
 import { podeEntrarEm } from './regras-multiclasse-progressao.js';
 import { garantirDadosDeClasses, definirSuperficieSelecionada } from './sheet/contexto-classe.js';
 // mostrarBuscaMagia (issue #59): a mesma função por trás do botão
@@ -472,6 +473,9 @@ function salvarStateDoDOM(ctx, state, step) {
       if (pericia) state.periciaClasseNova = pericia.value || '';
       const instrumento = document.getElementById('select-instrumento-classe-nova');
       if (instrumento) state.instrumentoClasseNova = instrumento.value || '';
+      if (document.getElementById('ladino-esp-inicial')) lerEspecializacaoLadinoInicial(state);
+      const idioma = document.getElementById('select-idioma-classe-nova');
+      if (idioma) state.idiomaClasseNova = idioma.value || '';
       break;
     }
     case 'ordem_classe_nova': {
@@ -2336,9 +2340,36 @@ function bindEventosManobrasGuerreiro(ctx, state) {
 function bindEventosProficienciasClasseNova(ctx, state) {
   document.getElementById('select-pericia-classe-nova')?.addEventListener('change', (ev) => {
     state.periciaClasseNova = ev.target.value || '';
+    const lista = document.getElementById('ladino-esp-inicial');
+    if (!lista) return;
+    // A Especialização que dependia da perícia anterior sai da seleção.
+    const elegiveis = periciasParaEspecializacao(ctx.char, state.periciaClasseNova);
+    state.ladinoEspecializacaoInicial = state.ladinoEspecializacaoInicial.filter((p) => elegiveis.includes(p));
+    lista.innerHTML = renderEspecializacaoLadinoInicial(ctx.char, state);
+    bindEventosEspecializacaoLadinoInicial(state);
+  });
+  bindEventosEspecializacaoLadinoInicial(state);
+  document.getElementById('select-idioma-classe-nova')?.addEventListener('change', (ev) => {
+    state.idiomaClasseNova = ev.target.value || '';
   });
   document.getElementById('select-instrumento-classe-nova')?.addEventListener('change', (ev) => {
     state.instrumentoClasseNova = ev.target.value || '';
+  });
+}
+
+/** Copia as caixas marcadas de Especialização do Ladino para o state, na ordem da escolha. */
+function lerEspecializacaoLadinoInicial(state) {
+  const marcadas = [...document.querySelectorAll('[data-ladino-esp-inicial]:checked')]
+    .map((el) => el.dataset.ladinoEspInicial);
+  const antigas = state.ladinoEspecializacaoInicial.filter((p) => marcadas.includes(p));
+  state.ladinoEspecializacaoInicial = [...antigas, ...marcadas.filter((p) => !antigas.includes(p))];
+}
+
+/** Limita as caixas de Especialização do Ladino a 2 e grava a marcação no state. */
+function bindEventosEspecializacaoLadinoInicial(state) {
+  limitarCheckboxes('[data-ladino-esp-inicial]', 2, 'ladino-esp-inicial-count');
+  document.querySelectorAll('[data-ladino-esp-inicial]').forEach((cb) => {
+    cb.addEventListener('change', () => lerEspecializacaoLadinoInicial(state));
   });
 }
 

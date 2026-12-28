@@ -12,9 +12,9 @@ import { selosDeEfeitos } from '../itens-magicos-catalogo.js';
 import { efeitosDaArma, itemAtivo } from '../regras-itens-magicos.js';
 import { magiasDeItens, rotuloConjuracao, rotuloCusto } from '../regras-magias-itens.js';
 import { rotuloRecursosImpressao } from '../regras-recursos-itens.js';
-import { bonusProficiencia, calcAtaqueMagia, calcCDMagia, calcBonusPericia, calcCA, calcIntuicaoPassiva, calcInvestigacaoPassiva, calcMod, calcPercepcaoPassiva, calcSalvaguarda, conjuracoesPorClasse, escHtml, fmtMod, getDeslocamento, getTamanho, mdParaHtml, blocosCirculoMagiaHtml, toast } from '../utils.js';
+import { bonusProficiencia, calcAtaqueMagia, calcCDMagia, calcBonusPericia, calcCA, calcIntuicaoPassiva, calcInvestigacaoPassiva, calcMod, calcPercepcaoPassiva, calcSalvaguarda, conjuracoesPorClasse, escHtml, fmtMod, getDeslocamento, getTamanho, mdParaHtml, blocosCirculoMagiaHtml, semAcento, toast } from '../utils.js';
 import { SUBTRACOS_ESPECIE, gerarTracoSinteticoEspecie } from './caracteristicas.js';
-import { getEstadoRecursosBruxo } from './classes/bruxo.js';
+import { extrairOpcoesInvocacoesBruxo, getEstadoRecursosBruxo } from './classes/bruxo.js';
 import { forcaPrimordialAtiva, getAtaquesPorAcao, getDeslocamentoFinal, getModIniciativa, textoDadosExtrasIniciativa } from './combate.js';
 import { visaoNoEscuroDaEspecie } from './condicoes.js';
 import { defesasDeItens, ROTULO_SENTIDO, sentidosDeItens } from '../regras-passivos-itens.js';
@@ -46,6 +46,24 @@ function _htmlFeatureImpressao(nome, nivel, descricao) {
             <div class="print-feature-name">${nome} <span style="font-weight:400;font-size:7pt;color:#666">(Nível ${nivel})</span></div>
             ${descricao ? `<div class="print-feature-desc"><div class="md-content">${mdParaHtml(descricao)}</div></div>` : ''}
           </div>`;
+}
+
+/** Seção "Invocações Místicas" do Bruxo, uma entrada por escolha; vazia sem escolhas. */
+function _htmlInvocacoesImpressao() {
+  const estado = getEstadoRecursosBruxo();
+  if (!estado?.invocacoes.length) return '';
+  const opcoes = extrairOpcoesInvocacoesBruxo();
+  const itens = estado.invocacoes.map((inv) => {
+    // Nome fora do livro sai sem descrição.
+    const descricao = opcoes.find((o) => semAcento(o.nome) === semAcento(String(inv.nome)))?.descricao;
+    const alvo = inv.truque || inv.talento;
+    return `
+          <div class="print-feature">
+            <div class="print-feature-name">${escHtml(inv.nome)}${alvo ? ` — ${escHtml(alvo)}` : ''}</div>
+            ${descricao ? `<div class="print-feature-desc"><div class="md-content">${mdParaHtml(descricao)}</div></div>` : ''}
+          </div>`;
+  }).join('');
+  return `<div class="print-section"><div class="print-section-title">Invocações Místicas (${estado.invocacoes.length}/${estado.invocacoesMax})</div>${itens}</div>`;
 }
 
 /**
@@ -701,6 +719,7 @@ export async function gerarHtmlImpressao() {
   // --- Caracteristicas de Classe e de Subclasse, uma secao por classe (issue #144) ---
   const ctxsClasse = contextosDeClasse();
   for (const ctx of ctxsClasse) pag2 += _htmlCaracteristicasClasseImpressao(ctx, ctxsClasse.length > 1);
+  pag2 += _htmlInvocacoesImpressao();
   for (const ctx of ctxsClasse) pag2 += _htmlSubclasseImpressao(ctx);
 
   // --- Tracos de Especie (usa multi-colunas para aproveitar espaco) ---
