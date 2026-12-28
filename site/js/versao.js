@@ -13,13 +13,46 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.4.4';
+export const VERSAO_ATUAL = '3.5.0';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.5.0',
+    data: '2026-12-28',
+    rotulo: 'Pastas de fichas',
+    resumo: 'Tela inicial nova, com a lista de personagens em tela própria, '
+      + 'pastas e ordenação das fichas.',
+    melhorias: [
+      {
+        grupo: '✨ Melhorias',
+        itens: [
+          'A tela inicial mostra os cartões Personagens, Mesas e HomeBrew. '
+            + 'Mesas e HomeBrew chegam em breve.',
+          'Personagens: crie pastas e mova as fichas pelo botão de pasta ou '
+            + 'arrastando pela alça ☰. A alça também muda a ordem das pastas.',
+          'Personagens: ordene por nome, data de criação, nível, classe ou '
+            + 'espécie, com botão para inverter.',
+          'Com a conta Google conectada, as pastas aparecem nos seus outros '
+            + 'aparelhos.',
+        ],
+      },
+    ],
+    correcoes: [
+      {
+        grupo: '🐛 Correções',
+        itens: [
+          'O login que terminava de carregar com uma ficha aberta não desenha '
+            + 'mais a lista por cima dela.',
+          'Voltar antes de a ficha terminar de abrir não traz a ficha de volta '
+            + 'sobre a outra tela.',
+        ],
+      },
+    ],
+  },
   {
     versao: '3.4.4',
     data: '2026-12-28',

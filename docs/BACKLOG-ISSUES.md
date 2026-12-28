@@ -167,18 +167,20 @@
 >
 > Ordem sugerida: **#165** (P1, correção de uma linha), **#162** (P2), **#166** e
 > **#163** (P2); a **#164** depois. A **#168** é decisão do dono (P4).
+>
+> **Mais tarde em 2026-12-28** (commit `d5962f1`, versão 3.4.4): fechadas no
+> GitHub pelo commit, com `Closes`, **#162, #163, #165 e #166**: **30 issues
+> abertas** (contagem conferida na API). Não há bug aberto. Última versão
+> publicada: 3.4.4. Ordem sugerida: **#164**; a **#168** é decisão do dono (P4).
+>
+> **Depois, ainda em 2026-12-28** (commit `a3f1d97`, versão 3.5.0): fechada a
+> **#137** pelo commit, com `Closes`.
 
 ---
 
 ## 🐛 Bugs
 
-### Baixa
-
-- [x] **#165** *(corrigida na 3.4.4, sem commit; ver notas)* (NOVA, 2026-12-20, **P1**) — Guerreiro: "Usar Surto de Ação" não desconta o uso (fica 1/1). **Causa confirmada no código**: o botão tem `data-guerreiro-ação="usar-surto"`, com acento (`site/js/sheet/habilidades.js:4442`), e o listener procura `[data-guerreiro-acao]` (linha 2518), então o clique não tem handler. Regressão do commit `4568ecb` (2026-10-03, versões 3.0.19/3.0.20), que acentuou textos; é a única ocorrência de `data-*-ação` em `site/js`. Um comentário na issue aponta a mesma causa. Correção: tirar o acento do atributo. Falta spec que clique no botão (`usar-surto` também não está em `gatilhos-sem-cobertura.mjs`); vale uma guarda contra atributo `data-*` com acento.
-
-### Média
-
-- [x] **#162** *(corrigida na 3.4.4, sem commit; ver notas)* (NOVA, 2026-12-14, **P2**) — Ladino como segunda classe não recebe a Especialização do nível 1 (duas perícias). **Causa confirmada no código**: `exigeEspecializacaoLadino` (`site/js/levelup.js:528`) só vale no nível 6, porque a do nível 1 é escolhida no criador, por onde a multiclasse não passa. É o mesmo tipo de lacuna da #159 (Estilo de Luta do Guerreiro). Junto: o idioma extra da Gíria do Ladrão (nível 1) também não é oferecido na subida. Decidir o que fazer com fichas que já entraram em Ladino sem a escolha.
+_(nenhum bug aberto no momento — ver notas de manutenção)_
 
 ---
 
@@ -190,8 +192,7 @@ _(nenhuma nesta faixa no momento — ver notas de manutenção)_
 
 ### Baixa–Média
 
-- [x] **#163** *(corrigida na 3.4.4, sem commit; ver notas)* (NOVA, 2026-12-15, **P2**) — Adicionar e remover qualquer magia da lista (o autor passou do limite de magias conhecidas e não consegue tirar). **Atendida em parte**: a 3.4.3 trouxe o Adicionar Magia, que só remove o que foi adicionado por ele. O que falta: em Bardo, Bruxo e Feiticeiro (tela de consulta), o **truque** acima do limite já pode ser removido (`excedenteRemovivel`, `sheet/grimorio.js:859`), mas a **magia de círculo** não; ali `vagaLivreMagia` só desfaz o que entrou na mesma sessão (linha 962). A issue não informa a classe nem a versão.
-- [x] **#166** *(corrigida na 3.4.4, sem commit; ver notas)* (NOVA, 2026-12-21, **P2**) — Invocações Místicas do Bruxo no PDF, com acompanhamento das trocas por nível. Investigado: `sheet/impressao.js` só aproveita as magias ligadas às invocações (linha 263) e não lista as invocações escolhidas. Listar nome e texto delas no PDF é a parte pequena. O histórico por nível não existe na ficha e depende do desenho de #69/#65/#14.
+_(nenhuma nesta faixa no momento — ver notas de manutenção)_
 
 ### Média
 
@@ -199,7 +200,6 @@ _(nenhuma nesta faixa no momento — ver notas de manutenção)_
 - [ ] **#22** + **#136** — Modo escuro. **Consolidar as duas** (#136 é o mesmo pedido). Nenhum `prefers-color-scheme`/`data-theme` hoje; exige tokenizar cores em CSS custom properties. Ao fazer, revisar `COR_MOEDA` (`moedas.js`), calibrada contra fundo branco.
 - [ ] **#107** (2026-09-21, **P3**) — Aba de registro de campanha: missões realizadas, histórico de XP (comentário acrescenta criaturas encontradas). Investigado: hoje só existe `char.xp` numérico (editado em `sheet/edicao.js`), sem histórico. Seção nova de diário com entradas datadas; o log de XP pode alimentar `char.xp`.
 - [ ] **#126** — Passar magias e itens de uma ficha para outra (hoje é um a um). Os dois comentários pedem compartilhar magias/itens **personalizados** entre as fichas da conta.
-- [ ] **#137** — Pastas/grupos de fichas na página inicial.
 
 ### Alta
 
@@ -269,7 +269,9 @@ Wanderer, Spirit Medium).
 
 ## Notas de manutenção
 
-- **Corrigidas no working tree em 2026-12-28** (#165, #162, #163, #166; versão 3.4.4, sem commit): **#165**: o atributo `data-guerreiro-ação` do botão do Surto de Ação perdeu o acento; guarda `atributos-data-sem-acento.test.mjs` e `guerreiro-surto-acao.spec.mjs`. **#162**: entrar em Ladino por multiclasse pede 2 Especializações e o idioma da Gíria do Ladrão (`regras-especializacao-ladino.js`, registro em `escolhas_classe.especialista_ladino`); quem já subiu tem o botão "Escolher Especialização" na característica Especialista (`sheet/ladino-especializacao.js`). Testes: `multiclasse-ladino-especializacao` (unidade e e2e) e `ladino-especializacao-ficha-antiga.spec.mjs`. **#163**: em Consultar Magias, a magia de círculo escolhida tem check de remover enquanto a classe estiver acima do limite (`consultar-magias-excedente.spec.mjs`). **#166**: o PDF lista as Invocações Místicas com o texto do livro (`impressao-invocacoes-bruxo.spec.mjs`); o histórico por nível fica para #69/#65/#14. Spec e plano em `docs/superpowers/` (não versionados).
+- **Fechada em 2026-12-28** (#137; commit `a3f1d97`, versão 3.5.0): a tela inicial passa a ter os cartões Personagens, Mesas e HomeBrew, e a lista de fichas vai para `#personagens`, com pastas e ordenação (`pastas.js`, `regras-pastas.js`, `arrastar.js`, `conta.js`). As pastas ficam em `users/{uid}/preferencias/pastas`, que precisa estar liberado nas regras do Firestore. Testes: `pastas*.test.mjs`, `tela-inicial.spec.mjs` e `pastas-*.spec.mjs`. A campanha (#168) usa o cartão Mesas; spec e plano em `docs/superpowers/` (não versionados).
+
+- **Fechadas em 2026-12-28** (#165, #162, #163, #166; commit `d5962f1`, versão 3.4.4): **#165**: o atributo `data-guerreiro-ação` do botão do Surto de Ação perdeu o acento; guarda `atributos-data-sem-acento.test.mjs` e `guerreiro-surto-acao.spec.mjs`. **#162**: entrar em Ladino por multiclasse pede 2 Especializações e o idioma da Gíria do Ladrão (`regras-especializacao-ladino.js`, registro em `escolhas_classe.especialista_ladino`); quem já subiu tem o botão "Escolher Especialização" na característica Especialista (`sheet/ladino-especializacao.js`). Testes: `multiclasse-ladino-especializacao` (unidade e e2e) e `ladino-especializacao-ficha-antiga.spec.mjs`. **#163**: em Consultar Magias, a magia de círculo escolhida tem check de remover enquanto a classe estiver acima do limite (`consultar-magias-excedente.spec.mjs`). **#166**: o PDF lista as Invocações Místicas com o texto do livro (`impressao-invocacoes-bruxo.spec.mjs`); o histórico por nível fica para #69/#65/#14. Spec e plano em `docs/superpowers/` (não versionados).
 
 - **Entregas sem issue entre 2026-12-14 e 2026-12-17**: **Adicionar Magia** (commit `9d358bd`, versão 3.4.3): o botão inclui truque ou magia do livro, até o maior círculo de espaço do personagem, como sempre preparado e fora do limite, com motivo opcional e remoção (`regras-magias-manuais.js`, `sheet/magias-manuais.js`, origem `adicionada_manual`); o motivo e a classe passaram para uma segunda janela (`3c4c1c6`). Testes: `magias-manuais.test.mjs` e `magia-adicionada-manualmente.spec.mjs`. **Busca de invocações do Bruxo** (commit `3d09072`, sem versão nova): aceita o nome em inglês e avisa quando não há resultado (`regras-busca-invocacoes.js`). Testes: `regras-busca-invocacoes.test.mjs` e `bruxo-busca-invocacoes.spec.mjs`.
 
