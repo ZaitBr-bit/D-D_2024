@@ -2,6 +2,7 @@
 // Relatório de importação de personagens (puro, sem DOM): texto copiável e
 // link para abrir a issue no GitHub com o relato já preenchido.
 // ============================================================
+import { rotuloCampo } from './regras-sanear-ficha.js';
 
 /** Repositório público do projeto, onde ficam as issues. */
 const REPO_URL = 'https://github.com/ZaitBr-bit/D-D_2024';
@@ -16,6 +17,21 @@ const MAX_TEXTO_URL = 3000;
  */
 export function importacaoTeveProblema(resultado) {
   return Boolean(resultado?.erro) || (resultado?.ignorados?.length || 0) > 0;
+}
+
+/**
+ * Uma frase por ficha corrigida, com os campos pelo nome de exibição, sem repetir.
+ * @param {{nome: string, campos: string[]}[]} [corrigidos] `corrigidos` de importarPersonagensDetalhado.
+ * @returns {string[]}
+ */
+export function textoCorrecoes(corrigidos) {
+  return (corrigidos || []).map(({ nome, campos }) => {
+    const rotulos = [...new Set(campos.map(rotuloCampo))];
+    const resumo = rotulos.length === 1
+      ? '1 campo fora do formato foi corrigido'
+      : `${rotulos.length} campos fora do formato foram corrigidos`;
+    return `${nome} importado. ${resumo}: ${rotulos.join(', ')}.`;
+  });
 }
 
 /**
@@ -46,6 +62,8 @@ export function textoRelatorioImportacao({ resultado, versao, arquivo, tamanho, 
       linhas.push(`- posição ${i.indice + 1}: ${i.nome ?? '(sem nome)'} [id ${i.id ?? '?'}] — ${i.motivo}`);
     }
   }
+  const correcoes = textoCorrecoes(resultado.corrigidos);
+  if (correcoes.length) linhas.push('Corrigidos:', ...correcoes.map((frase) => `- ${frase}`));
   return linhas.join('\n');
 }
 

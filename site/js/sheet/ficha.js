@@ -88,7 +88,7 @@ function chipsEfeitosMagicos(filtro) {
   return `<div style="font-size:0.6rem;margin-top:2px">${unicos.map((ef) => {
     const base = ef.nome.replace(/ \(.*\)$/, '');
     const tooltip = ef.rotulo || ef.nome;
-    return `<span class="no-print" style="display:inline-flex;align-items:center;gap:2px;background:var(--accent);color:#fff;padding:1px 5px;border-radius:8px;margin:1px;cursor:pointer;font-size:0.6rem" data-remover-efeito="${base}" title="${tooltip}">${base}${ef.concentracao ? ' (C)' : ''} &times;</span>`;
+    return `<span class="no-print" style="display:inline-flex;align-items:center;gap:2px;background:var(--accent);color:#fff;padding:1px 5px;border-radius:8px;margin:1px;cursor:pointer;font-size:0.6rem" data-remover-efeito="${escHtml(base)}" title="${escHtml(tooltip)}">${escHtml(base)}${ef.concentracao ? ' (C)' : ''} &times;</span>`;
   }).join('')}</div>`;
 }
 
@@ -233,7 +233,7 @@ export function renderFichaCompleta() {
               ${escHtml(char.especie || '')}${seloFonte(_espData?.fonte)} ${(() => {
                 const cs = classesDe(char);
                 return cs.map((c) =>
-                  `${escHtml(c.classe)}${seloFonte(CLASSES_INFO[c.classe]?.fonte)}${c.subclasse ? ` (${escHtml(c.subclasse)})` : ''}${cs.length > 1 ? ` ${c.nivel}` : ''}${seloPrerequisitoDispensado(c.classe, { comBotaoRemover: true })}`
+                  `${escHtml(c.classe)}${seloFonte(CLASSES_INFO[c.classe]?.fonte)}${c.subclasse ? ` (${escHtml(c.subclasse)})` : ''}${cs.length > 1 ? ` ${escHtml(c.nivel)}` : ''}${seloPrerequisitoDispensado(c.classe, { comBotaoRemover: true })}`
                 ).join(' / ');
               })()} &middot; Nível ${char.nivel}
             </div>
@@ -348,13 +348,13 @@ export function renderFichaCompleta() {
         <div class="prof-equip-group">
           <span class="prof-equip-label">Armaduras:</span>
           ${armadurasProf.length > 0
-            ? armadurasProf.map(a => `<span class="prof-equip-badge prof-equip-armadura${armadurasExtras.includes(a) ? ' prof-equip-extra' : ''}">${a}${armadurasExtras.includes(a) ? '*' : ''}</span>`).join('')
+            ? armadurasProf.map(a => `<span class="prof-equip-badge prof-equip-armadura${armadurasExtras.includes(a) ? ' prof-equip-extra' : ''}">${escHtml(a)}${armadurasExtras.includes(a) ? '*' : ''}</span>`).join('')
             : '<span class="prof-equip-badge prof-equip-nenhuma">Nenhuma</span>'
           }
         </div>
         <div class="prof-equip-group">
           <span class="prof-equip-label">Armas:</span>
-          ${armasProf.map(a => `<span class="prof-equip-badge prof-equip-arma${armasExtras.includes(a) ? ' prof-equip-extra' : ''}">${a}${armasExtras.includes(a) ? '*' : ''}</span>`).join('')}
+          ${armasProf.map(a => `<span class="prof-equip-badge prof-equip-arma${armasExtras.includes(a) ? ' prof-equip-extra' : ''}">${escHtml(a)}${armasExtras.includes(a) ? '*' : ''}</span>`).join('')}
         </div>
         ${armadurasExtras.length > 0 || armasExtras.length > 0 ? '<div style="width:100%;font-size:0.6rem;color:var(--text-muted);text-align:center;margin-top:2px">* Concedida por subclasse/talento</div>' : ''}
       </div>`;

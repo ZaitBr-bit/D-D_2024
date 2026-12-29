@@ -449,7 +449,7 @@ export async function abrirModalRecursosBruxo() {
             <label style="font-size:0.6rem;color:var(--text-muted);display:block">${configParam.desc}${qtd > 1 ? ` (#${idx+1})` : ''}</label>
             <select class="form-select" style="font-size:0.7rem;padding:2px 4px;margin-top:2px" data-inv-param-sel="${o.nome}" data-inv-param-selidx="${idx}" data-inv-param-campo="${configParam.campo}">
               <option value="">${configParam.placeholder}</option>
-              ${opcoesDisp.map(t => `<option value="${t}" ${selVal === t ? 'selected' : ''}>${t}</option>`).join('')}
+              ${opcoesDisp.map(t => `<option value="${escHtml(t)}" ${selVal === t ? 'selected' : ''}>${escHtml(t)}</option>`).join('')}
             </select>
           </div>`;
       }).join('');
@@ -1053,7 +1053,7 @@ export function renderSecaoPactoBruxo() {
         ${temConflito ? `
           <div class="info-box warning" style="font-size:0.65rem;margin-top:6px;padding:4px 8px">
             Conflito: as magias do Livro devem ser magias que voce ainda nao tem preparadas.
-            Abra "Gerenciar" para substituir: ${[...truquesConflito.map(t => t.nome), ...rituaisConflito.map(r => r.nome)].join(', ')}.
+            Abra "Gerenciar" para substituir: ${escHtml([...truquesConflito.map(t => t.nome), ...rituaisConflito.map(r => r.nome)].join(', '))}.
           </div>
         ` : ''}
         ${tomoData.truques.length > 0 ? `
@@ -1063,16 +1063,16 @@ export function renderSecaoPactoBruxo() {
               const conflito = truquesConhecidos.has(t.nome);
               const marca = marcaMagiaAtivaHtml(t.nome);
               return `
-              <div class="magia-item${marca.classe}" data-magia-nome="${t.nome}" data-magia-circ="0" style="margin:2px 0;padding:4px 8px;border-left:2px solid ${conflito ? 'var(--danger)' : 'var(--accent)'};cursor:pointer">
+              <div class="magia-item${marca.classe}" data-magia-nome="${escHtml(t.nome)}" data-magia-circ="0" style="margin:2px 0;padding:4px 8px;border-left:2px solid ${conflito ? 'var(--danger)' : 'var(--accent)'};cursor:pointer">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
-                    <div class="magia-nome" style="font-size:0.8rem">${t.nome} <span style="font-size:0.6rem;color:var(--text-muted)">(${t.classe || '?'})</span>${conflito ? ' <span style="font-size:0.6rem;color:var(--danger);font-weight:700">Duplicado</span>' : ''}</div>
+                    <div class="magia-nome" style="font-size:0.8rem">${escHtml(t.nome)} <span style="font-size:0.6rem;color:var(--text-muted)">(${escHtml(t.classe || '?')})</span>${conflito ? ' <span style="font-size:0.6rem;color:var(--danger);font-weight:700">Duplicado</span>' : ''}</div>
                     ${t.nome ? badgesMagiaRapidos(t.nome) : ''}
                     ${marca.selo}
                   </div>
                   <div class="no-print" style="display:flex;align-items:center;gap:4px;flex-shrink:0">
                     ${marca.encerrar}
-                    <button class="btn btn-sm btn-primary" data-conjurar-pacto="${t.nome}" data-conjurar-pacto-circ="0" style="font-size:0.7rem">Conjurar</button>
+                    <button class="btn btn-sm btn-primary" data-conjurar-pacto="${escHtml(t.nome)}" data-conjurar-pacto-circ="0" style="font-size:0.7rem">Conjurar</button>
                   </div>
                 </div>
                 <div class="magia-desc" style="margin-top:4px;font-size:0.78rem;color:var(--text-muted)"></div>
@@ -1087,17 +1087,17 @@ export function renderSecaoPactoBruxo() {
               const conflito = magiasPreparadas.has(r.nome);
               const marca = marcaMagiaAtivaHtml(r.nome);
               return `
-              <div class="magia-item${marca.classe}" data-magia-nome="${r.nome}" data-magia-circ="1" style="margin:2px 0;padding:4px 8px;border-left:2px solid ${conflito ? 'var(--danger)' : 'var(--accent)'};cursor:pointer">
+              <div class="magia-item${marca.classe}" data-magia-nome="${escHtml(r.nome)}" data-magia-circ="1" style="margin:2px 0;padding:4px 8px;border-left:2px solid ${conflito ? 'var(--danger)' : 'var(--accent)'};cursor:pointer">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
-                    <div class="magia-nome" style="font-size:0.8rem">${r.nome} <span style="font-size:0.6rem;color:var(--text-muted)">(${r.classe || '?'}) - Ritual</span>${conflito ? ' <span style="font-size:0.6rem;color:var(--danger);font-weight:700">Duplicado</span>' : ''}</div>
+                    <div class="magia-nome" style="font-size:0.8rem">${escHtml(r.nome)} <span style="font-size:0.6rem;color:var(--text-muted)">(${escHtml(r.classe || '?')}) - Ritual</span>${conflito ? ' <span style="font-size:0.6rem;color:var(--danger);font-weight:700">Duplicado</span>' : ''}</div>
                     ${r.nome ? badgesMagiaRapidos(r.nome) : ''}
                     ${marca.selo}
                   </div>
                   <div class="no-print" style="display:flex;gap:4px;flex-shrink:0">
                     ${marca.encerrar}
-                    <button class="btn btn-sm ${slotEsgotado ? 'btn-secondary' : 'btn-primary'}" data-conjurar="${r.nome}" data-conj-circ="${circuloPacto}" style="font-size:0.7rem" ${slotEsgotado ? 'disabled style="font-size:0.7rem;opacity:0.5;cursor:not-allowed"' : ''}>Conjurar (${circuloPacto}o)</button>
-                    <button class="btn btn-sm btn-secondary" data-conjurar-pacto="${r.nome}" data-conjurar-pacto-circ="1" style="font-size:0.7rem">Ritual</button>
+                    <button class="btn btn-sm ${slotEsgotado ? 'btn-secondary' : 'btn-primary'}" data-conjurar="${escHtml(r.nome)}" data-conj-circ="${circuloPacto}" style="font-size:0.7rem" ${slotEsgotado ? 'disabled style="font-size:0.7rem;opacity:0.5;cursor:not-allowed"' : ''}>Conjurar (${circuloPacto}o)</button>
+                    <button class="btn btn-sm btn-secondary" data-conjurar-pacto="${escHtml(r.nome)}" data-conjurar-pacto-circ="1" style="font-size:0.7rem">Ritual</button>
                   </div>
                 </div>
                 <div class="magia-desc" style="margin-top:4px;font-size:0.78rem;color:var(--text-muted)"></div>
@@ -1129,8 +1129,8 @@ export function renderSecaoPactoBruxo() {
     for (const tm of truquesModificados) {
       html += `
         <div class="magia-item" style="margin:2px 0;padding:4px 8px;border-left:3px solid ${tm.cor}">
-          <div class="magia-nome" style="font-size:0.8rem">${tm.truque} <span style="font-size:0.6rem;font-weight:700;color:${tm.cor}">[${tm.invocacao}]</span></div>
-          <div style="font-size:0.65rem;color:var(--text-muted)">${tm.efeito}</div>
+          <div class="magia-nome" style="font-size:0.8rem">${escHtml(tm.truque)} <span style="font-size:0.6rem;font-weight:700;color:${tm.cor}">[${escHtml(tm.invocacao)}]</span></div>
+          <div style="font-size:0.65rem;color:var(--text-muted)">${escHtml(tm.efeito)}</div>
         </div>`;
     }
     html += '</div>';
@@ -1151,8 +1151,8 @@ export function renderSecaoPactoBruxo() {
     for (const ti of talentosViaInvocacao) {
       html += `
         <div class="magia-item" style="margin:2px 0;padding:4px 8px;border-left:3px solid var(--accent)">
-          <div class="magia-nome" style="font-size:0.8rem">${ti.talento} <span style="font-size:0.6rem;color:var(--text-muted)">(Talento de Origem)</span></div>
-          <div style="font-size:0.65rem;color:var(--text-muted)">${ti.invocacao}</div>
+          <div class="magia-nome" style="font-size:0.8rem">${escHtml(ti.talento)} <span style="font-size:0.6rem;color:var(--text-muted)">(Talento de Origem)</span></div>
+          <div style="font-size:0.65rem;color:var(--text-muted)">${escHtml(ti.invocacao)}</div>
         </div>`;
     }
     html += '</div>';
@@ -1174,17 +1174,17 @@ export function renderSecaoPactoBruxo() {
         : limite.condicao ? 'exige Meia-luz ou Escuridão' : 'sem gastar espaco';
       const marca = marcaMagiaAtivaHtml(inv.magia);
       html += `
-        <div class="magia-item${marca.classe}" data-magia-nome="${inv.magia}" data-magia-circ="${circ}" style="margin:2px 0;padding:4px 8px;border-left:2px solid var(--secondary);cursor:pointer">
+        <div class="magia-item${marca.classe}" data-magia-nome="${escHtml(inv.magia)}" data-magia-circ="${circ}" style="margin:2px 0;padding:4px 8px;border-left:2px solid var(--secondary);cursor:pointer">
           <div style="display:flex;justify-content:space-between;align-items:center">
             <div>
-              <div class="magia-nome" style="font-size:0.8rem">${inv.magia}</div>
+              <div class="magia-nome" style="font-size:0.8rem">${escHtml(inv.magia)}</div>
               ${inv.magia ? badgesMagiaRapidos(inv.magia) : ''}
               ${marca.selo}
-              <div style="font-size:0.6rem;color:var(--text-muted)">${inv.invocacao} (${nota})</div>
+              <div style="font-size:0.6rem;color:var(--text-muted)">${escHtml(inv.invocacao)} (${nota})</div>
             </div>
             <div class="no-print" style="display:flex;align-items:center;gap:4px;flex-shrink:0">
               ${marca.encerrar}
-              <button class="btn btn-sm btn-primary" data-conjurar-pacto="${inv.magia}" data-conjurar-pacto-inv="${inv.invocacao}" data-conjurar-pacto-circ="${circ}" style="font-size:0.7rem${gasto ? ';opacity:0.5;cursor:not-allowed' : ''}" ${gasto ? 'disabled' : ''}>Conjurar</button>
+              <button class="btn btn-sm btn-primary" data-conjurar-pacto="${escHtml(inv.magia)}" data-conjurar-pacto-inv="${escHtml(inv.invocacao)}" data-conjurar-pacto-circ="${circ}" style="font-size:0.7rem${gasto ? ';opacity:0.5;cursor:not-allowed' : ''}" ${gasto ? 'disabled' : ''}>Conjurar</button>
             </div>
           </div>
           <div class="magia-desc" style="margin-top:4px;font-size:0.78rem;color:var(--text-muted)"></div>

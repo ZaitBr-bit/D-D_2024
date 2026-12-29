@@ -291,11 +291,11 @@ function renderSheetInvItem(item, idx) {
     const temVantAtq = fontesVantAtq.length > 0;
     const temDesvAtq = vdCondicoesAtq.desvantagens.length > 0;
     if (temVantAtq && temDesvAtq) {
-      vantagemInfo = `<span class="badge" style="font-size:0.6rem;background:var(--text-muted);color:#fff" title="Vantagem (${fontesVantAtq.join(', ')}) e Desvantagem (${vdCondicoesAtq.desvantagens.join(', ')}) se anulam">Vantagem e Desvantagem se anulam</span>`;
+      vantagemInfo = `<span class="badge" style="font-size:0.6rem;background:var(--text-muted);color:#fff" title="Vantagem (${escHtml(fontesVantAtq.join(', '))}) e Desvantagem (${escHtml(vdCondicoesAtq.desvantagens.join(', '))}) se anulam">Vantagem e Desvantagem se anulam</span>`;
     } else if (temVantAtq) {
-      vantagemInfo = `<span class="badge" style="font-size:0.6rem;background:#fff3cd;color:#8a6d3b;border:1px solid #ffeeba">Vantagem (${fontesVantAtq.join(', ')})</span>`;
+      vantagemInfo = `<span class="badge" style="font-size:0.6rem;background:#fff3cd;color:#8a6d3b;border:1px solid #ffeeba">Vantagem (${escHtml(fontesVantAtq.join(', '))})</span>`;
     } else if (temDesvAtq) {
-      vantagemInfo = `<span class="badge" style="font-size:0.6rem;background:#f8d7da;color:#842029;border:1px solid #f5c2c7">Desvantagem (${vdCondicoesAtq.desvantagens.join(', ')})</span>`;
+      vantagemInfo = `<span class="badge" style="font-size:0.6rem;background:#f8d7da;color:#842029;border:1px solid #f5c2c7">Desvantagem (${escHtml(vdCondicoesAtq.desvantagens.join(', '))})</span>`;
     }
 
     // Estilo de Luta: Combate com Armas Grandes / Combate com Duas Armas
@@ -332,14 +332,14 @@ function renderSheetInvItem(item, idx) {
 
     if (calc.temDano) {
       danoExibicao = calc.danoExibicao;
-      danoAutoInfo = `<span class="badge" style="font-size:0.6rem;background:#fce4ec;color:#c62828;border:1px solid #ef9a9a">Dano ${danoExibicao}</span>`;
+      danoAutoInfo = `<span class="badge" style="font-size:0.6rem;background:#fce4ec;color:#c62828;border:1px solid #ef9a9a">Dano ${escHtml(danoExibicao)}</span>`;
     }
   }
 
   // Descrição curta do item
   const descCurta = item.dados?.descricao || item.descricao || '';
   const descPreview = descCurta && item.tipo === 'equipamento'
-    ? `<div class="inv-item-detalhe" style="font-size:0.7rem;color:var(--text-muted);margin-top:1px">${descCurta.length > 80 ? descCurta.substring(0, 80) + '…' : descCurta}</div>`
+    ? `<div class="inv-item-detalhe" style="font-size:0.7rem;color:var(--text-muted);margin-top:1px">${escHtml(descCurta.length > 80 ? descCurta.substring(0, 80) + '…' : descCurta)}</div>`
     : '';
 
   // Badge e info extra para itens customizados
@@ -358,7 +358,7 @@ function renderSheetInvItem(item, idx) {
     // duplicaria a informação numa segunda badge com número diferente.
     if (!ehArmaCustom) {
       if (batq !== 0) customBadges += `<span class="badge badge-secondary" style="font-size:0.65rem">Atq ${batq > 0 ? '+' : ''}${batq}</span> `;
-      if (item.dados?.dano) customBadges += `<span class="badge" style="font-size:0.6rem;background:#fce4ec;color:#c62828;border:1px solid #ef9a9a">${item.dados.dano}</span> `;
+      if (item.dados?.dano) customBadges += `<span class="badge" style="font-size:0.6rem;background:#fce4ec;color:#c62828;border:1px solid #ef9a9a">${escHtml(item.dados.dano)}</span> `;
     }
     if (batqMagia !== 0) customBadges += `<span class="badge badge-secondary" style="font-size:0.65rem">Atq Magia ${batqMagia > 0 ? '+' : ''}${batqMagia}</span> `;
     if (bcdMagia !== 0) customBadges += `<span class="badge badge-secondary" style="font-size:0.65rem">CD Magia ${bcdMagia > 0 ? '+' : ''}${bcdMagia}</span> `;
@@ -418,7 +418,7 @@ function renderSheetInvItem(item, idx) {
   if ((item.tipo === 'arma' || ehArmaCustom) && item.dados?.maestria) {
     const temMaestria = (char.maestrias_arma || []).some(m => m === nomeBaseDoItem(item));
     if (temMaestria) {
-      maestriaBadge = `<span class="badge" style="font-size:0.6rem;background:#fff8e1;color:#e65100;border:1px solid #ffcc80;font-weight:700">Maestria: ${item.dados.maestria}</span>`;
+      maestriaBadge = `<span class="badge" style="font-size:0.6rem;background:#fff8e1;color:#e65100;border:1px solid #ffcc80;font-weight:700">Maestria: ${escHtml(item.dados.maestria)}</span>`;
     }
   }
 
@@ -449,12 +449,12 @@ function renderSheetInvItem(item, idx) {
           : ''
         }
         <div class="inv-item-detalhe">
-          ${item.tipo === 'arma' ? `${danoExibicao} | ${item.dados?.propriedades || ''}` : ''}
-          ${item.tipo === 'armadura' ? `CA: ${textoCADaArmadura(item)} | ${item.dados?.categoria || ''}` : ''}
-          ${item.tipo === 'escudo' ? `CA: ${item.dados?.ca || ''} | Escudo` : ''}
-          ${item.tipo === 'equipamento' ? `${item.dados?.custo || ''} ${item.dados?.peso ? '| ' + item.dados.peso : ''}` : ''}
+          ${item.tipo === 'arma' ? `${escHtml(danoExibicao)} | ${escHtml(item.dados?.propriedades || '')}` : ''}
+          ${item.tipo === 'armadura' ? `CA: ${escHtml(textoCADaArmadura(item))} | ${escHtml(item.dados?.categoria || '')}` : ''}
+          ${item.tipo === 'escudo' ? `CA: ${escHtml(item.dados?.ca || '')} | Escudo` : ''}
+          ${item.tipo === 'equipamento' ? `${escHtml(item.dados?.custo || '')} ${item.dados?.peso ? '| ' + escHtml(item.dados.peso) : ''}` : ''}
           ${item.tipo === 'magico' ? escHtml(item.dados?.linha_tipo || '') : ''}
-          ${ehArmaCustom ? `${danoExibicao} | ${item.dados?.propriedades || ''}` : (item.tipo === 'customizado' ? escHtml(item.descricao ? (item.descricao.length > 60 ? item.descricao.substring(0, 60) + '...' : item.descricao) : '') : '')}
+          ${ehArmaCustom ? `${escHtml(danoExibicao)} | ${escHtml(item.dados?.propriedades || '')}` : (item.tipo === 'customizado' ? escHtml(item.descricao ? (item.descricao.length > 60 ? item.descricao.substring(0, 60) + '...' : item.descricao) : '') : '')}
           ${item.tipo === 'generico' ? escHtml(item.descricao || '') : ''}
         </div>
         ${descPreview}
@@ -1536,7 +1536,7 @@ function htmlPropriedadesEMaestria(d, propsDescs) {
   if (d.maestria) {
     const maestriaDesc = propsDescs.find(p => semAcento(p.nome).toLowerCase() === semAcento(d.maestria).toLowerCase());
     if (maestriaDesc) {
-      html += `<div class="section-divider mt-1"><span>Maestria: ${d.maestria}</span></div>`;
+      html += `<div class="section-divider mt-1"><span>Maestria: ${escHtml(d.maestria)}</span></div>`;
       html += `<div class="md-content" style="font-size:0.8rem">${mdParaHtml(maestriaDesc.descricao)}</div>`;
     }
   }
@@ -1655,22 +1655,22 @@ export function htmlDetalheItem(item, propsDescs = [], { somenteLeitura = false 
   if (item.tipo === 'arma') {
     const d = item.dados || {};
     corpo += `<div class="row" style="font-size:0.85rem;gap:8px;margin-bottom:10px">`;
-    if (d.categoria) corpo += `<div class="col"><strong>Categoria:</strong> ${d.categoria}</div>`;
-    if (d.dano) corpo += `<div class="col"><strong>Dano:</strong> ${d.dano}</div>`;
+    if (d.categoria) corpo += `<div class="col"><strong>Categoria:</strong> ${escHtml(d.categoria)}</div>`;
+    if (d.dano) corpo += `<div class="col"><strong>Dano:</strong> ${escHtml(d.dano)}</div>`;
     corpo += `</div>`;
 
-    if (d.maestria) corpo += `<div style="font-size:0.85rem;margin-bottom:6px"><strong>Maestria:</strong> ${d.maestria}</div>`;
-    if (d.custo || d.peso) corpo += `<div style="font-size:0.85rem;margin-bottom:6px"><strong>Custo:</strong> ${d.custo || '—'} | <strong>Peso:</strong> ${d.peso || '—'}</div>`;
+    if (d.maestria) corpo += `<div style="font-size:0.85rem;margin-bottom:6px"><strong>Maestria:</strong> ${escHtml(d.maestria)}</div>`;
+    if (d.custo || d.peso) corpo += `<div style="font-size:0.85rem;margin-bottom:6px"><strong>Custo:</strong> ${escHtml(d.custo || '—')} | <strong>Peso:</strong> ${escHtml(d.peso || '—')}</div>`;
 
     corpo += htmlPropriedadesEMaestria(d, propsDescs);
   } else if (item.tipo === 'armadura' || item.tipo === 'escudo') {
     const d = item.dados || {};
     corpo += `<div style="font-size:0.85rem;margin-bottom:6px">`;
-    if (d.categoria) corpo += `<strong>Categoria:</strong> ${d.categoria}<br>`;
-    if (d.ca) corpo += `<strong>Classe de Armadura:</strong> ${item.tipo === 'armadura' ? textoCADaArmadura(item) : d.ca}<br>`;
-    if (d.requisito_forca && d.requisito_forca !== '—') corpo += `<strong>Requisito de Força:</strong> ${d.requisito_forca}<br>`;
-    if (d.furtividade && d.furtividade !== '—') corpo += `<strong>Furtividade:</strong> ${d.furtividade}<br>`;
-    if (d.custo || d.peso) corpo += `<strong>Custo:</strong> ${d.custo || '—'} | <strong>Peso:</strong> ${d.peso || '—'}`;
+    if (d.categoria) corpo += `<strong>Categoria:</strong> ${escHtml(d.categoria)}<br>`;
+    if (d.ca) corpo += `<strong>Classe de Armadura:</strong> ${escHtml(item.tipo === 'armadura' ? textoCADaArmadura(item) : d.ca)}<br>`;
+    if (d.requisito_forca && d.requisito_forca !== '—') corpo += `<strong>Requisito de Força:</strong> ${escHtml(d.requisito_forca)}<br>`;
+    if (d.furtividade && d.furtividade !== '—') corpo += `<strong>Furtividade:</strong> ${escHtml(d.furtividade)}<br>`;
+    if (d.custo || d.peso) corpo += `<strong>Custo:</strong> ${escHtml(d.custo || '—')} | <strong>Peso:</strong> ${escHtml(d.peso || '—')}`;
     corpo += `</div>`;
   } else if (item.tipo === 'customizado') {
     const d = item.dados || {};
@@ -1689,7 +1689,7 @@ export function htmlDetalheItem(item, propsDescs = [], { somenteLeitura = false 
     if (bonusCa || (dano && !d.categoria) || bonusAtq) {
       corpo += `<div style="font-size:0.85rem;margin-bottom:6px">`;
       if (bonusCa) corpo += `<strong>Bônus CA:</strong> ${bonusCa > 0 ? '+' : ''}${bonusCa}<br>`;
-      if (dano && !d.categoria) corpo += `<strong>Dano:</strong> ${dano}<br>`;
+      if (dano && !d.categoria) corpo += `<strong>Dano:</strong> ${escHtml(dano)}<br>`;
       if (bonusAtq) corpo += `<strong>Bônus Ataque:</strong> ${bonusAtq > 0 ? '+' : ''}${bonusAtq}`;
       corpo += `</div>`;
     }
@@ -1718,7 +1718,7 @@ export function htmlDetalheItem(item, propsDescs = [], { somenteLeitura = false 
       corpo += `<div style="font-size:0.85rem;margin-bottom:6px"><span class="badge" style="font-size:0.7rem;background:${d.tipo_uso === 'consumivel' ? '#e8f5e9;color:#2e7d32' : '#e3f2fd;color:#1565c0'}">${tipoLabel}</span></div>`;
     }
     if (d.custo || d.peso) {
-      corpo += `<div style="font-size:0.85rem"><strong>Custo:</strong> ${d.custo || '—'} | <strong>Peso:</strong> ${d.peso || '—'}</div>`;
+      corpo += `<div style="font-size:0.85rem"><strong>Custo:</strong> ${escHtml(d.custo || '—')} | <strong>Peso:</strong> ${escHtml(d.peso || '—')}</div>`;
     }
     if (d.descricao) {
       corpo += `<div class="md-content" style="margin-top:6px;font-size:0.85rem">${mdParaHtml(d.descricao)}</div>`;

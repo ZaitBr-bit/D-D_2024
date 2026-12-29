@@ -183,8 +183,8 @@ export async function abrirModalMaestrias(classe = char.classe, opcoes = {}) {
           const marcada = selecionadas.has(nome);
           return `
             <label class="form-check" style="justify-content:flex-start;margin:0 0 6px 0;opacity:${!marcada && selecionadas.size >= maestriasMax ? 0.5 : 1}">
-              <input type="checkbox" data-maestria-nome="${nome}" ${marcada ? 'checked' : ''}>
-              ${nome}
+              <input type="checkbox" data-maestria-nome="${escHtml(nome)}" ${marcada ? 'checked' : ''}>
+              ${escHtml(nome)}
             </label>
           `;
         }).join('')}

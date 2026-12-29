@@ -227,7 +227,7 @@ export function abrirModalEdicaoFicha(secaoInicial = 'atributos') {
       <div class="form-group">
         <label class="form-label">Imagem${seloEdicao('imagem')}</label>
         <div style="display:flex;align-items:center;gap:10px">
-          <div class="char-avatar" id="edicao-imagem-preview" style="width:56px;height:56px;font-size:1.4rem">${imagemPendente ? `<img src="${imagemPendente}" alt="">` : inicialImagem}</div>
+          <div class="char-avatar" id="edicao-imagem-preview" style="width:56px;height:56px;font-size:1.4rem">${imagemPendente ? `<img src="${escHtml(imagemPendente)}" alt="">` : inicialImagem}</div>
           <button type="button" class="btn btn-sm btn-secondary" id="edicao-imagem-btn">Trocar foto</button>
           <button type="button" class="btn btn-sm btn-danger" id="edicao-imagem-remover" style="${imagemPendente ? '' : 'display:none'}">&times;</button>
           <input type="file" accept="image/*" id="edicao-imagem-input" style="display:none">

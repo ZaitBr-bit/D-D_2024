@@ -336,7 +336,7 @@ function htmlMagiaImpressao(nome, circulo, cacheMagias, origemExtra) {
 
   return `
     <div class="print-spell">
-      <div class="print-spell-name">${nome} <span style="font-weight:400;font-size:7pt;color:#666">(${circLabel})</span>${origemBadge}</div>
+      <div class="print-spell-name">${escHtml(nome)} <span style="font-weight:400;font-size:7pt;color:#666">(${circLabel})</span>${origemBadge}</div>
       ${meta ? `<div class="print-spell-meta">${meta}</div>` : ''}
       ${desc ? `<div class="print-spell-desc"><div class="md-content">${desc}</div></div>` : ''}
       ${upcast}
@@ -414,7 +414,7 @@ export async function gerarHtmlImpressao() {
             // enxerga.
             const cs = classesDe(char);
             return cs.map((c) =>
-              `${escHtml(c.classe)}${c.subclasse ? ` (${escHtml(c.subclasse)})` : ''}${cs.length > 1 ? ` ${c.nivel}` : ''}${seloPrerequisitoDispensado(c.classe)}`
+              `${escHtml(c.classe)}${c.subclasse ? ` (${escHtml(c.subclasse)})` : ''}${cs.length > 1 ? ` ${escHtml(c.nivel)}` : ''}${seloPrerequisitoDispensado(c.classe)}`
             ).join(' / ');
           })()} &mdash; Nivel ${char.nivel}
           ${char.antecedente ? ` | Antecedente: ${escHtml(char.antecedente)}` : ''}
@@ -601,9 +601,9 @@ export async function gerarHtmlImpressao() {
   const imunidadesItem = dItens.imunidades.filter(i => !imunidades.includes(i.tipo));
   if (resistencias.length > 0 || vulnerabilidades.length > 0 || imunidades.length > 0 || resistenciasItem.length > 0 || imunidadesItem.length > 0) {
     pag1 += `<div class="print-section"><div class="print-section-title">Defesas</div><div class="print-defenses">`;
-    if (resistencias.length > 0 || resistenciasItem.length > 0) pag1 += `<div><strong>Resistencias:</strong> ${[...resistencias, ...resistenciasItem.map(r => `${escHtml(r.tipo)} (Item)`)].join(', ')}</div>`;
-    if (vulnerabilidades.length > 0) pag1 += `<div><strong>Vulnerabilidades:</strong> ${vulnerabilidades.join(', ')}</div>`;
-    if (imunidades.length > 0 || imunidadesItem.length > 0) pag1 += `<div><strong>Imunidades:</strong> ${[...imunidades, ...imunidadesItem.map(i => `${escHtml(i.tipo)} (Item)`)].join(', ')}</div>`;
+    if (resistencias.length > 0 || resistenciasItem.length > 0) pag1 += `<div><strong>Resistencias:</strong> ${[...resistencias.map(escHtml), ...resistenciasItem.map(r => `${escHtml(r.tipo)} (Item)`)].join(', ')}</div>`;
+    if (vulnerabilidades.length > 0) pag1 += `<div><strong>Vulnerabilidades:</strong> ${escHtml(vulnerabilidades.join(', '))}</div>`;
+    if (imunidades.length > 0 || imunidadesItem.length > 0) pag1 += `<div><strong>Imunidades:</strong> ${[...imunidades.map(escHtml), ...imunidadesItem.map(i => `${escHtml(i.tipo)} (Item)`)].join(', ')}</div>`;
     pag1 += `</div></div>`;
   }
 
@@ -690,22 +690,22 @@ export async function gerarHtmlImpressao() {
         const im = instancias[ordinal];
         if (im) {
           infoEscolhas = `<div style="margin-top:1mm;font-size:7.5pt;border:0.5px solid #ccc;padding:1mm 2mm;border-radius:2px">
-            <strong>Lista:</strong> ${im.lista} | <strong>Atributo:</strong> ${ATRIBUTOS_NOMES[im.atributo] || im.atributo || '—'}
-            | <strong>Truques:</strong> ${(im.truques || []).join(', ') || '—'}
-            | <strong>Magia:</strong> ${im.magia || '—'}
+            <strong>Lista:</strong> ${escHtml(im.lista)} | <strong>Atributo:</strong> ${escHtml(ATRIBUTOS_NOMES[im.atributo] || im.atributo || '—')}
+            | <strong>Truques:</strong> ${escHtml((im.truques || []).join(', ') || '—')}
+            | <strong>Magia:</strong> ${escHtml(im.magia || '—')}
           </div>`;
         }
       }
       if (nome === 'Adepto Elemental') {
         const tipos = char.adepto_elemental_tipos || [];
         if (tipos.length > 0) {
-          infoEscolhas = `<div style="margin-top:1mm;font-size:7.5pt"><strong>Dominio Elemental:</strong> ${tipos.join(', ')}</div>`;
+          infoEscolhas = `<div style="margin-top:1mm;font-size:7.5pt"><strong>Dominio Elemental:</strong> ${escHtml(tipos.join(', '))}</div>`;
         }
       }
 
       pag2 += `
         <div class="print-feature">
-          <div class="print-feature-name">${nome} ${catBadge}</div>
+          <div class="print-feature-name">${escHtml(nome)} ${catBadge}</div>
           ${descricao ? `<div class="print-feature-desc"><div class="md-content">${mdParaHtml(descricao)}</div></div>` : ''}
           ${beneficios.length > 0 ? beneficios.map(b =>
             `<div class="print-feature-desc"><strong>${b.nome}:</strong> ${mdParaHtml(b.descricao)}</div>`
@@ -911,22 +911,6 @@ export async function gerarHtmlImpressao() {
       });
       pagMagias += `</div></div>`;
     });
-
-    // As magias personalizadas já foram renderizadas no seu círculo correspondente.
-    const customizadas = char.magias_customizadas || [];
-    if (false && customizadas.length > 0) {
-      pagMagias += `<div class="print-section"><div class="print-section-title">Magias Customizadas</div><div class="print-multi-col">`;
-      customizadas.forEach(m => {
-        const circLabel = m.circulo === 0 ? 'Truque' : `${m.circulo}º Círculo`;
-        pagMagias += `
-          <div class="print-spell">
-            <div class="print-spell-name">${m.nome} <span style="font-weight:400;font-size:7pt;color:#666">(${circLabel})</span></div>
-            ${m.escola ? `<div class="print-spell-meta">${m.escola}${m.tempo_conjuracao ? ' | ' + m.tempo_conjuracao : ''}${m.alcance ? ' | ' + escHtml(comQuadrados(m.alcance)) : ''}${m.duracao ? ' | ' + m.duracao : ''}</div>` : ''}
-            <div class="print-spell-desc"><div class="md-content">${mdParaHtml(textoComQuadrados(m.descricao || ''))}</div></div>
-          </div>`;
-      });
-      pagMagias += `</div></div>`;
-    }
   }
 
   // Magias conjuradas por itens ativos: valem para qualquer personagem, conjurador ou não.

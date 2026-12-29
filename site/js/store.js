@@ -4,6 +4,7 @@
 import { gerarId, normalizarGrimorioMago } from './utils.js';
 import { enfileirarSync, enfileirarRemocao } from './sync.js';
 import { criarCarteiraVazia, normalizarCarteira, definirTaxas, resetarTaxas } from './moedas.js';
+import { sanearFicha } from './regras-sanear-ficha.js';
 
 const STORAGE_KEY = 'dnd_personagens';
 const BACKUP_KEY = 'dnd_personagens_backup';
@@ -52,10 +53,18 @@ export function listarPersonagens() {
     const dados = localStorage.getItem(STORAGE_KEY);
     const lista = dados ? JSON.parse(dados) : [];
     let grimorioAlterado = false;
-    const personagens = lista.map(p => {
-      const personagem = migrarEdicoesLegado(migrarMoedasLegado(p));
-      if (normalizarGrimorioMago(personagem).alterado) grimorioAlterado = true;
-      return personagem;
+    const fichas = lista.filter(p => p && typeof p === 'object' && !Array.isArray(p));
+    const personagens = fichas.map(p => {
+      // Falha numa ficha não esvazia a lista: o próximo salvamento apagaria as demais.
+      try {
+        sanearFicha(p);
+        const personagem = migrarEdicoesLegado(migrarMoedasLegado(p));
+        if (normalizarGrimorioMago(personagem).alterado) grimorioAlterado = true;
+        return personagem;
+      } catch (err) {
+        console.error('Erro ao migrar a ficha', p.id, err);
+        return p;
+      }
     });
     if (grimorioAlterado) {
       try {
@@ -308,10 +317,10 @@ export function importarPersonagens(jsonStr) {
  * Importa personagens de um JSON string e devolve o relatório da importação.
  * O personagem novo recebe `atualizado_em` de agora: o carimbo antigo do arquivo perdia para a lápide de exclusão na nuvem (issue #145).
  * @param {string} jsonStr Conteúdo do arquivo.
- * @returns {{importados: string[], jaExistentes: string[], ignorados: {indice: number, id: *, nome: *, motivo: string}[], erro: string|null}}
+ * @returns {{importados: string[], jaExistentes: string[], ignorados: {indice: number, id: *, nome: *, motivo: string}[], corrigidos: {nome: string, campos: string[]}[], erro: string|null}}
  */
 export function importarPersonagensDetalhado(jsonStr) {
-  const r = { importados: [], jaExistentes: [], ignorados: [], erro: null };
+  const r = { importados: [], jaExistentes: [], ignorados: [], corrigidos: [], erro: null };
   try {
     const importados = JSON.parse(jsonStr);
     if (!Array.isArray(importados)) throw new Error('o arquivo não contém uma lista de personagens');
@@ -326,6 +335,8 @@ export function importarPersonagensDetalhado(jsonStr) {
           continue;
         }
         if (lista.find(e => e.id === p.id)) { r.jaExistentes.push(p.nome); continue; }
+        const { corrigidos } = sanearFicha(p);
+        if (corrigidos.length) r.corrigidos.push({ nome: p.nome, campos: corrigidos });
         p.atualizado_em = new Date().toISOString();
         lista.push(p);
         r.importados.push(p.nome);

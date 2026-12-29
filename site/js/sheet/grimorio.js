@@ -678,7 +678,7 @@ export async function mostrarBuscaMagia() {
         html += `<div class="opcao-grid densa">${filtradasDom.map(m => `
           <div class="opcao-card selecionada magia-dominio" style="opacity:0.7;cursor:default">
             <span class="opcao-check"></span>
-            <div class="opcao-nome" data-detalhe-magia="${escHtml(m.nome)}" data-detalhe-circ="${m.circulo}" style="cursor:pointer"><span class="badge-dominio">&#9733;</span> ${escHtml(m.nome)}</div>
+            <div class="opcao-nome" data-detalhe-magia="${escHtml(m.nome)}" data-detalhe-circ="${escHtml(m.circulo)}" style="cursor:pointer"><span class="badge-dominio">&#9733;</span> ${escHtml(m.nome)}</div>
             <div class="opcao-resumo"><span>${rotuloOrigemMagia(m)}</span></div>
           </div>
         `).join('')}</div>`;
@@ -722,9 +722,9 @@ export async function mostrarBuscaMagia() {
         html += `<div class="opcao-grid densa">${filtradas.map(m => `
           <div class="opcao-card selecionada">
             <span class="opcao-check" ${!somenteConsulta ? `data-remover-check="${escHtml(m.nome)}" style="cursor:pointer"` : ''}></span>
-            <div class="opcao-nome" data-detalhe-magia="${escHtml(m.nome)}" data-detalhe-circ="${m.circulo}" style="cursor:pointer">${escHtml(m.nome)}</div>
+            <div class="opcao-nome" data-detalhe-magia="${escHtml(m.nome)}" data-detalhe-circ="${escHtml(m.circulo)}" style="cursor:pointer">${escHtml(m.nome)}</div>
             <div class="opcao-resumo">
-              <span>${m.circulo || 0}º Circulo</span>
+              <span>${escHtml(m.circulo || 0)}º Circulo</span>
             </div>
           </div>
         `).join('')}</div>`;
@@ -789,7 +789,7 @@ export async function mostrarBuscaMagia() {
         html += `<div class="opcao-grid densa">${listaEsp.map(m => `
           <div class="opcao-card selecionada magia-dominio" style="opacity:0.7;cursor:default">
             <span class="opcao-check"></span>
-            <div class="opcao-nome" data-detalhe-magia="${m.nome}" data-detalhe-circ="0" style="cursor:pointer"><span class="badge-dominio">&#9733;</span> ${m.nome}</div>
+            <div class="opcao-nome" data-detalhe-magia="${escHtml(m.nome)}" data-detalhe-circ="0" style="cursor:pointer"><span class="badge-dominio">&#9733;</span> ${escHtml(m.nome)}</div>
             <div class="opcao-resumo"><span>Espécie</span></div>
           </div>
         `).join('')}</div>`;
@@ -805,7 +805,7 @@ export async function mostrarBuscaMagia() {
         html += `<div class="opcao-grid densa">${listaConcedidos.map(m => `
           <div class="opcao-card selecionada magia-dominio" style="opacity:0.7;cursor:default">
             <span class="opcao-check"></span>
-            <div class="opcao-nome" data-detalhe-magia="${m.nome}" data-detalhe-circ="0" style="cursor:pointer"><span class="badge-dominio">&#9733;</span> ${m.nome}</div>
+            <div class="opcao-nome" data-detalhe-magia="${escHtml(m.nome)}" data-detalhe-circ="0" style="cursor:pointer"><span class="badge-dominio">&#9733;</span> ${escHtml(m.nome)}</div>
             <div class="opcao-resumo"><span>${rotuloOrigemMagia(m)}</span></div>
           </div>
         `).join('')}</div>`;
@@ -864,11 +864,11 @@ export async function mostrarBuscaMagia() {
         const clicavel = !somenteConsulta || excedenteRemovivel || vagaLivre || (sel && adicionadasNaSessao.has(m.nome));
         return `
           <div class="opcao-card ${sel ? 'selecionada' : ''} ${bloqueado ? 'bloqueada' : ''}"
-               ${clicavel ? `data-toggle-truque="${m.nome}"` : ''} style="${bloqueado ? 'opacity:0.35;' : ''}">
-            <span class="opcao-check" ${clicavel ? `data-truque-check="${m.nome}" style="cursor:pointer"` : ''}></span>
-            <div class="opcao-nome" data-detalhe-magia="${m.nome}" data-detalhe-circ="0" style="cursor:pointer">${m.nome}</div>
+               ${clicavel ? `data-toggle-truque="${escHtml(m.nome)}"` : ''} style="${bloqueado ? 'opacity:0.35;' : ''}">
+            <span class="opcao-check" ${clicavel ? `data-truque-check="${escHtml(m.nome)}" style="cursor:pointer"` : ''}></span>
+            <div class="opcao-nome" data-detalhe-magia="${escHtml(m.nome)}" data-detalhe-circ="0" style="cursor:pointer">${escHtml(m.nome)}</div>
             <div class="opcao-resumo">
-              <span>${m.escola || ''}</span>${seloDaMagia(m.nome)}
+              <span>${escHtml(m.escola || '')}</span>${seloDaMagia(m.nome)}
               ${m.especial === 'C' ? '<span>Conc.</span>' : ''}
             </div>
           </div>`;
@@ -1430,7 +1430,7 @@ function abrirEscolhaVagaParaLiberar(sup, ehTruque, aoLiberar) {
       ${candidatas.map((m, i) => `
         <div class="opcao-card">
           <div class="opcao-nome">${escHtml(m.nome)}</div>
-          <div class="opcao-resumo"><span>${ehTruque ? 'Truque' : `${m.circulo}º Círculo`}</span></div>
+          <div class="opcao-resumo"><span>${ehTruque ? 'Truque' : `${escHtml(m.circulo)}º Círculo`}</span></div>
           <button class="btn btn-sm btn-secondary" data-liberar-vaga-indice="${i}">Liberar esta vaga</button>
         </div>
       `).join('')}
@@ -2296,11 +2296,11 @@ export async function abrirPreenchimentoSlotMagia(tipo = 'magia') {
         <div style="font-size:0.78rem;font-weight:700;color:var(--accent);padding:4px 0 2px;border-bottom:1px solid var(--border-color);margin-bottom:6px">${circ === '0' ? 'Truques' : `${circ}\u00ba C\u00edrculo`}</div>
         <div class="opcao-grid densa">${magias.map(m => `
           <div class="opcao-card ${m.nome === magiaSelecionada ? 'selecionada' : ''}"
-               data-preencher-nome="${m.nome}" data-preencher-circ="${m.circulo}" style="cursor:pointer">
+               data-preencher-nome="${escHtml(m.nome)}" data-preencher-circ="${m.circulo}" style="cursor:pointer">
             <span class="opcao-check"></span>
-            <div class="opcao-nome" data-preencher-detalhe="${m.nome}" data-preencher-detalhe-circ="${m.circulo}" style="cursor:pointer">${m.nome}</div>
+            <div class="opcao-nome" data-preencher-detalhe="${escHtml(m.nome)}" data-preencher-detalhe-circ="${m.circulo}" style="cursor:pointer">${escHtml(m.nome)}</div>
             <div class="opcao-resumo">
-              <span>${m.escola || ''}</span>${seloDaMagia(m.nome)}
+              <span>${escHtml(m.escola || '')}</span>${seloDaMagia(m.nome)}
               ${m.especial === 'C' ? '<span>Conc.</span>' : ''}
             </div>
           </div>
@@ -2494,8 +2494,8 @@ export async function mostrarTrocaMagiaConhecida(callbackPosTroca = null, opcoes
   // dentro do map de PASSOS), que usa o padrao nos DOIS ramos --
   // com `opcoes.classe` (multiclasse) e sem ele (classe unica).
   const explicacaoPadrao = opcoes.classe
-    ? `<strong>${escHtml(nomeClasse)}:</strong> após um Descanso Longo, você pode trocar <strong>1 magia ${ehMago ? 'preparada' : 'conhecida'}</strong> por outra ${ehMago ? 'do seu livro de magias' : `da lista de ${nomeClasse}`}.`
-    : `Apos um Descanso Longo, voce pode trocar <strong>1 magia ${ehMago ? 'preparada' : 'conhecida'}</strong> por outra ${ehMago ? 'do seu livro de magias' : `da lista de ${nomeClasse}`}.`;
+    ? `<strong>${escHtml(nomeClasse)}:</strong> após um Descanso Longo, você pode trocar <strong>1 magia ${ehMago ? 'preparada' : 'conhecida'}</strong> por outra ${ehMago ? 'do seu livro de magias' : `da lista de ${escHtml(nomeClasse)}`}.`
+    : `Apos um Descanso Longo, voce pode trocar <strong>1 magia ${ehMago ? 'preparada' : 'conhecida'}</strong> por outra ${ehMago ? 'do seu livro de magias' : `da lista de ${escHtml(nomeClasse)}`}.`;
   const titulo = opcoes.titulo || (opcoes.classe ? `Trocar Magia Conhecida — ${nomeClasse}` : 'Trocar Magia Conhecida');
   const explicacao = opcoes.explicacao || explicacaoPadrao;
 

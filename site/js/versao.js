@@ -13,13 +13,33 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.5.0';
+export const VERSAO_ATUAL = '3.5.1';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.5.1',
+    data: '2026-12-28',
+    rotulo: 'Importação segura',
+    resumo: 'Oi Evelyn S2. Arquivos de ficha adulterados não conseguem mais '
+      + 'executar código no app.',
+    melhorias: [],
+    correcoes: [
+      {
+        grupo: '🔧 Correções',
+        itens: [
+          'Importar um arquivo de ficha adulterado, ou abrir uma ficha assim já '
+            + 'salva, não executa mais código.',
+          'Campos com formato errado são corrigidos, e a importação avisa quais '
+            + 'foram.',
+          'Magia personalizada com aspas no nome volta a ser conjurada pelo botão.',
+        ],
+      },
+    ],
+  },
   {
     versao: '3.5.0',
     data: '2026-12-28',

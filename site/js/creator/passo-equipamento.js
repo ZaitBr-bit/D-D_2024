@@ -749,10 +749,10 @@ function renderItemInventario(item, idx) {
       <div style="flex:1;cursor:pointer" data-info-inv="${idx}" title="Ver detalhes">
         <div class="inv-item-nome">${escHtml(item.nome)} ${profBadge} ${tipoBadge}</div>
         <div class="inv-item-detalhe">
-          ${item.tipo === 'arma' ? `${item.dados?.dano || ''} | ${item.dados?.propriedades || ''}` : ''}
-          ${item.tipo === 'armadura' ? `CA: ${item.dados?.ca || ''} | ${item.dados?.categoria || ''}` : ''}
-          ${item.tipo === 'escudo' ? `CA: ${item.dados?.ca || ''} | Escudo` : ''}
-          ${item.tipo === 'equipamento' ? `${item.dados?.custo || ''} ${item.dados?.peso ? '| ' + item.dados.peso : ''}` : ''}
+          ${item.tipo === 'arma' ? `${escHtml(item.dados?.dano || '')} | ${escHtml(item.dados?.propriedades || '')}` : ''}
+          ${item.tipo === 'armadura' ? `CA: ${escHtml(item.dados?.ca || '')} | ${escHtml(item.dados?.categoria || '')}` : ''}
+          ${item.tipo === 'escudo' ? `CA: ${escHtml(item.dados?.ca || '')} | Escudo` : ''}
+          ${item.tipo === 'equipamento' ? `${escHtml(item.dados?.custo || '')} ${item.dados?.peso ? '| ' + escHtml(item.dados.peso) : ''}` : ''}
           ${item.tipo === 'customizado' ? escHtml(item.descricao || '') : ''}
           ${item.tipo === 'generico' ? escHtml(item.descricao || '') : ''}
         </div>

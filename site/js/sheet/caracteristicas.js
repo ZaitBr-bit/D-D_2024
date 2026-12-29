@@ -476,7 +476,7 @@ function renderTracoEspecie(traco, herdaAncestralidade = false, ehSubRevelacao =
     const todasProf = (char.pericias_proficientes || []).slice().sort((a, b) => a.localeCompare(b));
     infoEscolhaTraco = `<div class="info-box info" style="font-size:0.8rem;margin-top:6px">
       <strong>Perícias escolhidas (Kenku):</strong> ${char.pericias_especie.map(escHtml).join(', ')}
-      ${todasProf.length ? `<br><strong>Perícias com proficiência:</strong> ${todasProf.join(', ')}` : ''}
+      ${todasProf.length ? `<br><strong>Perícias com proficiência:</strong> ${todasProf.map(escHtml).join(', ')}` : ''}
     </div>`;
   }
   if (traco.nome === 'Mimetismo' && char.especie === 'Kenku') {
@@ -488,7 +488,7 @@ function renderTracoEspecie(traco, herdaAncestralidade = false, ehSubRevelacao =
     let detalheVersatil = `<strong>Talento escolhido:</strong> ${escHtml(char.talento_versatil || '')}`;
     const escolhasVersatil = char.escolhas_talento?.versatil;
     if (escolhasVersatil?.length > 0) {
-      detalheVersatil += `<br><strong>Proficiências:</strong> ${escolhasVersatil.join(', ')}`;
+      detalheVersatil += `<br><strong>Proficiências:</strong> ${escolhasVersatil.map(escHtml).join(', ')}`;
     }
     infoEscolhaTraco = `<div class="info-box info" style="font-size:0.8rem;margin-top:6px">${detalheVersatil}</div>`;
   }

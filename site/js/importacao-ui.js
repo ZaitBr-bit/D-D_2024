@@ -1,25 +1,34 @@
 // ============================================================
-// Resultado da importação de personagens na home: toast quando deu certo,
-// popup com o relatório copiável e link para abrir a issue quando não deu.
+// Resultado da importação de personagens na home: toast quando deu certo, modal
+// quando houve correção de campos, relatório com link para a issue quando falhou.
 // ============================================================
-import { importacaoTeveProblema, textoRelatorioImportacao, urlIssueImportacao } from './regras-importacao.js';
+import { importacaoTeveProblema, textoCorrecoes, textoRelatorioImportacao, urlIssueImportacao } from './regras-importacao.js';
 import { copiarTexto } from './sync-erro-ui.js';
 import { abrirModal, escHtml, toast } from './utils.js';
 import { VERSAO_ATUAL } from './versao.js';
 
 /**
  * Avisa o jogador do resultado de importarPersonagensDetalhado.
- * @param {{importados: string[], jaExistentes: string[], ignorados: object[], erro: string|null}} resultado
+ * @param {{importados: string[], jaExistentes: string[], ignorados: object[], corrigidos?: {nome: string, campos: string[]}[], erro: string|null}} resultado
  * @param {{name?: string, size?: number}} arquivo Arquivo escolhido no seletor.
  */
 export function mostrarResultadoImportacao(resultado, arquivo) {
   if (!importacaoTeveProblema(resultado)) {
-    if (resultado.importados.length) toast(`${resultado.importados.length} personagem(ns) importado(s)!`, 'success');
+    // Modal em vez de toast: o toast some em 3 segundos.
+    if (resultado.corrigidos?.length) abrirAvisoCorrecoes(resultado.corrigidos);
+    else if (resultado.importados.length) toast(`${resultado.importados.length} personagem(ns) importado(s)!`, 'success');
     else if (resultado.jaExistentes.length) toast(`Nenhum personagem novo: ${resultado.jaExistentes.join(', ')} já estava(m) na lista.`, 'info');
     else toast('O arquivo não tem nenhum personagem.', 'info');
     return;
   }
   abrirRelatorioImportacao(resultado, arquivo);
+}
+
+/** Abre o modal com os campos corrigidos em cada ficha importada. */
+function abrirAvisoCorrecoes(corrigidos) {
+  abrirModal('Ficha importada com correções',
+    textoCorrecoes(corrigidos).map((frase) => `<p style="font-size:0.85rem">${escHtml(frase)}</p>`).join(''),
+    '<button class="btn btn-secondary" onclick="fecharModal()">Fechar</button>');
 }
 
 /** Abre o popup com o relatório da importação, botão Copiar e link para relatar o problema. */

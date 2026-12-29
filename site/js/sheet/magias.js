@@ -1268,9 +1268,9 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
             ${Object.keys(naoPreparadasPorCirculo).sort((a, b) => parseInt(a) - parseInt(b)).map(circ => {
               const magias = naoPreparadasPorCirculo[circ];
               return `
-              <details data-details-id="magias-personalizadas-nao-preparadas-circulo-${circ}" style="margin-bottom:6px;margin-left:8px">
+              <details data-details-id="magias-personalizadas-nao-preparadas-circulo-${escHtml(circ)}" style="margin-bottom:6px;margin-left:8px">
                 <summary style="font-weight:600;cursor:pointer;padding:4px 0;border-bottom:1px solid var(--border-light);font-size:0.85rem">
-                  ${circ}º Círculo (${magias.length})
+                  ${escHtml(circ)}º Círculo (${magias.length})
                 </summary>
                 <div style="padding-top:4px">
                   ${magias.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(m => renderLinhaMagiaPersonalizada(m, m.indicePersonalizada)).join('')}
@@ -1299,9 +1299,9 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
       ${Object.keys(preparadasPorCirculo).sort((a, b) => parseInt(a) - parseInt(b)).map(circ => {
         const magias = preparadasPorCirculo[circ];
         return `
-        <details data-details-id="magias-circulo-${circ}" style="margin-bottom:8px">
+        <details data-details-id="magias-circulo-${escHtml(circ)}" style="margin-bottom:8px">
           <summary style="font-weight:700;cursor:pointer;padding:6px 0;border-bottom:1px solid var(--border-light)">
-            ${circ}º Círculo (${magias.length})
+            ${escHtml(circ)}º Círculo (${magias.length})
           </summary>
           <div style="padding-top:4px">
             ${magias.filter(m => !m.personalizada).slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => {
@@ -1338,11 +1338,11 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
               const todosEsgotados = circulos.every(c => !circulosComEspacoDisponivel.has(parseInt(c)));
               const marca = marcaMagiaAtivaHtml(m.nome);
               return `
-              <div class="magia-item preparada ${ehEspecial ? 'magia-dominio' : ''}${marca.classe}" data-magia-nome="${m.nome}" data-magia-circ="${m.circulo}">
+              <div class="magia-item preparada ${ehEspecial ? 'magia-dominio' : ''}${marca.classe}" data-magia-nome="${escHtml(m.nome)}" data-magia-circ="${escHtml(m.circulo)}">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div class="magia-nome">
-                      ${ehEspecial ? `<span class="badge-dominio">&#9733;</span> ` : ''}${m.nome}
+                      ${ehEspecial ? `<span class="badge-dominio">&#9733;</span> ` : ''}${escHtml(m.nome)}
                     </div>
                     ${badgesMagiaRapidos(m.nome)}
                     ${marca.selo}
@@ -1351,14 +1351,14 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
                   </div>
                   <div class="no-print" style="display:flex;align-items:center;gap:4px">
                     ${temUpcast ? `
-                      <select class="form-input" data-conj-select="${m.nome}" style="width:auto;padding:2px 4px;font-size:0.75rem">
+                      <select class="form-input" data-conj-select="${escHtml(m.nome)}" style="width:auto;padding:2px 4px;font-size:0.75rem">
                         ${circulos.map(c => `<option value="${c}"${c == m.circulo ? ' selected' : ''}>${c}º</option>`).join('')}
                       </select>
                     ` : ''}
-                    ${gratisDisponivel ? `<button class="btn btn-sm btn-accent" data-conjurar-gratis="${m.nome}">Grátis${(() => { const c = gratisFixa === null ? contagemUsosGratisDaMagia(m.nome) : null; return c ? ` (${c.disponiveis}/${c.max})` : ''; })()}</button>` : ''}
+                    ${gratisDisponivel ? `<button class="btn btn-sm btn-accent" data-conjurar-gratis="${escHtml(m.nome)}">Grátis${(() => { const c = gratisFixa === null ? contagemUsosGratisDaMagia(m.nome) : null; return c ? ` (${c.disponiveis}/${c.max})` : ''; })()}</button>` : ''}
                     ${marca.encerrar}
-                    <button class="btn btn-sm ${todosEsgotados ? 'btn-secondary' : 'btn-primary'}" data-conjurar="${m.nome}" data-conj-circ="${circulos[0] || m.circulo}" ${todosEsgotados ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Conjurar</button>
-                    ${ehMagiaRitual(m.nome) ? `<button class="btn btn-sm btn-secondary" data-conjurar-ritual="${m.nome}" data-conj-circ="${m.circulo}" title="Conjurar como Ritual (sem gastar espaço)">Ritual</button>` : ''}
+                    <button class="btn btn-sm ${todosEsgotados ? 'btn-secondary' : 'btn-primary'}" data-conjurar="${escHtml(m.nome)}" data-conj-circ="${escHtml(circulos[0] || m.circulo)}" ${todosEsgotados ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Conjurar</button>
+                    ${ehMagiaRitual(m.nome) ? `<button class="btn btn-sm btn-secondary" data-conjurar-ritual="${escHtml(m.nome)}" data-conj-circ="${escHtml(m.circulo)}" title="Conjurar como Ritual (sem gastar espaço)">Ritual</button>` : ''}
                     ${botaoRemoverMagiaManualHtml(m)}
                   </div>
                 </div>
@@ -1380,15 +1380,15 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
             ${truquesEspecie.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => {
               const marca = marcaMagiaAtivaHtml(m.nome);
               return `
-              <div class="magia-item magia-dominio${marca.classe}" data-magia-nome="${m.nome}" data-magia-circ="0">
+              <div class="magia-item magia-dominio${marca.classe}" data-magia-nome="${escHtml(m.nome)}" data-magia-circ="0">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
-                    <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${m.nome}</div>
+                    <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${escHtml(m.nome)}</div>
                     ${badgesMagiaRapidos(m.nome)}
                     ${marca.selo}
                     <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">Espécie</div>
                   </div>
-                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button></div>
+                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${escHtml(m.nome)}">Lançar</button></div>
                 </div>
                 <div class="magia-desc"></div>
               </div>
@@ -1397,15 +1397,15 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
             ${truquesTalento.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => {
               const marca = marcaMagiaAtivaHtml(m.nome);
               return `
-              <div class="magia-item magia-dominio${marca.classe}" data-magia-nome="${m.nome}" data-magia-circ="0">
+              <div class="magia-item magia-dominio${marca.classe}" data-magia-nome="${escHtml(m.nome)}" data-magia-circ="0">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
-                    <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${m.nome}</div>
+                    <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${escHtml(m.nome)}</div>
                     ${badgesMagiaRapidos(m.nome)}
                     ${marca.selo}
                     <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">${rotuloOrigemMagia(m)}</div>
                   </div>
-                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button></div>
+                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${escHtml(m.nome)}">Lançar</button></div>
                 </div>
                 <div class="magia-desc"></div>
               </div>
@@ -1414,15 +1414,15 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
             ${truquesManuais.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => {
               const marca = marcaMagiaAtivaHtml(m.nome);
               return `
-              <div class="magia-item magia-dominio${marca.classe}" data-magia-nome="${m.nome}" data-magia-circ="0">
+              <div class="magia-item magia-dominio${marca.classe}" data-magia-nome="${escHtml(m.nome)}" data-magia-circ="0">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
-                    <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${m.nome}</div>
+                    <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${escHtml(m.nome)}</div>
                     ${badgesMagiaRapidos(m.nome)}
                     ${marca.selo}
                     <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">${rotuloOrigemMagia(m)}</div>
                   </div>
-                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button>${botaoRemoverMagiaManualHtml(m)}</div>
+                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${escHtml(m.nome)}">Lançar</button>${botaoRemoverMagiaManualHtml(m)}</div>
                 </div>
                 <div class="magia-desc"></div>
               </div>
@@ -1431,15 +1431,15 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
             ${truquesSempre.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => {
               const marca = marcaMagiaAtivaHtml(m.nome);
               return `
-              <div class="magia-item magia-dominio${marca.classe}" data-magia-nome="${m.nome}" data-magia-circ="0">
+              <div class="magia-item magia-dominio${marca.classe}" data-magia-nome="${escHtml(m.nome)}" data-magia-circ="0">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
-                    <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${m.nome}</div>
+                    <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${escHtml(m.nome)}</div>
                     ${badgesMagiaRapidos(m.nome)}
                     ${marca.selo}
                     <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">Subclasse</div>
                   </div>
-                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button></div>
+                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${escHtml(m.nome)}">Lançar</button></div>
                 </div>
                 <div class="magia-desc"></div>
               </div>
@@ -1448,19 +1448,19 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
             ${truquesClasseDoAcervo.slice().sort((a, b) => prioridadeConjuracao(a.nome) - prioridadeConjuracao(b.nome)).map(m => {
               const mods = truquesModificadosMapa[m.nome] || [];
               const modHtml = mods.length > 0
-                ? `<div style="font-size:0.6rem;color:var(--accent);font-weight:600;margin-top:1px">${mods.map(mod => `${mod.invocacao}: ${mod.efeito}`).join(' | ')}</div>`
+                ? `<div style="font-size:0.6rem;color:var(--accent);font-weight:600;margin-top:1px">${mods.map(mod => escHtml(`${mod.invocacao}: ${mod.efeito}`)).join(' | ')}</div>`
                 : '';
               const marca = marcaMagiaAtivaHtml(m.nome);
               return `
-              <div class="magia-item ${mods.length > 0 ? 'magia-dominio' : ''}${marca.classe}" data-magia-nome="${m.nome}" data-magia-circ="0">
+              <div class="magia-item ${mods.length > 0 ? 'magia-dominio' : ''}${marca.classe}" data-magia-nome="${escHtml(m.nome)}" data-magia-circ="0">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
-                    <div class="magia-nome">${mods.length > 0 ? '<span class="badge-dominio">&#9889;</span> ' : ''}${m.nome}</div>
+                    <div class="magia-nome">${mods.length > 0 ? '<span class="badge-dominio">&#9889;</span> ' : ''}${escHtml(m.nome)}</div>
                     ${badgesMagiaRapidos(m.nome)}
                     ${modHtml}
                     ${marca.selo}
                   </div>
-                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${m.nome}">Lançar</button></div>
+                  <div style="display:flex;gap:4px;align-items:center">${marca.encerrar}<button class="btn btn-sm btn-cantrip" data-lancar-truque="${escHtml(m.nome)}">Lançar</button></div>
                 </div>
                 <div class="magia-desc"></div>
               </div>`;
@@ -1511,14 +1511,14 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
               // Preparadas usa) em vez de reescrever a busca de descrição aqui.
               const atributoMagia = custom
                 ? `data-magia-custom-index="${custom.indicePersonalizada}"`
-                : `data-magia-nome="${m.nome}"`;
+                : `data-magia-nome="${escHtml(m.nome)}"`;
               const marca = marcaMagiaAtivaHtml(m.nome);
               return `
-              <div class="magia-item ${jaPreparada ? 'preparada' : ''} ${ehRitual && !jaPreparada ? 'magia-dominio' : ''}${marca.classe}" ${atributoMagia} data-magia-circ="${m.circulo}">
+              <div class="magia-item ${jaPreparada ? 'preparada' : ''} ${ehRitual && !jaPreparada ? 'magia-dominio' : ''}${marca.classe}" ${atributoMagia} data-magia-circ="${escHtml(m.circulo)}">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div style="opacity:${jaPreparada || ehRitual ? '1' : '0.7'}">
-                    <div class="magia-nome">${m.nome} ${jaPreparada ? '<span class="badge badge-success" style="font-size:0.6rem">Preparada</span>' : ''}${ehRitual ? ' <span class="badge" style="font-size:0.6rem;background:var(--secondary);color:#fff">Ritual</span>' : ''}</div>
-                    <div class="magia-meta"><span>${m.circulo}º Círculo</span></div>
+                    <div class="magia-nome">${escHtml(m.nome)} ${jaPreparada ? '<span class="badge badge-success" style="font-size:0.6rem">Preparada</span>' : ''}${ehRitual ? ' <span class="badge" style="font-size:0.6rem;background:var(--secondary);color:#fff">Ritual</span>' : ''}</div>
+                    <div class="magia-meta"><span>${escHtml(m.circulo)}º Círculo</span></div>
                     ${marca.selo}
                     ${!jaPreparada && !ehRitual ? '<div style="font-size:0.65rem;color:var(--text-muted);font-style:italic">Não preparada</div>' : ''}
                   </div>
@@ -1526,23 +1526,23 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
                     ${marca.encerrar}
                     ${jaPreparada ? `
                       ${temUpcast ? `
-                        <select class="form-input" data-conj-select="${m.nome}" style="width:auto;padding:2px 4px;font-size:0.75rem">
+                        <select class="form-input" data-conj-select="${escHtml(m.nome)}" style="width:auto;padding:2px 4px;font-size:0.75rem">
                           ${circulos.map(c => `<option value="${c}"${c == m.circulo ? ' selected' : ''}>${c}º</option>`).join('')}
                         </select>
                       ` : ''}
-                      <button class="btn btn-sm ${todosEsgotados ? 'btn-secondary' : 'btn-primary'}" data-conjurar="${m.nome}" data-conj-circ="${circulos[0] || m.circulo}" ${todosEsgotados ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Conjurar</button>
-                      ${(char.magias_preparadas || []).some(p => p.nome === m.nome && p.origem === ORIGEM_MAGIA_MANUAL) ? '' : `<button class="btn btn-sm btn-secondary" data-despreparar-grimorio="${m.nome}" title="Despreparar">✕</button>`}
+                      <button class="btn btn-sm ${todosEsgotados ? 'btn-secondary' : 'btn-primary'}" data-conjurar="${escHtml(m.nome)}" data-conj-circ="${escHtml(circulos[0] || m.circulo)}" ${todosEsgotados ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Conjurar</button>
+                      ${(char.magias_preparadas || []).some(p => p.nome === m.nome && p.origem === ORIGEM_MAGIA_MANUAL) ? '' : `<button class="btn btn-sm btn-secondary" data-despreparar-grimorio="${escHtml(m.nome)}" title="Despreparar">✕</button>`}
                     ` : `
-                      <button class="btn btn-sm btn-accent" data-preparar-grimorio="${m.nome}" data-prep-circ="${m.circulo}">Preparar</button>
+                      <button class="btn btn-sm btn-accent" data-preparar-grimorio="${escHtml(m.nome)}" data-prep-circ="${escHtml(m.circulo)}">Preparar</button>
                       ${ehRitual ? (custom
                         // Magia personalizada usa o handler `-custom` (por
                         // índice): o do acervo se guarda com `ehMagiaRitual`,
                         // que não conhece magia personalizada, e o botão não
                         // faria nada.
                         ? `<button class="btn btn-sm btn-secondary" data-conjurar-ritual-custom="${custom.indicePersonalizada}" title="Conjurar como Ritual (sem gastar espaço)">Ritual</button>`
-                        : `<button class="btn btn-sm btn-secondary" data-conjurar-ritual="${m.nome}" data-conj-circ="${m.circulo}" title="Conjurar como Ritual (sem gastar espaço)">Ritual</button>`) : ''}
+                        : `<button class="btn btn-sm btn-secondary" data-conjurar-ritual="${escHtml(m.nome)}" data-conj-circ="${escHtml(m.circulo)}" title="Conjurar como Ritual (sem gastar espaço)">Ritual</button>`) : ''}
                     `}
-                    <button class="btn btn-sm btn-danger btn-icon" data-remover-grimorio="${m.nome}" title="Remover do grimório">&times;</button>
+                    <button class="btn btn-sm btn-danger btn-icon" data-remover-grimorio="${escHtml(m.nome)}" title="Remover do grimório">&times;</button>
                   </div>
                 </div>
                 <div class="magia-desc"></div>
@@ -1882,7 +1882,7 @@ function mostrarModalMetamagiaConjuracao(nomeMagia, circulo, onSelecao) {
     const { custoTotal } = calcularCustos();
 
     let html = `<div style="text-align:center;margin-bottom:8px">
-      <strong>${nomeMagia}</strong> (${circulo}º Círculo)
+      <strong>${escHtml(nomeMagia)}</strong> (${circulo}º Círculo)
       <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">PF disponíveis: <strong>${pfAtuais}</strong>${custoTotal > 0 ? ` | Custo: <strong style="color:var(--danger)">${custoTotal} PF</strong>` : ''}</div>
       <div style="font-size:0.75rem;color:var(--text-muted)">Máx. ${maxPorConjuracao} opç${maxPorConjuracao > 1 ? 'ões' : 'ão'} por conjuração${feiticariaEncarnada ? ' (Feitiçaria Encarnada)' : ''}${temApoteose && !apoteoseGratisUsado ? ' | Apoteose: 1ª grátis' : ''}</div>
     </div>`;
@@ -2380,7 +2380,7 @@ function mostrarModalAlvoMagia(nomeMagia, circ, onEscolha) {
 
   abrirModal('Alvo da Magia', `
     <div style="text-align:center;margin-bottom:12px">
-      <strong>${nomeMagia}</strong> (${circ}º Círculo)
+      <strong>${escHtml(nomeMagia)}</strong> (${circ}º Círculo)
       <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">${config.rotulo}</div>
     </div>
     <div style="display:flex;gap:8px;justify-content:center">
@@ -2600,7 +2600,7 @@ function conjurarMagiaDeItem(item, magia, opcao) {
 function mostrarModalSelecaoMagia(nomeMagia, circ, listaOpcoes, titulo, onSelecao) {
   const html = `
     <div style="text-align:center;margin-bottom:12px">
-      <strong>${nomeMagia}</strong> (${circ}º Círculo)
+      <strong>${escHtml(nomeMagia)}</strong> (${circ}º Círculo)
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
       ${listaOpcoes.map((op, i) => `<button class="btn btn-secondary" data-sel-idx="${i}">${op}</button>`).join('')}
@@ -2627,7 +2627,7 @@ function mostrarModalCuraCondicao(nomeMagia, circ, opcoesRemover, onSelecao) {
   }
   const html = `
     <div style="text-align:center;margin-bottom:12px">
-      <strong>${nomeMagia}</strong> (${circ}º Círculo)<br>
+      <strong>${escHtml(nomeMagia)}</strong> (${circ}º Círculo)<br>
       <span style="font-size:0.8rem;color:var(--text-muted)">Selecione a condição a remover:</span>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
@@ -2842,7 +2842,7 @@ export function setupEventosEspacosMagia() {
       if (semConjuracao) { toast(semConjuracao, 'error'); return; }
 
       const nome = btn.dataset.conjurar;
-      const selectEl = btn.parentElement?.querySelector(`[data-conj-select="${nome}"]`);
+      const selectEl = btn.parentElement?.querySelector('[data-conj-select]');
       const circ = selectEl ? selectEl.value : btn.dataset.conjCirc;
       // CRITICAL da revisao do controlador: esta era a leitura na forma
       // ANTIGA que fazia "Conjurar" virar no-op silencioso para qualquer

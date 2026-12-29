@@ -128,7 +128,7 @@ export function renderSecaoCondicoes() {
         return `
           <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;margin-bottom:6px;background:linear-gradient(90deg, rgba(193,122,0,0.1), transparent);border-left:3px solid var(--warning);border-radius:var(--radius-sm)">
             <span style="font-size:0.85rem;font-weight:700;color:var(--warning)">Concentrando:</span>
-            <span style="font-size:0.85rem;font-weight:600">${concAtiva}</span>
+            <span style="font-size:0.85rem;font-weight:600">${escHtml(concAtiva)}</span>
             <button class="btn btn-sm btn-secondary no-print" style="margin-left:auto;font-size:0.65rem;padding:2px 8px" data-quebrar-concentracao="1">Quebrar</button>
           </div>
         `;
@@ -169,7 +169,7 @@ export function renderSecaoCondicoes() {
           ${condicoes.map(c => {
             const info = CONDICOES_DD.find(cd => cd.nome === c) || { icone: '?', cor: '#666' };
             const desc = CONDICOES_DESCRICAO[c] || '';
-            return `<span class="badge" style="font-size:0.75rem;padding:4px 8px;background:${info.cor};color:#fff;cursor:pointer" data-condicao-info="${c}">${info.icone} ${c}</span>`;
+            return `<span class="badge" style="font-size:0.75rem;padding:4px 8px;background:${info.cor};color:#fff;cursor:pointer" data-condicao-info="${escHtml(c)}">${info.icone} ${escHtml(c)}</span>`;
           }).join('')}
         </div>
         ${condicoes.includes('Exaustão') ? `
@@ -267,12 +267,12 @@ export function renderSecaoDefesas() {
     const temporariasPetrificado = resistenciasPetrificadoAtivas.filter(r => !fixas.includes(r) && !temporariasFuria.includes(r));
     const temporariasMagia = resistenciasMagicas.filter(r => !fixas.includes(r) && !temporariasFuria.includes(r) && !temporariasPetrificado.includes(r));
     const partes = [];
-    if (fixas.length > 0) partes.push(fixas.join(', '));
+    if (fixas.length > 0) partes.push(escHtml(fixas.join(', ')));
     if (temporariasFuria.length > 0) {
-      partes.push(temporariasFuria.map(r => `<span style="color:var(--danger);font-weight:600" title="Fúria ativa">${r} (Fúria)</span>`).join(', '));
+      partes.push(temporariasFuria.map(r => `<span style="color:var(--danger);font-weight:600" title="Fúria ativa">${escHtml(r)} (Fúria)</span>`).join(', '));
     }
     if (temporariasPetrificado.length > 0) {
-      partes.push(temporariasPetrificado.map(r => `<span style="color:var(--text-muted);font-weight:600" title="Petrificado">${r} (Petrificado)</span>`).join(', '));
+      partes.push(temporariasPetrificado.map(r => `<span style="color:var(--text-muted);font-weight:600" title="Petrificado">${escHtml(r)} (Petrificado)</span>`).join(', '));
     }
     if (temporariasMagia.length > 0) {
       partes.push(temporariasMagia.map(r => `<span style="color:var(--accent);font-weight:600" title="Efeito mágico">${escHtml(r)} (Magia)</span>`).join(', '));
@@ -285,11 +285,11 @@ export function renderSecaoDefesas() {
     html += `<div style="margin-bottom:4px"><span style="font-size:0.75rem;font-weight:700;color:var(--info)">Resistencias:</span> <span style="font-size:0.8rem">${textoRes}</span></div>`;
   }
   if (vulnerabilidades.length > 0) {
-    html += `<div style="margin-bottom:4px"><span style="font-size:0.75rem;font-weight:700;color:var(--danger)">Vulnerabilidades:</span> <span style="font-size:0.8rem">${vulnerabilidades.join(', ')}</span></div>`;
+    html += `<div style="margin-bottom:4px"><span style="font-size:0.75rem;font-weight:700;color:var(--danger)">Vulnerabilidades:</span> <span style="font-size:0.8rem">${escHtml(vulnerabilidades.join(', '))}</span></div>`;
   }
   if (imunidades.length > 0 || imunidadesMagicas.length > 0 || imunidadesItem.length > 0) {
     const todasImunidades = [
-      ...imunidades.map(i => i),
+      ...imunidades.map(i => escHtml(i)),
       ...imunidadesMagicas.map(i => `<span style="color:var(--accent);font-weight:600">${escHtml(i)}</span>`),
       ...imunidadesItem.map(i => `<span style="color:var(--accent);font-weight:600" title="${escHtml(i.origem)}">${escHtml(i.tipo)} (Item)</span>`),
     ];

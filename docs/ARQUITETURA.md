@@ -67,6 +67,7 @@ build: o navegador carrega os módulos como estão no repositório.
 | `manobras-ui.js` | UI de manobras de combate |
 | `ficha-edicoes.js` / `ficha-edicao-validacoes.js` | Edição de campos da ficha e suas validações |
 | `sync-merge.js` | Regras puras de reconciliação nuvem × local (sem DOM, sem Firebase) |
+| `regras-sanear-ficha.js` | Corrige números e listas de tipo errado na ficha lida (aparelho, nuvem ou arquivo) e dá o nome de exibição de cada campo corrigido |
 | `fontes.js` | Selo clicável que diz de qual livro um conteúdo veio (Livro do Jogador, Tasha's, Ravenloft); lê `dados/fontes.json`. Magia e item de expansão levam o selo só nas telas de seleção (cards de `ui-opcoes.js`, Preparar Magias, criador, pergaminho, seletor de itens), nunca na ficha; a magia usa `seloDaMagia(nome)`, que consulta o registro de `db.fonteDaMagia` |
 | `itens-magicos-catalogo.js` / `itens-magicos-ui.js` | Itens mágicos do Livro do Mestre (cap. 7): do acervo para o inventário, e a tela de detalhe |
 | `pergaminho-ui.js` / `preco-informado-ui.js` | Grade de escolha da magia do Pergaminho Mágico; campo de preço informado ao adicionar item |
@@ -351,6 +352,10 @@ Formato dos JSON de equipamento: objeto com contagem + array nomeado (ex.:
 - **Local:** `store.js` grava/lê `localStorage`. `salvarPersonagem()` atualiza
   `atualizado_em` e enfileira sync. `importarPersonagens()` valida estrutura
   mínima (`_validarPersonagem`) antes de aceitar.
+- **Limpeza na leitura:** `listarPersonagens()` e a importação passam a ficha por
+  `sanearFicha()` (`regras-sanear-ficha.js`), sem mudar `atualizado_em`. Campo
+  numérico ou lista novo na ficha entra na tabela desse módulo, com o rótulo.
+  Texto não é alterado: a exibição aplica `escHtml()`.
 - **Nuvem:** `sync.js` mantém fila persistente (`dnd_sync_queue`), com retry
   (`MAX_TENTATIVAS = 3`, `RETRY_DELAY_MS = 5000`) e status
   `idle | sincronizando | ok | erro | offline`. Só sobe se logado

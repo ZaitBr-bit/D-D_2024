@@ -177,9 +177,9 @@ export function renderSecaoTalentos() {
           const im = todas[ordinal];
           if (im) {
             infoEscolhas = `<div class="info-box info" style="font-size:0.8rem;margin-top:6px">
-              <strong>Lista:</strong> ${im.lista} | <strong>Atributo:</strong> ${ATRIBUTOS_NOMES[im.atributo] || im.atributo || '—'}
-              <br><strong>Truques:</strong> ${(im.truques || []).join(', ') || '—'}
-              <br><strong>Magia 1o Círculo:</strong> ${im.magia || '—'}
+              <strong>Lista:</strong> ${escHtml(im.lista)} | <strong>Atributo:</strong> ${escHtml(ATRIBUTOS_NOMES[im.atributo] || im.atributo || '—')}
+              <br><strong>Truques:</strong> ${escHtml((im.truques || []).join(', ') || '—')}
+              <br><strong>Magia 1o Círculo:</strong> ${escHtml(im.magia || '—')}
               <div class="no-print" style="margin-top:6px">
                 <button class="btn btn-sm btn-secondary" data-editar-im="${ordinal}">Substituir magia</button>
               </div>
@@ -193,19 +193,19 @@ export function renderSecaoTalentos() {
           const legado = char.adepto_elemental_tipo ? [char.adepto_elemental_tipo] : [];
           const todos = tipos.length > 0 ? tipos : legado;
           if (todos.length > 0) {
-            infoEscolhas = `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Domínio Elemental:</strong> ${todos.join(', ')}</div>`;
+            infoEscolhas = `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Domínio Elemental:</strong> ${escHtml(todos.join(', '))}</div>`;
           }
         }
         if (nome === 'Resiliente') {
           const atributo = char.talentos_parametros?.resiliente?.atributo;
           if (atributo) {
-            infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Salvaguarda:</strong> ${ATRIBUTOS_NOMES[atributo] || atributo}</div>`;
+            infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Salvaguarda:</strong> ${escHtml(ATRIBUTOS_NOMES[atributo] || atributo)}</div>`;
           }
         }
         if (nome === 'Especialista em Perícia') {
           const parametros = char.talentos_parametros?.especialista_pericia;
           if (parametros) {
-            infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Proficiência:</strong> ${parametros.proficiencia} | <strong>Especialização:</strong> ${parametros.expertise}</div>`;
+            infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Proficiência:</strong> ${escHtml(parametros.proficiencia)} | <strong>Especialização:</strong> ${escHtml(parametros.expertise)}</div>`;
           }
         }
         if (nome === 'Envenenador' || nome === 'Telecinético') {
@@ -213,13 +213,13 @@ export function renderSecaoTalentos() {
           const atributo = char.talentos_parametros?.[chave]?.atributo;
           const cd = passivosTalentosCache?.cdTalentos?.[chave];
           if (atributo) {
-            infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Atributo:</strong> ${ATRIBUTOS_NOMES[atributo] || atributo}${cd ? ` | <strong>CD:</strong> ${cd}` : ''}</div>`;
+            infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Atributo:</strong> ${escHtml(ATRIBUTOS_NOMES[atributo] || atributo)}${cd ? ` | <strong>CD:</strong> ${cd}` : ''}</div>`;
           }
         }
         if (nome === 'Dádiva da Resistência à Energia') {
           const energias = char.talentos_parametros?.dadiva_resistencia_energia || [];
           if (energias.length > 0) {
-            infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Resistências:</strong> ${energias.join(', ')}</div>`;
+            infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Resistências:</strong> ${escHtml(energias.join(', '))}</div>`;
           }
         }
         if (nome === 'Conjurador Ritualista' && char.recursos?.talentos?.conjurador_ritualista) {
@@ -262,7 +262,7 @@ export function renderSecaoTalentos() {
           if (entradas.length > 0) {
             const rotulo = nome === 'Artifista' ? 'Ferramentas' : nome === 'Músico' ? 'Instrumentos' : 'Proficiências';
             infoEscolhas += entradas.map(e =>
-              `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>${e.label} — ${rotulo}:</strong> ${e.escolhas.join(', ')}</div>`
+              `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>${escHtml(e.label)} — ${rotulo}:</strong> ${escHtml(e.escolhas.join(', '))}</div>`
             ).join('');
           }
         }
@@ -270,7 +270,7 @@ export function renderSecaoTalentos() {
         return `
           <details style="margin-bottom:6px">
             <summary style="font-weight:600;cursor:pointer;font-size:0.9rem;padding:6px 0;border-bottom:1px solid var(--border-light)">
-              ${nome}
+              ${escHtml(nome)}
               ${talentoData?.categoria ? `<span class="badge badge-secondary" style="font-size:0.65rem;margin-left:4px">${talentoData.categoria}</span>` : ''}
             </summary>
             <div style="padding:6px 0 6px 16px;font-size:0.85rem">
@@ -553,7 +553,7 @@ export async function abrirModalEditarIniciadoEmMagia(ordinal) {
   const outrasInstancias = instancias.filter((_, i) => i !== ordinal);
 
   abrirModal('Iniciado em Magia — Substituir Magia',
-    `<div class="info-box info" style="font-size:0.8rem">Lista: <strong>${inst.lista}</strong> · Atributo: <strong>${ATRIBUTOS_NOMES[inst.atributo] || inst.atributo || '—'}</strong><br>Substitua truques ou a magia de 1º círculo por outras da mesma lista.</div>
+    `<div class="info-box info" style="font-size:0.8rem">Lista: <strong>${escHtml(inst.lista)}</strong> · Atributo: <strong>${escHtml(ATRIBUTOS_NOMES[inst.atributo] || inst.atributo || '—')}</strong><br>Substitua truques ou a magia de 1º círculo por outras da mesma lista.</div>
      <div id="im-edit-magias" style="margin-top:8px">Carregando...</div>`,
     '<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button><button class="btn btn-primary" id="btn-salvar-im-edit">Salvar</button>');
 
@@ -855,7 +855,7 @@ export async function abrirModalAdicionarTalento() {
       }
     };
     abrirModal('Configurar Talento', `
-      <div class="info-box info" style="font-size:0.8rem">Preencha todas as escolhas obrigatórias de ${nome}.</div>
+      <div class="info-box info" style="font-size:0.8rem">Preencha todas as escolhas obrigatórias de ${escHtml(nome)}.</div>
       ${renderEscolhasTalento(nome, talento, ctxTalento, {})}
     `, '<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button><button class="btn btn-primary" id="btn-confirmar-add-talento-asi">Adicionar</button>');
     // Mestre das Armas / Tocado Por Fadas / Tocado Pelas Sombras viraram

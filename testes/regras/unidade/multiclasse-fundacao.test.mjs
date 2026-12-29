@@ -1029,8 +1029,8 @@ const ESCRITAS_PERMITIDAS = new Set([
   // restaurarTodosDadosVida(), em regras-multiclasse.js, que está em
   // ARQUIVOS_AUTORIZADOS); o da subida de nível saiu no sub-projeto 5.
   'site/js/creator/wizard.js:444',     // grava dados_vida_total na criação de personagem -- de 443 pelo Warforged (import de regras-bonus-especie); de 442 pelo Renascido (import de regras-resistencias-especie acima)
-  'site/js/store.js:390',  // dados_vida_total: 1  (template de criação) -- de 366 pelo relatório de importação (issue #145)
-  'site/js/store.js:391',  // dados_vida_usados: 0 (template de criação) -- idem
+  'site/js/store.js:401',  // dados_vida_total: 1  (template de criação) -- de 390 pela limpeza na leitura; de 366 pelo relatório de importação (issue #145)
+  'site/js/store.js:402',  // dados_vida_usados: 0 (template de criação) -- idem
 
   // Escritores legados de espacos_magia que sobram depois da Tarefa 3
   // (sub-projeto 4): a rede de escrita fecha para o GASTO (gastarEspaco/

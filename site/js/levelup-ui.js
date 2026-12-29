@@ -1079,7 +1079,7 @@ export function renderEscolhasTalento(nome, talentoData, ctx, state = {}) {
     html += `</select>`;
     html += `<div style="font-weight:600;font-size:0.85rem;margin-top:8px">Especialização</div>`;
     html += `<select class="escolha-talento-levelup form-input" data-tipo="expertise" style="width:100%;margin:4px 0"><option value="">-- Especialização --</option>`;
-    html += profs.filter(p => !exps.has(p)).map(p => `<option value="${p}" ${state.escolhasTalento?.[1] === p ? 'selected' : ''}>${rotuloPericia(p)}</option>`).join('');
+    html += profs.filter(p => !exps.has(p)).map(p => `<option value="${escHtml(p)}" ${state.escolhasTalento?.[1] === p ? 'selected' : ''}>${escHtml(rotuloPericia(p))}</option>`).join('');
     html += `</select>`;
   }
 
@@ -1091,7 +1091,7 @@ export function renderEscolhasTalento(nome, talentoData, ctx, state = {}) {
     html += `<div style="font-weight:600;font-size:0.85rem;margin-top:8px">Especialização em Perícia</div>`;
     html += `<select class="escolha-talento-levelup form-input" data-tipo="dadiva_proficiencia_pericia" style="width:100%;margin:4px 0">`;
     html += `<option value="">-- Escolha uma perícia proficiente --</option>`;
-    html += elegiveis.map(pericia => `<option value="${pericia}" ${selecionada === pericia ? 'selected' : ''}>${rotuloPericia(pericia)}</option>`).join('');
+    html += elegiveis.map(pericia => `<option value="${escHtml(pericia)}" ${selecionada === pericia ? 'selected' : ''}>${escHtml(rotuloPericia(pericia))}</option>`).join('');
     html += `</select>`;
   }
 
@@ -1856,13 +1856,13 @@ function bindEventosMagias(ctx, state) {
         const bloqueado = cheio && !sel;
         return `
           <div class="opcao-card ${sel ? 'selecionada' : ''} ${bloqueado ? 'bloqueada' : ''}"
-               data-grid-nome="${m.nome}" data-grid-circ="${m.circulo}"
+               data-grid-nome="${escHtml(m.nome)}" data-grid-circ="${m.circulo}"
                style="${bloqueado ? 'opacity:0.35;cursor:default' : ''}">
-            <span class="opcao-check" data-grid-check="${m.nome}"></span>
-            <div class="opcao-nome" data-grid-info="${m.nome}" data-grid-info-circ="${m.circulo}">${m.nome}</div>
+            <span class="opcao-check" data-grid-check="${escHtml(m.nome)}"></span>
+            <div class="opcao-nome" data-grid-info="${escHtml(m.nome)}" data-grid-info-circ="${m.circulo}">${escHtml(m.nome)}</div>
             <div class="opcao-resumo">
               <span>${m.circulo === 0 ? 'Truque' : m.circulo + 'º Círculo'}</span>
-              <span>${m.escola || ''}</span>${seloDaMagia(m.nome)}
+              <span>${escHtml(m.escola || '')}</span>${seloDaMagia(m.nome)}
               ${m.especial === 'C' ? '<span>Conc.</span>' : ''}
             </div>
           </div>`;
@@ -2614,12 +2614,12 @@ function montarResumoFinal(resultado, char, classeQueSobe, truquesAdicionados, m
   // Lista de novidades
   const itens = [];
   
-  if (resultado.subclasse_escolhida) itens.push(`Subclasse: <strong>${resultado.subclasse_escolhida}</strong>`);
+  if (resultado.subclasse_escolhida) itens.push(`Subclasse: <strong>${escHtml(resultado.subclasse_escolhida)}</strong>`);
   if (resultado.aumentos_aplicados) itens.push(`Atributos aumentados`);
   
   if (resultado.talento_aplicado) {
-    let t = `Talento: <strong>${resultado.talento_aplicado}</strong>`;
-    if ((resultado.escolhas_talento_levelup || []).length > 0) t += ` (${resultado.escolhas_talento_levelup.join(', ')})`;
+    let t = `Talento: <strong>${escHtml(resultado.talento_aplicado)}</strong>`;
+    if ((resultado.escolhas_talento_levelup || []).length > 0) t += ` (${escHtml(resultado.escolhas_talento_levelup.join(', '))})`;
     if (resultado.talento_asi_aplicado) t += ` (+1 ${attrNomes[resultado.talento_asi_aplicado] || resultado.talento_asi_aplicado})`;
     itens.push(t);
   }
@@ -2631,30 +2631,30 @@ function montarResumoFinal(resultado, char, classeQueSobe, truquesAdicionados, m
   // da classe INICIAL, mesma família do defeito de impressão fechado na
   // Tarefa 8 deste sub-projeto.
   const subclasseDaClasseQueSobe = subclasseDe(char, classeQueSobe);
-  (resultado.caracteristicas_subclasse || []).forEach(f => itens.push(`<strong>[${subclasseDaClasseQueSobe}]</strong> ${f.nome}`));
-  if ((resultado.magias_dominio_adicionadas || []).length > 0) itens.push(`Magias de domínio: ${resultado.magias_dominio_adicionadas.map(m => m.nome).join(', ')}`);
-  if ((resultado.magias_sempre_adicionadas || []).length > 0) itens.push(`Magias sempre preparadas: ${resultado.magias_sempre_adicionadas.map(m => m.nome).join(', ')}`);
-  if ((resultado.expertise_bardo_aplicada || []).length > 0) itens.push(`Especialização Bardo: ${resultado.expertise_bardo_aplicada.join(', ')}`);
-  if ((resultado.expertise_guardiao_aplicada || []).length > 0) itens.push(`Especialista Guardião: ${resultado.expertise_guardiao_aplicada.join(', ')}`);
-  if ((resultado.expertise_ladino_aplicada || []).length > 0) itens.push(`Especialização Ladino: ${resultado.expertise_ladino_aplicada.join(', ')}`);
-  if (resultado.estilo_luta_aplicado) itens.push(`Estilo de Luta: ${resultado.estilo_luta_aplicado}`);
-  if (resultado.estilo_luta_troca_aplicada) itens.push(`Troca de Estilo de Luta: ${resultado.estilo_luta_troca_aplicada.de} ${iconArrow} ${resultado.estilo_luta_troca_aplicada.para}`);
-  if (resultado.explorador_habil_aplicado?.expertise) itens.push(`Explorador Hábil: ${resultado.explorador_habil_aplicado.expertise}`);
-  if ((resultado.explorador_habil_aplicado?.idiomas || []).length > 0) itens.push(`Idiomas: ${resultado.explorador_habil_aplicado.idiomas.join(', ')}`);
-  if ((resultado.academico_aplicado || []).length > 0) itens.push(`Acadêmico: ${resultado.academico_aplicado.join(', ')}`);
-  if (resultado.conhecimento_primordial_aplicado) itens.push(`Conhecimento Primordial: ${resultado.conhecimento_primordial_aplicado}`);
+  (resultado.caracteristicas_subclasse || []).forEach(f => itens.push(`<strong>[${escHtml(subclasseDaClasseQueSobe)}]</strong> ${escHtml(f.nome)}`));
+  if ((resultado.magias_dominio_adicionadas || []).length > 0) itens.push(`Magias de domínio: ${escHtml(resultado.magias_dominio_adicionadas.map(m => m.nome).join(', '))}`);
+  if ((resultado.magias_sempre_adicionadas || []).length > 0) itens.push(`Magias sempre preparadas: ${escHtml(resultado.magias_sempre_adicionadas.map(m => m.nome).join(', '))}`);
+  if ((resultado.expertise_bardo_aplicada || []).length > 0) itens.push(`Especialização Bardo: ${escHtml(resultado.expertise_bardo_aplicada.join(', '))}`);
+  if ((resultado.expertise_guardiao_aplicada || []).length > 0) itens.push(`Especialista Guardião: ${escHtml(resultado.expertise_guardiao_aplicada.join(', '))}`);
+  if ((resultado.expertise_ladino_aplicada || []).length > 0) itens.push(`Especialização Ladino: ${escHtml(resultado.expertise_ladino_aplicada.join(', '))}`);
+  if (resultado.estilo_luta_aplicado) itens.push(`Estilo de Luta: ${escHtml(resultado.estilo_luta_aplicado)}`);
+  if (resultado.estilo_luta_troca_aplicada) itens.push(`Troca de Estilo de Luta: ${escHtml(resultado.estilo_luta_troca_aplicada.de)} ${iconArrow} ${escHtml(resultado.estilo_luta_troca_aplicada.para)}`);
+  if (resultado.explorador_habil_aplicado?.expertise) itens.push(`Explorador Hábil: ${escHtml(resultado.explorador_habil_aplicado.expertise)}`);
+  if ((resultado.explorador_habil_aplicado?.idiomas || []).length > 0) itens.push(`Idiomas: ${escHtml(resultado.explorador_habil_aplicado.idiomas.join(', '))}`);
+  if ((resultado.academico_aplicado || []).length > 0) itens.push(`Acadêmico: ${escHtml(resultado.academico_aplicado.join(', '))}`);
+  if (resultado.conhecimento_primordial_aplicado) itens.push(`Conhecimento Primordial: ${escHtml(resultado.conhecimento_primordial_aplicado)}`);
   
-  if (truquesAdicionados.length > 0) itens.push(`Truques: +${truquesAdicionados.join(', ')}`);
-  if (magiasAdicionadas.length > 0) itens.push(`Magias: +${magiasAdicionadas.join(', ')}`);
-  if (grimorioAdicionado.length > 0) itens.push(`Grimório: +${grimorioAdicionado.join(', ')}`);
+  if (truquesAdicionados.length > 0) itens.push(`Truques: +${escHtml(truquesAdicionados.join(', '))}`);
+  if (magiasAdicionadas.length > 0) itens.push(`Magias: +${escHtml(magiasAdicionadas.join(', '))}`);
+  if (grimorioAdicionado.length > 0) itens.push(`Grimório: +${escHtml(grimorioAdicionado.join(', '))}`);
   if (subclasseMagiasAdicionadas.length > 0) {
-    const label = resultado.subclasse_escolhida ? `Magias de Subclasse (${resultado.subclasse_escolhida})` : 'Magias de Subclasse';
-    itens.push(`${label}: +${subclasseMagiasAdicionadas.join(', ')}`);
+    const label = resultado.subclasse_escolhida ? `Magias de Subclasse (${escHtml(resultado.subclasse_escolhida)})` : 'Magias de Subclasse';
+    itens.push(`${label}: +${escHtml(subclasseMagiasAdicionadas.join(', '))}`);
   }
   // Uma linha por troca: o resumo mostrava um par so, e agora pode haver
   // varias -- calar as demais faria o jogador confirmar o que nao viu.
-  for (const t of trocasMagia) itens.push(`Troca: ${t.de} ${iconArrow} ${t.para}`);
-  for (const t of trocasTruque) itens.push(`Troca de truque: ${t.de} ${iconArrow} ${t.para}`);
+  for (const t of trocasMagia) itens.push(`Troca: ${escHtml(t.de)} ${iconArrow} ${escHtml(t.para)}`);
+  for (const t of trocasTruque) itens.push(`Troca de truque: ${escHtml(t.de)} ${iconArrow} ${escHtml(t.para)}`);
   // Plano trocado: o item replicado dele desaparece do inventário.
   for (const nome of (resultado.itens_replicados_removidos || [])) itens.push(`Item replicado desapareceu: <strong>${escHtml(nome)}</strong>`);
 

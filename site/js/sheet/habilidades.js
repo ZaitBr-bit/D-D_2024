@@ -3392,7 +3392,7 @@ export function renderFeatureItem(f, source, ctx) {
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
         <button class="btn btn-sm btn-accent" data-config-maestrias="1">Definir Maestrias</button>
-        <span style="font-size:0.75rem;color:var(--text-muted)">${(char.maestrias_arma || []).join(', ') || 'Nenhuma selecionada'}</span>
+        <span style="font-size:0.75rem;color:var(--text-muted)">${escHtml((char.maestrias_arma || []).join(', ') || 'Nenhuma selecionada')}</span>
       </div>
     `;
   } else if (ehAtaqueImprudente) {
@@ -3477,7 +3477,7 @@ export function renderFeatureItem(f, source, ctx) {
     const furiaAtiva = !!getEstadoFuria()?.ativa;
     usosHtmlBody = `
       <div style="padding:4px 0 4px 16px;font-size:0.8rem;color:${furiaAtiva && animal ? 'var(--success)' : 'var(--text-muted)'}">
-        ${furiaAtiva && animal ? `<strong>Espírito ativo:</strong> ${animal}` : 'Escolha ao ativar Fúria: Águia, Lobo ou Urso'}
+        ${furiaAtiva && animal ? `<strong>Espírito ativo:</strong> ${escHtml(animal)}` : 'Escolha ao ativar Fúria: Águia, Lobo ou Urso'}
         ${(ctx.nivelClasse || 1) >= 14 ? ' (+ Carneiro, Falcão, Leão)' : ''}
       </div>
     `;
@@ -3969,7 +3969,7 @@ export function renderFeatureItem(f, source, ctx) {
   } else if (ehInferoResistencia && estadoBruxoSub) {
     // Patrono Ínfero nv10: Resistência Ínfera — escolher tipo no descanso
     const escolha = estadoBruxoSub.resistenciaInferaEscolha;
-    usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${escolha || 'Nenhuma'}</span>`;
+    usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${escHtml(escolha || 'Nenhuma')}</span>`;
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
         <select data-bruxo-subclasse-acao="resistencia_infera_escolha" style="padding:4px 8px;border-radius:4px;border:1px solid var(--border);font-size:0.8rem;background:var(--bg-card);color:var(--text)">
@@ -4039,7 +4039,7 @@ export function renderFeatureItem(f, source, ctx) {
     const semForma = estadoDruidaSub.usosDisponiveis <= 0;
     const selectDesabilitado = semForma && !constelacao;
     usosHtmlSummary = constelacao
-      ? `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">Ativa: ${constelacao}</span>`
+      ? `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">Ativa: ${escHtml(constelacao)}</span>`
       : `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">FS ${estadoDruidaSub.usosDisponiveis}/${estadoDruidaSub.usosMax}</span>`;
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
@@ -4092,7 +4092,7 @@ export function renderFeatureItem(f, source, ctx) {
   } else if (ehCacadorPresa && estadoGuardiaoSub) {
     // Caçador nv3: Presa do Caçador — escolha
     const escolha = estadoGuardiaoSub.presaCacadorEscolha;
-    usosHtmlSummary = escolha ? `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${escolha}</span>` : '';
+    usosHtmlSummary = escolha ? `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${escHtml(escolha)}</span>` : '';
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
         <span style="font-size:0.8rem;font-weight:600">Opção ativa:</span>
@@ -4106,7 +4106,7 @@ export function renderFeatureItem(f, source, ctx) {
   } else if (ehCacadorTaticas && estadoGuardiaoSub) {
     // Caçador nv7: Táticas Defensivas — escolha
     const escolha = estadoGuardiaoSub.taticasDefensivasEscolha;
-    usosHtmlSummary = escolha ? `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${escolha}</span>` : '';
+    usosHtmlSummary = escolha ? `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${escHtml(escolha)}</span>` : '';
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
         <span style="font-size:0.8rem;font-weight:600">Tática ativa:</span>
@@ -4120,7 +4120,7 @@ export function renderFeatureItem(f, source, ctx) {
   } else if (ehFerasCompanheiro && estadoGuardiaoSub) {
     // Senhor das Feras nv3: Companheiro Primal — tipo de fera
     const tipo = estadoGuardiaoSub.companheiroTipo;
-    usosHtmlSummary = tipo ? `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">Fera: ${tipo}</span>` : '';
+    usosHtmlSummary = tipo ? `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">Fera: ${escHtml(tipo)}</span>` : '';
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
         <span style="font-size:0.8rem;font-weight:600">Tipo de Fera:</span>
@@ -4357,7 +4357,7 @@ export function renderFeatureItem(f, source, ctx) {
       </div>
     `;
   } else if (ehAfinidadeElemental && estadoFeiticeiro) {
-    usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${estadoFeiticeiro.subclasses.draconica.afinidade_elemental || 'Não definida'}</span>`;
+    usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${escHtml(estadoFeiticeiro.subclasses.draconica.afinidade_elemental || 'Não definida')}</span>`;
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
         <button class="btn btn-sm btn-primary" data-feiticeiro-acao="afinidade-elemental">Definir Afinidade</button>
@@ -4546,7 +4546,7 @@ export function renderFeatureItem(f, source, ctx) {
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
         <button class="btn btn-sm btn-accent" data-config-maestrias="1">Definir Maestrias</button>
-        <span style="font-size:0.75rem;color:var(--text-muted)">${(char.maestrias_arma || []).join(', ') || 'Nenhuma selecionada'}</span>
+        <span style="font-size:0.75rem;color:var(--text-muted)">${escHtml((char.maestrias_arma || []).join(', ') || 'Nenhuma selecionada')}</span>
       </div>
     `;
   } else if (ehCriticoAprimorado) {
@@ -4612,7 +4612,7 @@ export function renderFeatureItem(f, source, ctx) {
     // (Classes.md:3904) -- "não solicita e não deixa". O botão abre a mesma
     // lista do assistente e grava no mesmo lugar.
     const estiloExtra = estiloLutaExtraDoCampeao();
-    usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${estiloExtra || 'a escolher'}</span>`;
+    usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${escHtml(estiloExtra || 'a escolher')}</span>`;
     usosHtmlBody = `
       <div style="padding:4px 0 4px 16px;font-size:0.8rem">
         <div style="color:var(--accent);font-weight:600">Passiva — Talento Adicional</div>
@@ -4621,7 +4621,7 @@ export function renderFeatureItem(f, source, ctx) {
         </div>
         <div class="no-print" style="display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap">
           <button class="btn btn-sm btn-accent" data-escolher-estilo-luta-extra="1">${estiloExtra ? 'Trocar Estilo' : 'Escolher Estilo'}</button>
-          <span style="font-size:0.75rem;color:var(--text-muted)">${estiloExtra || 'Nenhum escolhido'}</span>
+          <span style="font-size:0.75rem;color:var(--text-muted)">${escHtml(estiloExtra || 'Nenhum escolhido')}</span>
         </div>
       </div>
     `;
@@ -4633,7 +4633,7 @@ export function renderFeatureItem(f, source, ctx) {
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
         <button class="btn btn-sm btn-accent" data-config-maestrias="1">Definir Maestrias</button>
-        <span style="font-size:0.75rem;color:var(--text-muted)">${(char.maestrias_arma || []).join(', ') || 'Nenhuma selecionada'}</span>
+        <span style="font-size:0.75rem;color:var(--text-muted)">${escHtml((char.maestrias_arma || []).join(', ') || 'Nenhuma selecionada')}</span>
       </div>
     `;
   } else if (ehMaestriaPaladino) {
@@ -4644,7 +4644,7 @@ export function renderFeatureItem(f, source, ctx) {
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
         <button class="btn btn-sm btn-accent" data-config-maestrias="1">Definir Maestrias</button>
-        <span style="font-size:0.75rem;color:var(--text-muted)">${(char.maestrias_arma || []).join(', ') || 'Nenhuma selecionada'}</span>
+        <span style="font-size:0.75rem;color:var(--text-muted)">${escHtml((char.maestrias_arma || []).join(', ') || 'Nenhuma selecionada')}</span>
       </div>
     `;
   } else if (ehEspecialistaLadinoPendente) {
@@ -4661,7 +4661,7 @@ export function renderFeatureItem(f, source, ctx) {
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
         <button class="btn btn-sm btn-accent" data-config-maestrias="1">Definir Maestrias</button>
-        <span style="font-size:0.75rem;color:var(--text-muted)">${(char.maestrias_arma || []).join(', ') || 'Nenhuma selecionada'}</span>
+        <span style="font-size:0.75rem;color:var(--text-muted)">${escHtml((char.maestrias_arma || []).join(', ') || 'Nenhuma selecionada')}</span>
       </div>
     `;
   } else if (ehPoderPsionicoLadino && estadoLadino && estadoLadino.dadosPsionicosMaxL > 0) {
@@ -5230,7 +5230,7 @@ export function renderFeatureItem(f, source, ctx) {
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           ${dados.map((d, i) => `
             <div style="display:flex;align-items:center;gap:4px;padding:4px 8px;background:var(--bg-tertiary);border-radius:var(--radius);border:1px solid ${d.usado ? 'var(--border)' : 'var(--accent)'}">
-              <span style="font-size:1.1rem;font-weight:700;color:${d.usado ? 'var(--text-muted)' : 'var(--accent)'}${d.valor === 0 ? ';opacity:0.4' : ''}">${d.valor || '?'}</span>
+              <span style="font-size:1.1rem;font-weight:700;color:${d.usado ? 'var(--text-muted)' : 'var(--accent)'}${d.valor === 0 ? ';opacity:0.4' : ''}">${escHtml(d.valor || '?')}</span>
               ${d.valor > 0 && !d.usado ? '<button class="btn btn-sm btn-accent" data-mago-subclasse-acao="prodigio_usar_' + (i+1) + '" style="padding:2px 6px;font-size:0.7rem">Usar</button>' : ''}
               ${d.usado ? '<span style="font-size:0.65rem;color:var(--text-muted)">usado</span>' : ''}
             </div>
@@ -5243,7 +5243,7 @@ export function renderFeatureItem(f, source, ctx) {
   } else if (ehAdivinhadorTerceiroOlho && estadoMagoSub && estadoMagoSub.terceiroOlhoAtivo) {
     const usado = estadoMagoSub.terceiroOlhoUsado;
     const escolha = estadoMagoSub.terceiroOlhoEscolha;
-    usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${usado ? (escolha || 'Usado') : 'Disponível'}</span>`;
+    usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${usado ? escHtml(escolha || 'Usado') : 'Disponível'}</span>`;
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
         <select data-mago-subclasse-acao="terceiro_olho_escolha" style="padding:4px 8px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);font-size:0.8rem">
@@ -5312,7 +5312,7 @@ export function renderFeatureItem(f, source, ctx) {
       const efeito = efeitosEstilo[estiloEscolhido] || '';
       usosHtmlBody = `
         <div style="display:flex;align-items:center;gap:8px;padding:4px 0 4px 16px;flex-wrap:wrap">
-          <span class="badge badge-accent" style="font-size:0.8rem">${estiloEscolhido}</span>
+          <span class="badge badge-accent" style="font-size:0.8rem">${escHtml(estiloEscolhido)}</span>
           ${efeito ? `<span style="font-size:0.75rem;color:var(--text-muted)">${efeito}</span>` : ''}
         </div>
       `;

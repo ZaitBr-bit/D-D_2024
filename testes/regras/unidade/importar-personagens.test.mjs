@@ -15,6 +15,7 @@ import { resolve } from 'node:path';
 import { RAIZ, modulosApp } from './harness.mjs';
 
 const merge = await import(pathToFileURL(resolve(RAIZ, 'site/js/sync-merge.js')).href);
+const importacao = await import(pathToFileURL(resolve(RAIZ, 'site/js/regras-importacao.js')).href);
 
 /** Roda `fn` com a lista local de personagens vazia e restaura depois. */
 async function comListaVazia(fn) {
@@ -70,4 +71,31 @@ test('importarPersonagensDetalhado: arquivo que não é JSON ou não é lista de
     assert.match(objeto.erro, /lista/);
     assert.equal(store.importarPersonagens('{ "id": '), -1, 'a função antiga continua devolvendo -1');
   });
+});
+
+test('textoCorrecoes: uma frase por ficha, no singular e no plural', () => {
+  assert.deepEqual(importacao.textoCorrecoes([
+    { nome: 'Thorin', campos: ['pv_max', 'condicoes'] },
+    { nome: 'Thorin', campos: ['pv_max'] },
+  ]), [
+    'Thorin importado. 2 campos fora do formato foram corrigidos: PV máximo, Condições.',
+    'Thorin importado. 1 campo fora do formato foi corrigido: PV máximo.',
+  ]);
+});
+
+test('textoCorrecoes: caminhos com o mesmo nome de exibição contam uma vez', () => {
+  assert.deepEqual(importacao.textoCorrecoes([
+    { nome: 'Thorin', campos: ['recursos.familiar.pv_atual', 'recursos.familiar.pv_max'] },
+  ]), ['Thorin importado. 1 campo fora do formato foi corrigido: Recursos de classe.']);
+});
+
+test('textoRelatorioImportacao: as fichas corrigidas saem sob "Corrigidos:"', () => {
+  const resultado = {
+    erro: null, importados: ['Thorin'], jaExistentes: [],
+    ignorados: [{ indice: 1, id: 'x', nome: 'Ruim', motivo: 'sem atributos' }],
+    corrigidos: [{ nome: 'Thorin', campos: ['pv_max'] }],
+  };
+  assert.match(importacao.textoRelatorioImportacao({ resultado }),
+    /\nCorrigidos:\n- Thorin importado\. 1 campo fora do formato foi corrigido: PV máximo\.$/);
+  assert.doesNotMatch(importacao.textoRelatorioImportacao({ resultado: { ...resultado, corrigidos: [] } }), /Corrigidos:/);
 });

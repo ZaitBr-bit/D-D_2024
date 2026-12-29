@@ -382,7 +382,7 @@ export function renderCardTrocasOpcionais(ctx, state) {
           <div id="levelup-ladino-expertise" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px">
             ${elegiveis.map(p => `
               <label class="form-check levelup-check-label">
-                <input type="checkbox" data-ladino-expertise="${p}" ${(state.ladinoExpertise || []).includes(p) ? 'checked' : ''}> ${rotuloPericia(p)}
+                <input type="checkbox" data-ladino-expertise="${escHtml(p)}" ${(state.ladinoExpertise || []).includes(p) ? 'checked' : ''}> ${escHtml(rotuloPericia(p))}
               </label>
             `).join('')}
           </div>
@@ -423,7 +423,7 @@ export function renderCardEscolhasClasse(ctx, state) {
           <div id="levelup-bardo-expertise" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px">
             ${elegiveis.map(p => `
               <label class="form-check levelup-check-label">
-                <input type="checkbox" data-bardo-expertise="${p}" ${state.bardoExpertise.includes(p) ? 'checked' : ''}> ${rotuloPericia(p)}
+                <input type="checkbox" data-bardo-expertise="${escHtml(p)}" ${state.bardoExpertise.includes(p) ? 'checked' : ''}> ${escHtml(rotuloPericia(p))}
               </label>
             `).join('')}
           </div>
@@ -450,7 +450,7 @@ export function renderCardEscolhasClasse(ctx, state) {
           <div id="levelup-guardiao-expertise" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px">
             ${elegiveis.map(p => `
               <label class="form-check levelup-check-label">
-                <input type="checkbox" data-guardiao-expertise="${p}" ${state.guardiaoExpertise.includes(p) ? 'checked' : ''}> ${rotuloPericia(p)}
+                <input type="checkbox" data-guardiao-expertise="${escHtml(p)}" ${state.guardiaoExpertise.includes(p) ? 'checked' : ''}> ${escHtml(rotuloPericia(p))}
               </label>
             `).join('')}
           </div>
@@ -506,7 +506,7 @@ export function renderCardEscolhasClasse(ctx, state) {
           <div id="levelup-explorador-expertise" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px;margin-bottom:12px">
             ${elegiveisExp.map(p => `
               <label class="form-check levelup-check-label" style="cursor:pointer">
-                <input type="radio" name="explorador_expertise" value="${p}" ${state.exploradorExpertise === p ? 'checked' : ''}> ${rotuloPericia(p)}
+                <input type="radio" name="explorador_expertise" value="${escHtml(p)}" ${state.exploradorExpertise === p ? 'checked' : ''}> ${escHtml(rotuloPericia(p))}
               </label>
             `).join('')}
           </div>
@@ -543,7 +543,7 @@ export function renderCardEscolhasClasse(ctx, state) {
           <div id="levelup-academico" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px">
             ${elegiveisAc.map(p => `
               <label class="form-check levelup-check-label">
-                <input type="checkbox" data-academico-expertise="${p}" ${state.academicoExpertise.includes(p) ? 'checked' : ''}> ${rotuloPericia(p)}
+                <input type="checkbox" data-academico-expertise="${p}" ${state.academicoExpertise.includes(p) ? 'checked' : ''}> ${escHtml(rotuloPericia(p))}
               </label>
             `).join('')}
           </div>
@@ -580,7 +580,7 @@ export function renderCardEscolhasClasse(ctx, state) {
               <label class="form-check levelup-check-label">
                 <input type="radio" name="conhecimento_primordial_pericia" value="${p}"
                   data-conhecimento-primordial="${p}"
-                  ${state.conhecimentoPrimordialPericia === p ? 'checked' : ''}> ${rotuloPericia(p)}
+                  ${state.conhecimentoPrimordialPericia === p ? 'checked' : ''}> ${escHtml(rotuloPericia(p))}
               </label>
             `).join('')}
           </div>
@@ -791,7 +791,7 @@ export function renderCardMagias(ctx, state) {
     // de troca do Descanso Longo (sheet/grimorio.js/mostrarTrocaMagias,
     // que para o Mago le `char.grimorio`). O filtro da lista "entra" fica
     // em levelup-ui.js; aqui so muda o texto.
-    const fonte = ehMago ? 'do seu grimório' : `da lista de ${classeQueSobe}`;
+    const fonte = ehMago ? 'do seu grimório' : `da lista de ${escHtml(classeQueSobe)}`;
     const rotulo = tipoConj === 'conhecidas' ? 'magia conhecida' : 'magia preparada';
     // Issue #90: nasce minimizado (sem `open`) -- poluição visual no
     // assistente de level-up, mesmo padrão de "opcional, colapsado por
@@ -830,7 +830,7 @@ export function renderCardMagias(ctx, state) {
         <summary class="levelup-card-header" style="cursor:pointer">Trocar Truques (Opcional)</summary>
         <div class="levelup-card-body">
           <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:8px">
-            Troque quantos truques quiser por outros da lista de ${classeQueSobe}.
+            Troque quantos truques quiser por outros da lista de ${escHtml(classeQueSobe)}.
           </div>
           <div id="levelup-trocas-truque-feitas"></div>
           <div id="levelup-troca-truque"></div>
@@ -1262,7 +1262,7 @@ export function renderCardRevisao(ctx, state, steps) {
           <li><strong>HP:</strong> +${hpGanho} PV (${state.hpModo === 'rolado' ? `rolagem ${state.hpRolado}` : 'fixo'})</li>
   `;
 
-  if (state.subclasse) html += `<li><strong>Subclasse:</strong> ${state.subclasse}</li>`;
+  if (state.subclasse) html += `<li><strong>Subclasse:</strong> ${escHtml(state.subclasse)}</li>`;
 
   // Proficiencias da classe NOVA (livro:2051), pelo mesmo motivo que trouxe
   // a Classe para este resumo: a pericia escolhida aqui e gravada em
@@ -1283,28 +1283,28 @@ export function renderCardRevisao(ctx, state, steps) {
         .join(', ');
       html += `<li><strong>Atributos:</strong> ${resumoAttr || 'Nenhum'}</li>`;
     } else if (state.asiModo === 'talento' && state.talento) {
-      html += `<li><strong>Talento:</strong> ${state.talento}</li>`;
+      html += `<li><strong>Talento:</strong> ${escHtml(state.talento)}</li>`;
     }
   }
 
-  if (state.bardoExpertise.length > 0) html += `<li><strong>Especialização Bardo:</strong> ${state.bardoExpertise.join(', ')}</li>`;
-  if (state.guardiaoExpertise.length > 0) html += `<li><strong>Especialista Guardião:</strong> ${state.guardiaoExpertise.join(', ')}</li>`;
-  if (state.estiloLuta) html += `<li><strong>Estilo de Luta:</strong> ${state.estiloLuta}</li>`;
-  if (state.conhecimentoPrimordialPericia) html += `<li><strong>Conhecimento Primordial:</strong> ${state.conhecimentoPrimordialPericia}</li>`;
-  if (state.estiloLutaTrocarDe && state.estiloLutaTrocarPara) html += `<li><strong>Troca de Estilo de Luta:</strong> ${state.estiloLutaTrocarDe} &rarr; ${state.estiloLutaTrocarPara}</li>`;
-  if ((state.ladinoExpertise || []).length > 0) html += `<li><strong>Especialização Ladino:</strong> ${state.ladinoExpertise.join(', ')}</li>`;
-  if (state.exploradorExpertise) html += `<li><strong>Explorador Hábil:</strong> ${state.exploradorExpertise}, Idiomas: ${state.exploradorIdiomas.join(', ')}</li>`;
-  if (state.academicoExpertise.length > 0) html += `<li><strong>Acadêmico:</strong> ${state.academicoExpertise.join(', ')}</li>`;
-  if (state.truquesSelecionados.length > 0) html += `<li><strong>Truques:</strong> ${state.truquesSelecionados.join(', ')}</li>`;
-  if (state.magiasSelecionadas.length > 0) html += `<li><strong>Magias:</strong> ${state.magiasSelecionadas.join(', ')}</li>`;
-  if (state.grimorioSelecionados.length > 0) html += `<li><strong>Grimório:</strong> ${state.grimorioSelecionados.join(', ')}</li>`;
-  if (state.subclasseMagiasSelecionados.length > 0) html += `<li><strong>${calcularSubclasseArcana(ctx, state)?.escola || 'Subclasse'}:</strong> ${state.subclasseMagiasSelecionados.join(', ')}</li>`;
+  if (state.bardoExpertise.length > 0) html += `<li><strong>Especialização Bardo:</strong> ${escHtml(state.bardoExpertise.join(', '))}</li>`;
+  if (state.guardiaoExpertise.length > 0) html += `<li><strong>Especialista Guardião:</strong> ${escHtml(state.guardiaoExpertise.join(', '))}</li>`;
+  if (state.estiloLuta) html += `<li><strong>Estilo de Luta:</strong> ${escHtml(state.estiloLuta)}</li>`;
+  if (state.conhecimentoPrimordialPericia) html += `<li><strong>Conhecimento Primordial:</strong> ${escHtml(state.conhecimentoPrimordialPericia)}</li>`;
+  if (state.estiloLutaTrocarDe && state.estiloLutaTrocarPara) html += `<li><strong>Troca de Estilo de Luta:</strong> ${escHtml(state.estiloLutaTrocarDe)} &rarr; ${escHtml(state.estiloLutaTrocarPara)}</li>`;
+  if ((state.ladinoExpertise || []).length > 0) html += `<li><strong>Especialização Ladino:</strong> ${escHtml(state.ladinoExpertise.join(', '))}</li>`;
+  if (state.exploradorExpertise) html += `<li><strong>Explorador Hábil:</strong> ${escHtml(state.exploradorExpertise)}, Idiomas: ${escHtml(state.exploradorIdiomas.join(', '))}</li>`;
+  if (state.academicoExpertise.length > 0) html += `<li><strong>Acadêmico:</strong> ${escHtml(state.academicoExpertise.join(', '))}</li>`;
+  if (state.truquesSelecionados.length > 0) html += `<li><strong>Truques:</strong> ${escHtml(state.truquesSelecionados.join(', '))}</li>`;
+  if (state.magiasSelecionadas.length > 0) html += `<li><strong>Magias:</strong> ${escHtml(state.magiasSelecionadas.join(', '))}</li>`;
+  if (state.grimorioSelecionados.length > 0) html += `<li><strong>Grimório:</strong> ${escHtml(state.grimorioSelecionados.join(', '))}</li>`;
+  if (state.subclasseMagiasSelecionados.length > 0) html += `<li><strong>${calcularSubclasseArcana(ctx, state)?.escola || 'Subclasse'}:</strong> ${escHtml(state.subclasseMagiasSelecionados.join(', '))}</li>`;
   // Gravada por um caminho SEM DESFAZER, mesmo motivo da perícia/instrumento
   // da classe nova logo acima: o resumo tem de nomear o que foi escolhido.
   if ((state.rituaisBonusSelecionados || []).length > 0) html += `<li><strong>Magias Rituais (Bônus de Proficiência):</strong> ${escHtml(state.rituaisBonusSelecionados.join(', '))}</li>`;
-  if (state.trocarDe && state.trocarPara) html += `<li><strong>Troca:</strong> ${state.trocarDe} &rarr; ${state.trocarPara}</li>`;
-  if (state.manobrasNovasSelecionadas.length > 0) html += `<li><strong>Manobras:</strong> ${state.manobrasNovasSelecionadas.join(', ')}</li>`;
-  if (state.manobraTrocarDe && state.manobraTrocarPara) html += `<li><strong>Troca de Manobra:</strong> ${state.manobraTrocarDe} &rarr; ${state.manobraTrocarPara}</li>`;
+  if (state.trocarDe && state.trocarPara) html += `<li><strong>Troca:</strong> ${escHtml(state.trocarDe)} &rarr; ${escHtml(state.trocarPara)}</li>`;
+  if (state.manobrasNovasSelecionadas.length > 0) html += `<li><strong>Manobras:</strong> ${escHtml(state.manobrasNovasSelecionadas.join(', '))}</li>`;
+  if (state.manobraTrocarDe && state.manobraTrocarPara) html += `<li><strong>Troca de Manobra:</strong> ${escHtml(state.manobraTrocarDe)} &rarr; ${escHtml(state.manobraTrocarPara)}</li>`;
 
   html += `</ul>`;
 
