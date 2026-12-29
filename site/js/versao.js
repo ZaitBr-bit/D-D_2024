@@ -24,7 +24,7 @@ export const NOTAS_VERSAO = [
     versao: '3.5.1',
     data: '2026-12-28',
     rotulo: 'Importação segura',
-    resumo: 'Oi Evelyn S2. Arquivos de ficha adulterados não conseguem mais '
+    resumo: 'Arquivos de ficha adulterados não conseguem mais '
       + 'executar código no app.',
     melhorias: [],
     correcoes: [
