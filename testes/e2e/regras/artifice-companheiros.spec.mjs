@@ -16,6 +16,13 @@ async function lerChar(page) {
 // (mesma disciplina de artifice-ficha.spec.mjs e artifice-planos.spec.mjs).
 const SEC = '#secao-companheiros-artifice';
 
+/** Abre o popup de uma instância tocando no nome (a ação do popup o fecha). */
+async function abrirPopup(page, id, i = 0) {
+  await clicarSeletorFicha(page, `${SEC} [data-companheiro-cartao="${id}"][data-i="${i}"] strong`, { esperar: '#familiar-popup-sobreposicao' });
+}
+
+const POPUP = '#familiar-popup-sobreposicao';
+
 /** Soma dos espaços de magia gastos na fonte de conjuração. */
 async function espacosUsados(page) {
   return Object.values((await lerChar(page)).espacos_magia?.conjuracao || {}).reduce((s, n) => s + (Number(n) || 0), 0);
@@ -43,17 +50,25 @@ test('Ferreiro de Batalha: Defensor de Aço criado, PV aplicado, Reparar e dispe
   await aplicarPV(page, 'dano', '7');
   await assentar(page).catch(() => {});
   await expect(secao.locator('[data-companheiro-cartao="defensor-de-aco"]')).toContainText('PV 23/30');
-  await clicarSeletorFicha(page, `${SEC} [data-artifice-acao="defensor-reparar"]`);
+  await abrirPopup(page, 'defensor-de-aco');
+  await clicarSeletorFicha(page, `${POPUP} [data-artifice-acao="defensor-reparar"]`);
   await assentar(page).catch(() => {});
+  await expect(page.locator(POPUP)).toHaveCount(0);
   expect((await lerChar(page)).recursos.artifice.reparar_defensor_gastos).toBe(1);
-  await expect(secao.locator('[data-artifice-acao="defensor-reparar"]')).toContainText('(2/3)');
+  await abrirPopup(page, 'defensor-de-aco');
+  const reparar = page.locator(`${POPUP} [data-artifice-acao="defensor-reparar"]`);
+  await expect(reparar).toContainText('(2/3)');
+  await page.locator('#btn-fechar-familiar-popup').click();
   // Esgota os usos: o botão fica desabilitado em (0/3) e o contador não passa de 3.
   for (let k = 0; k < 2; k++) {
-    await clicarSeletorFicha(page, `${SEC} [data-artifice-acao="defensor-reparar"]`);
+    await abrirPopup(page, 'defensor-de-aco');
+    await clicarSeletorFicha(page, `${POPUP} [data-artifice-acao="defensor-reparar"]`);
     await assentar(page).catch(() => {});
   }
-  await expect(secao.locator('[data-artifice-acao="defensor-reparar"]')).toContainText('(0/3)');
-  await expect(secao.locator('[data-artifice-acao="defensor-reparar"]')).toBeDisabled();
+  await abrirPopup(page, 'defensor-de-aco');
+  await expect(reparar).toContainText('(0/3)');
+  await expect(reparar).toBeDisabled();
+  await page.locator('#btn-fechar-familiar-popup').click();
   expect((await lerChar(page)).recursos.artifice.reparar_defensor_gastos).toBe(3);
   // PV decimal é truncado: 2.9 vira 2 de dano (30 - 7 = 23 -> 21).
   await aplicarPV(page, 'dano', '2.9');
@@ -72,16 +87,19 @@ test('Ferreiro de Batalha: Defensor de Aço criado, PV aplicado, Reparar e dispe
   const cartaoDef = secao.locator('[data-companheiro-cartao="defensor-de-aco"]');
   await expect(cartaoDef).toContainText('PV 0/30');
   await expect(cartaoDef).toContainText('Destruído');
-  await expect(cartaoDef.locator('[data-artifice-acao="companheiro-dano"]')).toBeDisabled();
-  await expect(cartaoDef.locator('[data-artifice-acao="companheiro-cura"]')).toBeDisabled();
-  await expect(cartaoDef.locator('[data-artifice-acao="defensor-reparar"]')).toHaveCount(0);
+  await expect(cartaoDef.locator('[data-artifice-acao="companheiro-dano"]')).toHaveCount(0);
+  await expect(cartaoDef.locator('[data-artifice-acao="companheiro-cura"]')).toHaveCount(0);
+  await abrirPopup(page, 'defensor-de-aco');
+  await expect(reparar).toHaveCount(0);
+  await page.locator('#btn-fechar-familiar-popup').click();
   expect(await espacosUsados(page)).toBe(0);
   await clicarSeletorFicha(page, `${SEC} [data-artifice-acao="defensor-reviver"]`);
   await assentar(page).catch(() => {});
   await expect(cartaoDef).toContainText('PV 30/30');
   await expect(cartaoDef).not.toContainText('Destruído');
   expect(await espacosUsados(page)).toBe(1);
-  await clicarSeletorFicha(page, `${SEC} [data-artifice-acao="companheiro-dispensar"]`);
+  await abrirPopup(page, 'defensor-de-aco');
+  await clicarSeletorFicha(page, `${POPUP} [data-artifice-acao="companheiro-dispensar"]`);
   await assentar(page).catch(() => {});
   await expect(secao.locator('[data-companheiro-cartao]')).toHaveCount(0);
   expect(erros, erros.join('; ')).toEqual([]);
@@ -111,10 +129,12 @@ test('Artilheiro 15: criação grátis cria os dois canhões; gastar espaço cus
   // O espaço gasto fica em espacos_magia.conjuracao (mesma leitura do spec de Carregar, artifice-planos.spec.mjs).
   expect(await espacosUsados(page)).toBe(1);
   // Sem os dois canhões, gastar espaço cria os dois e custa dois espaços.
-  await clicarSeletorFicha(page, `${SEC} [data-artifice-acao="canhao-detonar"][data-i="0"]`);
+  await abrirPopup(page, 'canhao-mistico');
+  await clicarSeletorFicha(page, `${POPUP} [data-artifice-acao="canhao-detonar"][data-i="0"]`);
   await expect(page.locator('#toast-container .toast').last()).toHaveText(/^Quando o canhão sofre dano/);
   await assentar(page).catch(() => {});
-  await clicarSeletorFicha(page, `${SEC} [data-artifice-acao="canhao-detonar"][data-i="0"]`);
+  await abrirPopup(page, 'canhao-mistico');
+  await clicarSeletorFicha(page, `${POPUP} [data-artifice-acao="canhao-detonar"][data-i="0"]`);
   await assentar(page).catch(() => {});
   await expect(secao.locator('[data-companheiro-cartao="canhao-mistico"]')).toHaveCount(0);
   await expect(secao.locator('[data-artifice-acao="companheiro-criar-espaco"]')).toHaveText('Criar 2 canhões gastando 2 espaços');
@@ -142,6 +162,20 @@ test('Servo Homúnculo aparece com a magia preparada e usa o círculo escolhido'
   expect((await lerChar(page)).recursos.artifice.companheiros['servo-homunculo'][0].circulo).toBe(3);
   expect(erros, erros.join('; ')).toEqual([]);
 });
+
+for (const [subclasse, nivel, xp, id] of [['Ferreiro de Batalha', 5, 6500, 'defensor-de-aco'], ['Artilheiro', 15, 165000, 'canhao-mistico']]) {
+  test(`${subclasse}: há divisória entre companheiros de tipos diferentes`, async ({ context }) => {
+    const { page, erros } = await abrirFicha(context, {
+      classe: 'Artífice', subclasse, nivel, xp, atributos: ATR,
+      magias_preparadas: [{ nome: 'Servo Homúnculo', circulo: 2, classe: 'Artífice' }],
+      recursos: { artifice: { companheiros: { [id]: [{ pv_atual: 10 }], 'servo-homunculo': [{ pv_atual: 15, circulo: 2 }] } } },
+    }, `regras-artifice-divisoria-${id}`);
+    const linhas = page.locator(`${SEC} .campo-linha`);
+    await expect(linhas).toHaveCount(2);
+    await expect(linhas.nth(1)).toHaveCSS('border-top-width', '1px');
+    expect(erros, erros.join('; ')).toEqual([]);
+  });
+}
 
 /** Abre todos os <details> da ficha para os botões ficarem visíveis. */
 async function abrirTudo(page) {

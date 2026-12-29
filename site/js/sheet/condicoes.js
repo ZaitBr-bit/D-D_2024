@@ -79,8 +79,8 @@ const CONDICOES_DESCRICAO = {
   'Surdo': 'Nao pode ouvir. Falha automatica em testes que dependam de audicao.'
 };
 
-/** Renderiza secao de condicoes ativas */
-export function renderSecaoCondicoes() {
+/** Reúne o conteúdo do card Condições, usado pelo desenho e por condicoesVazias(). */
+function coletarCondicoes() {
   const condicoes = char.condicoes || [];
   const temCondicao = condicoes.length > 0;
 
@@ -113,17 +113,47 @@ export function renderSecaoCondicoes() {
   const efeitosVistos = new Set();
   const efeitosUnicos = efeitosAtivos.filter(e => { const base = e.nome.replace(/ \(.*\)$/, ''); if (efeitosVistos.has(base)) return false; efeitosVistos.add(base); return true; });
 
+  const concAtiva = getConcentracaoAtiva();
+  const vazia = !temCondicao && !concAtiva && !furiaIrracionalAtiva && !auraCoragemImune && !auraDevocaoImune
+    && imunidadesMagia.length + condicoesMagia.length + efeitosUnicos.length === 0;
+
+  return { condicoes, temCondicao, concAtiva, furiaIrracionalAtiva, auraCoragemImune, auraDevocaoImune,
+    imunidadesMagia, condicoesMagia, efeitosUnicos, vazia };
+}
+
+/** Sem condição, Concentração, imunidade, condição de magia ou efeito ativo. */
+export function condicoesVazias() {
+  return coletarCondicoes().vazia;
+}
+
+/** Card de uma linha para Condições ou Defesas sem conteúdo. */
+function cardLinha(titulo, texto, botoes) {
+  return `
+    <div class="card card-linha">
+      <h2>${titulo}</h2>
+      <span class="card-linha-texto">${texto}</span>
+      <span class="card-linha-acoes no-print">${botoes}</span>
+    </div>
+  `;
+}
+
+/** Renderiza secao de condicoes ativas */
+export function renderSecaoCondicoes() {
+  const { condicoes, temCondicao, concAtiva, furiaIrracionalAtiva, auraCoragemImune, auraDevocaoImune,
+    imunidadesMagia, condicoesMagia, efeitosUnicos, vazia } = coletarCondicoes();
+  const botoes = `
+          <button class="btn btn-sm btn-secondary" id="btn-modificadores" title="Buffs temporários de aliados ou itens (CA, iniciativa, deslocamento, magia)">Modificadores</button>
+          <button class="btn btn-sm btn-secondary" id="btn-gerenciar-condicoes">Gerenciar</button>`;
+  if (vazia) return cardLinha('Condições', 'Nenhuma', botoes);
+
   return `
     <div class="card" style="${temCondicao ? 'border-color:var(--warning)' : ''}">
       <div class="card-header">
         <h2>Condições${temCondicao ? ` (${condicoes.length})` : ''}</h2>
-        <span class="no-print" style="display:flex;gap:4px">
-          <button class="btn btn-sm btn-secondary" id="btn-modificadores" title="Buffs temporários de aliados ou itens (CA, iniciativa, deslocamento, magia)">Modificadores</button>
-          <button class="btn btn-sm btn-secondary" id="btn-gerenciar-condicoes">Gerenciar</button>
+        <span class="no-print" style="display:flex;gap:4px">${botoes}
         </span>
       </div>
       ${(() => {
-        const concAtiva = getConcentracaoAtiva();
         if (!concAtiva) return '';
         return `
           <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;margin-bottom:6px;background:linear-gradient(90deg, rgba(193,122,0,0.1), transparent);border-left:3px solid var(--warning);border-radius:var(--radius-sm)">
@@ -186,8 +216,8 @@ export function renderSecaoCondicoes() {
   `;
 }
 
-/** Renderiza secao de defesas (resistencias, vulnerabilidades, imunidades) */
-export function renderSecaoDefesas() {
+/** Reúne o conteúdo do card Defesas, usado pelo desenho e por defesasVazias(). */
+function coletarDefesas() {
   const resistencias = [...(char.resistencias || [])];
   const vulnerabilidades = char.vulnerabilidades || [];
   const imunidades = [...(char.imunidades || [])];
@@ -241,16 +271,22 @@ export function renderSecaoDefesas() {
   const temDefesa = resistenciasTotais.length > 0 || vulnerabilidades.length > 0 || imunidades.length > 0 || imunidadesMagicas.length > 0
     || dItens.imunidades.length > 0 || dItens.escolhasPendentes.length > 0;
 
-  if (!temDefesa) {
-    return `
-      <div class="card">
-        <div class="card-header">
-          <h2>Defesas</h2>
-          <button class="btn btn-sm btn-secondary no-print" id="btn-gerenciar-defesas">Gerenciar</button>
-        </div>
-        <div style="color:var(--text-muted);font-size:0.85rem;text-align:center;padding:8px">Nenhuma defesa configurada</div>
-      </div>
-    `;
+  return { resistencias, vulnerabilidades, imunidades, resistenciasTotais, resistenciasFuriaAtivas, resistenciasPetrificadoAtivas,
+    resistenciasMagicas, imunidadesMagicas, resistenciasItem, imunidadesItem, dItens, vazia: !temDefesa };
+}
+
+/** Sem resistência, vulnerabilidade, imunidade ou escolha de item pendente. */
+export function defesasVazias() {
+  return coletarDefesas().vazia;
+}
+
+/** Renderiza secao de defesas (resistencias, vulnerabilidades, imunidades) */
+export function renderSecaoDefesas() {
+  const { resistencias, vulnerabilidades, imunidades, resistenciasTotais, resistenciasFuriaAtivas, resistenciasPetrificadoAtivas,
+    resistenciasMagicas, imunidadesMagicas, resistenciasItem, imunidadesItem, dItens, vazia } = coletarDefesas();
+  if (vazia) {
+    return cardLinha('Defesas', 'Nenhuma defesa configurada',
+      '<button class="btn btn-sm btn-secondary" id="btn-gerenciar-defesas">Gerenciar</button>');
   }
 
   let html = `

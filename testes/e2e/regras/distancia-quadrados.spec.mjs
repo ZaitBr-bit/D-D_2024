@@ -162,11 +162,10 @@ const NECRO_MORTOS = {
   ] } } } },
 };
 
-test('Espírito Esquelético: card e ficha mostram o deslocamento e o alcance do Raio da Cova em quadrados', async ({ context }) => {
+test('Espírito Esquelético: a ficha mostra o deslocamento e o alcance do Raio da Cova em quadrados', async ({ context }) => {
   const { page, erros } = await abrirFicha(context, NECRO_MORTOS, 'quadrados-espirito-esq');
   await assentar(page).catch(() => {});
   const card = page.locator('[data-morto-vivo="e1"]');
-  await expect(card).toContainText('9 m (6 q)');
   await card.locator('strong').first().click();
   const popup = page.locator('#familiar-popup-sobreposicao');
   await expect(popup.locator('p', { hasText: 'Deslocamento' })).toContainText('9 m (6 q)');
@@ -179,7 +178,6 @@ test('Espírito Fantasmagórico: alcance corpo a corpo e Voo em quadrados', asyn
   const { page, erros } = await abrirFicha(context, NECRO_MORTOS, 'quadrados-espirito-fan');
   await assentar(page).catch(() => {});
   const card = page.locator('[data-morto-vivo="e2"]');
-  await expect(card).toContainText('9 m (6 q); Voo 12 m (8 q) (pairar)');
   await card.locator('strong').first().click();
   const popup = page.locator('#familiar-popup-sobreposicao');
   await expect(popup.locator('p', { hasText: 'Deslocamento' })).toContainText('9 m (6 q); Voo 12 m (8 q) (pairar)');
@@ -187,10 +185,11 @@ test('Espírito Fantasmagórico: alcance corpo a corpo e Voo em quadrados', asyn
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
 
-test('Morto-Vivo do apêndice (Zumbi): linha do card mostra o deslocamento em quadrados', async ({ context }) => {
+test('Morto-Vivo do apêndice (Zumbi): popup mostra o deslocamento em quadrados', async ({ context }) => {
   const { page, erros } = await abrirFicha(context, NECRO_MORTOS, 'quadrados-zumbi');
   await assentar(page).catch(() => {});
-  await expect(page.locator('[data-morto-vivo="z1"]')).toContainText('6 m (4 q)');
+  await page.locator('[data-morto-vivo="z1"] strong').click();
+  await expect(page.locator('#familiar-popup-sobreposicao')).toContainText('6 m (4 q)');
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
 

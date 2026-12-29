@@ -15,6 +15,7 @@ build: o navegador carrega os módulos como estão no repositório.
 - [Ficha (`site/js/sheet/`)](#ficha-sitejssheet)
 - [Criador (`site/js/creator/`)](#criador-sitejscreator)
 - [Módulos de regras](#módulos-de-regras-regras-js)
+- [Ordem da ficha](#ordem-da-ficha)
 - [Multiclasse](#multiclasse)
 - [Recursos de classe na ficha](#recursos-de-classe-na-ficha)
 - [Fontes e expansões](#fontes-e-expansões)
@@ -100,18 +101,20 @@ no Bárbaro, `classes/barbaro.js`.
 | `migracoes.js` | Migrações de fichas legadas, rodadas na abertura |
 | `contexto-classe.js` | Contexto por classe (`contextosDeClasse()`): classe, subclasse, nível NAQUELA classe e os dados dela. Base de toda leitura multiclasse |
 | `reservas-espacos.js` | Reservas de espaço de magia por fonte (`conjuracao` e `pacto`); `gastarEspaco` e `recuperarUmEspaco` são os únicos escritores de `char.espacos_magia` em runtime |
-| `ficha.js` | `renderFichaCompleta`: monta a página chamando os `renderSecao*` |
+| `ficha.js` | `renderFichaCompleta`: monta a página chamando os `renderSecao*`, na ordem descrita em [Ordem da ficha](#ordem-da-ficha) |
 | `recursos-classe.js` | Recursos de classe em chips (faixa do card Magias e card Recursos de Classe) e o popup de descrição — ver [Recursos de classe na ficha](#recursos-de-classe-na-ficha) |
 | `ataques.js` / `ataque-calculo.js` | Seção Ataques (armas equipadas, Atq, dano, mãos) e o cálculo de ataque e dano de uma arma |
 | `maos-ui.js` | Mãos do personagem: listar, adicionar, renomear, remover |
 | `modificadores.js` | Modificadores temporários manuais |
 | `item-customizado-form.js` | Formulário do item personalizado |
 | `ultima-carga.js` | Modal da regra da última carga de um item |
-| `companheiros-artifice.js` | Seção dos companheiros do Artífice (Defensor de Aço, Canhão Instável…) |
+| `companheiros-artifice.js` | Companheiros do Artífice (Defensor de Aço, Canhão Místico, Servo Homúnculo): grupo do card **Em campo**, com uma linha por criatura (Dano e Cura, ou Reviver no Defensor destruído), popup com a ficha e as demais ações (Reparar, Detonar, Dispensar) e os botões de criar |
+| `criatura-linha.js` | Linha compacta de criatura (nome, PV, CA, situação e botões) e o popup que abre ao tocar nela; a ação do popup fecha o popup antes de rodar |
+| `em-campo.js` | Card **Em campo**: reúne companheiros do Artífice, mortos-vivos e familiar, nessa ordem, com subtítulo quando há mais de um grupo; sem grupo, o card não aparece |
 | `forma-selvagem.js` | Forma Selvagem do Druida: tela de formas conhecidas e de escolha da forma (cards com ficha técnica em popup), card **Forma Selvagem ATIVA** abaixo do cabeçalho, bloqueio de conjuração em forma. O Companheiro Selvagem usa a tela de escolha do familiar (`familiar.js`) com tipo Feérico e custo à escolha. Regra pura em `regras-forma-selvagem.js` |
-| `pv-criatura.js` | Modal de dano e cura (seletor de roda, igual ao do personagem) usado pelos cards de criaturas: familiar e companheiros do Artífice |
-| `familiar.js` | Convocar Familiar: tela de escolha da forma (cards com ficha técnica em popup) aberta ao conjurar por espaço, Ritual, uso grátis ou Pacto da Corrente, e o card **Familiar** acima das magias (PV, descartar, reaparecer, dispensar). A regra pura está em `regras-familiar.js` |
-| `necromante.js` | Subclasse Necromante (Arcana Unleashed): card Mortos-Vivos (registro, PV por modal, dispensar), Vitalidade Morta-Viva ao conjurar Necromancia com espaço, registro após Animar Mortos, Resiliência Sepulcral na Recuperação Arcana, Colher, Fortalecer e Extinguir Mortos-Vivos |
+| `pv-criatura.js` | Modal de dano e cura (seletor de roda, igual ao do personagem) usado pelas criaturas do card Em campo: familiar, companheiros do Artífice e mortos-vivos |
+| `familiar.js` | Convocar Familiar: tela de escolha da forma (cards com ficha técnica em popup) aberta ao conjurar por espaço, Ritual, uso grátis ou Pacto da Corrente, e o grupo **Familiar** do card Em campo: linha com Dano e Cura (ou Reaparecer), e Descartar e Dispensar no popup. A regra pura está em `regras-familiar.js` |
+| `necromante.js` | Subclasse Necromante (Arcana Unleashed): grupo **Mortos-Vivos** do card Em campo (uma linha por morto-vivo, 4 à vista e o resto recolhido; Dispensar, Golpe Debilitante e Necrose Esmagadora no popup; registro e ações do grupo abaixo das linhas), Vitalidade Morta-Viva ao conjurar Necromancia com espaço, registro após Animar Mortos, Resiliência Sepulcral na Recuperação Arcana, Colher, Fortalecer e Extinguir Mortos-Vivos |
 | `hp-descanso.js` | PV, dados de vida, descanso curto e longo |
 | `habilidades.js` | Habilidades ativas e itens de característica |
 | `combate.js` | Deslocamento, ataques, iniciativa, perícias, carga |
@@ -122,7 +125,7 @@ no Bárbaro, `classes/barbaro.js`.
 | `caracteristicas.js` | Características de classe, subclasse e traços de espécie |
 | `magias.js` | Seção de magias, espaços, concentração, metamagia, magias personalizadas |
 | `grimorio.js` | Buscas e trocas de magia, grimório do Mago |
-| `condicoes.js` | Condições, defesas, sentidos e proficiências |
+| `condicoes.js` | Condições, defesas, sentidos e proficiências. Os cards Condições e Defesas sem conteúdo (`condicoesVazias`, `defesasVazias`) são desenhados numa linha: título, texto e botões |
 | `inventario.js` | Inventário, arrasta-e-solta, seletores, itens personalizados |
 | `detalhes.js` | Detalhes pessoais |
 | `impressao.js` | Versão formatada para impressão |
@@ -168,6 +171,29 @@ sem navegador. A tela chama essas funções e só desenha o resultado.
 | Forma Selvagem | `regras-forma-selvagem.js` (tabela Formas de Feras, formas elegíveis por ND e voo, PV temporários, Círculo da Lua, formas conhecidas) |
 | Equipamento | `regras-equipamento.js` |
 | Cobertura de testes | `regras-cobertura.js` (mapa de cobertura usado pelos testes de gatilho) |
+| Ordem da ficha | `regras-ordem-ficha.js` (classe principal, perfil e ordem dos blocos do turno) |
+
+## Ordem da ficha
+
+De cima para baixo:
+
+1. Identidade, Forma Selvagem ativa e aviso de Dádiva Épica.
+2. Combate. Com PV 0, a Salvaguarda Contra Morte fica junto dos PV.
+3. Condições e Defesas, só as que têm conteúdo.
+4. Blocos do turno, na ordem do perfil (`regras-ordem-ficha.js`).
+5. Condições e Defesas vazias, uma linha cada.
+6. Atributos, Salvaguardas, Sentidos, Perícias e os demais cards.
+
+| Perfil | Quem | Blocos do turno |
+|---|---|---|
+| `conjurador` | Classe principal com conjuração plena ou de pacto: Bardo, Bruxo, Clérigo, Druida, Feiticeiro, Mago | Magias, Em campo, Ataques, Recursos |
+| `misto` | Os demais que conjuram por alguma classe: Paladino, Guardião, Artífice, Cavaleiro Místico, Trapaceiro Arcano | Ataques, Em campo, Magias, Recursos |
+| `marcial` | Ninguém conjura por classe, ou está em Forma Selvagem que impede conjurar | Ataques, Em campo, Recursos, Magias |
+
+- Classe principal é a de maior nível. No empate vence a de conjuração mais forte
+  (plena ou pacto, meia, um terço com subclasse, nenhuma) e depois a adquirida primeiro.
+- Canção da Lâmina e Lâmina Maldita ficam imediatamente acima de Ataques.
+- Bloco que o personagem não tem não aparece.
 
 ## Multiclasse
 

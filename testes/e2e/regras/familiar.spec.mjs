@@ -1,7 +1,7 @@
 // ============================================================
 // Convocar Familiar: ao conjurar (espaço, Ritual ou Pacto da Corrente) abre
 // a tela de escolha da forma, com as informações de cada uma; escolhida a
-// forma, a ficha ganha o card "Familiar" acima das magias, com PV,
+// forma, o familiar entra no card "Em campo", com PV,
 // descartar, reaparecer e dispensar.
 //
 // Todos CLICAM: o que o dono pediu é o fluxo de conjurar e controlar.
@@ -14,6 +14,11 @@ const MAGO = {
   pericias_proficientes: ['Arcanismo', 'História'],
   grimorio: [{ nome: 'Convocar Familiar', circulo: 1 }],
   magias_preparadas: [{ nome: 'Convocar Familiar', circulo: 1, classe: 'Mago' }],
+  // Ataques só aparece com arma equipada.
+  inventario: [{
+    nome: 'Adaga', tipo: 'arma', quantidade: 1, equipado: true, descricao: '',
+    dados: { categoria: 'Armas Simples Corpo a Corpo', dano: '1d4 Perfurante', propriedades: 'Acuidade, Leve', peso: '0,5 kg' },
+  }],
 };
 
 /** Abre todos os <details> (a ficha nasce com os blocos recolhidos). */
@@ -35,7 +40,7 @@ async function gastos1(page) {
   return Number(p.espacos_magia?.conjuracao?.[1] || 0);
 }
 
-test('espaço: a tela de escolha mostra as formas e as informações, e o familiar aparece acima das magias', async ({ context }) => {
+test('espaço: a tela de escolha mostra as formas e as informações, e o familiar aparece entre as magias e os ataques', async ({ context }) => {
   const { page, erros } = await fichaDoMago(context, 'familiar-espaco');
   const antes = await gastos1(page);
 
@@ -66,11 +71,16 @@ test('espaço: a tela de escolha mostra as formas e as informações, e o famili
   const card = page.locator('#card-familiar');
   await expect(card).toBeVisible();
   await expect(card).toContainText('Gato');
-  await expect(card).toContainText('Celestial');
+  await card.locator('strong').click();
+  await expect(page.locator('#familiar-popup-sobreposicao')).toContainText('Celestial');
+  await page.locator('#btn-fechar-familiar-popup').click();
   const posicaoCard = await card.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
   const posicaoMagias = await page.locator('.card', { has: page.locator('h2', { hasText: /^Magias$/ }) }).first()
     .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-  expect(posicaoCard, 'o card do familiar fica acima das magias').toBeLessThan(posicaoMagias);
+  expect(posicaoCard, 'para o Mago o familiar fica abaixo das magias').toBeGreaterThan(posicaoMagias);
+
+  const posicaoAtaques = await page.locator('#secao-ataques').evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  expect(posicaoCard, 'e acima dos ataques').toBeLessThan(posicaoAtaques);
 
   expect(await gastos1(page), 'conjurar pelo espaço gasta um espaço').toBe(antes + 1);
   expect((await personagemSalvo(page)).recursos.familiar).toMatchObject({ forma: 'Gato', tipo: 'Celestial', pv_atual: 2, situacao: 'ativo' });
@@ -133,17 +143,22 @@ test('controle: PV, descartar, reaparecer, desaparecer a 0 PV e dispensar', asyn
   await aplicarPV(page, 'dano', '1');
   await expect(card).toContainText('PV 1/2');
 
+  await card.locator('strong').click();
   await page.locator('[data-familiar-acao="descartar"]').click();
   await expect(card).toContainText('Na mini dimensão');
   await expect(page.locator('[data-familiar-acao="dano"]'), 'na mini dimensão não leva dano').toHaveCount(0);
   await page.locator('[data-familiar-acao="reaparecer"]').click();
-  await expect(card).toContainText('Em campo');
+  await expect(page.locator('[data-familiar-acao="dano"]'), 'de volta, leva dano').toHaveCount(1);
   await expect(card, 'os PV se mantêm').toContainText('PV 1/2');
 
   await aplicarPV(page, 'dano', '5');
   await expect(card).toContainText('Desapareceu');
   await expect(card).toContainText('PV 0/2');
+  await expect(page.locator('#card-familiar [data-familiar-acao]'), 'desaparecido não tem botão na linha').toHaveCount(0);
 
+  await card.locator('strong').click();
+  await expect(page.locator('[data-familiar-acao="dispensar"]')).toBeVisible();
+  await expect(page.locator('#familiar-popup-sobreposicao [data-familiar-acao="descartar"]'), 'desaparecido não se descarta').toHaveCount(0);
   await page.locator('[data-familiar-acao="dispensar"]').click();
   await page.locator('#btn-confirmar-dispensar-familiar').click();
   await assentar(page).catch(() => {});
@@ -190,7 +205,8 @@ test('Pacto da Corrente: as formas especiais aparecem e o tipo é o da própria 
 
   const card = page.locator('#card-familiar');
   await expect(card).toContainText('Diabrete');
-  await expect(card).toContainText('Ínfero');
+  await card.locator('strong').click();
+  await expect(page.locator('#familiar-popup-sobreposicao')).toContainText('Ínfero');
 
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });

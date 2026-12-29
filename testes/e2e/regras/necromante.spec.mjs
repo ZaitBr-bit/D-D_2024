@@ -96,8 +96,9 @@ test('Necromante: o familiar oferece Esqueleto e Zumbi e o tipo Morto-Vivo', asy
   await page.locator('[data-familiar-tipo="Morto-Vivo"]').click();
   await page.locator('#btn-confirmar-familiar').click();
   await assentar(page).catch(() => {});
-  await expect(page.locator('#card-familiar')).toContainText('Morto-Vivo');
-  await expect(page.locator('#card-familiar')).toContainText('abrir mão de um ataque');
+  await page.locator('#card-familiar strong').click();
+  await expect(page.locator('#familiar-popup-sobreposicao')).toContainText('Morto-Vivo');
+  await expect(page.locator('#familiar-popup-sobreposicao')).toContainText('abrir mão de um ataque');
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
 
@@ -278,12 +279,14 @@ test('Mortos-Vivos: registrar com Fortitude, mexer nos PV pelo modal e dispensar
   await assentar(page).catch(() => {});
   await expect(card.locator('[data-morto-vivo]')).toHaveCount(2);
   const primeiro = card.locator('[data-morto-vivo]').first();
-  await expect(primeiro, 'tipo, CA, deslocamento e ND como no card do Familiar').toContainText('Morto-Vivo Médio');
   await expect(primeiro).toContainText('CA 13');
-  await expect(primeiro).toContainText('9 m');
-  await expect(primeiro).toContainText('ND 1/4');
   await primeiro.locator('strong').click();
-  await expect(page.locator('#familiar-popup-sobreposicao')).toContainText('Esqueleto');
+  const popup = page.locator('#familiar-popup-sobreposicao');
+  await expect(popup).toContainText('Esqueleto');
+  await expect(popup, 'tipo, deslocamento e ND como na ficha do Familiar').toContainText('Morto-Vivo Médio');
+  await expect(popup).toContainText('9 m');
+  await expect(popup).toContainText('ND 1/4');
+  await expect(popup, 'Golpe Debilitante informado').toContainText('+3 de dano Necrótico');
   await page.locator('#btn-fechar-familiar-popup').click();
   const salvo = (await personagemSalvo(page)).recursos.mago.subclasses.necromante.mortos_vivos;
   expect(salvo[0].pv_max, 'PV do Esqueleto (13) + Int 3 + metade do nível 3').toBe(13 + 6);
@@ -296,8 +299,8 @@ test('Mortos-Vivos: registrar com Fortitude, mexer nos PV pelo modal e dispensar
   await assentar(page).catch(() => {});
   await expect(card.locator('[data-morto-vivo]').first()).toContainText(`PV ${13 + 6 - 4}/${13 + 6}`);
 
-  await expect(card, 'Golpe Debilitante informado').toContainText('+3 de dano Necrótico');
-  await card.locator('[data-morto-vivo]').first().locator('[data-necromante-acao="dispensar"]').click();
+  await card.locator('[data-morto-vivo]').first().locator('strong').click();
+  await page.locator('#familiar-popup-sobreposicao [data-necromante-acao="dispensar"]').click();
   await assentar(page).catch(() => {});
   await expect(card.locator('[data-morto-vivo]')).toHaveCount(1);
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
@@ -330,9 +333,9 @@ test('Invocar Morto-Vivo: escolhe a forma do Espírito, registra com PV do círc
   const espirito = card.locator('[data-morto-vivo]', { hasText: 'Espírito Morto-Vivo (Pútrido)' });
   await expect(espirito).toContainText('PV 36/36');
   await expect(espirito).toContainText('CA 14');
-  await expect(espirito).toContainText('Garra Podre');
   await expect(card.locator('[data-morto-vivo]')).toHaveCount(2);
   await espirito.locator('strong').click();
+  await expect(page.locator('#familiar-popup-sobreposicao')).toContainText('Garra Podre');
   await expect(page.locator('#familiar-popup-sobreposicao')).toContainText('1d6 + 3 + 3');
   await page.locator('#btn-fechar-familiar-popup').click();
   const salvo = await personagemSalvo(page);

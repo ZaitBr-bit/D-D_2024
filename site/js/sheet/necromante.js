@@ -1,13 +1,13 @@
 // ============================================================
-// Ficha: Necromante (Mago, Arcana Unleashed). Card "Mortos-Vivos" (registro,
-// PV, dispensar, colher, fortalecer, extinguir) e os modais das
-// características. A regra vive em regras-necromante.js.
+// Ficha: Necromante (Mago, Arcana Unleashed). Grupo "Mortos-Vivos" do card "Em
+// campo" (registro, PV, dispensar, colher, fortalecer, extinguir) e os modais. A regra vive em regras-necromante.js.
 // ============================================================
 import { char, indiceMagiasCache, salvar } from './estado.js';
 import { abrirModal, escHtml, toast } from '../utils.js';
 import { renderFichaCompleta } from './ficha.js';
 import { abrirModalPVCriatura } from './pv-criatura.js';
 import { abrirPopupSobreposto, cardForma, criaturasApendice, fichaTecnica } from './familiar.js';
+import { abrirPopupCriatura, linhaCriatura } from './criatura-linha.js';
 import { estadoFamiliar } from '../regras-familiar.js';
 import { comQuadrados } from '../regras-distancia.js';
 import { gastarEspaco, reservasDeEspacos } from './reservas-espacos.js';
@@ -25,56 +25,44 @@ function ativo() {
   return ehNecromante(char) && nivelDoMago(char) >= 3;
 }
 
+/** Linhas de morto-vivo à vista; as demais ficam recolhidas. */
+const MORTOS_A_VISTA = 4;
+
+/** Linha de um Morto-Vivo registrado. */
+function linhaMortoVivo(m) {
+  const c = criaturasApendice().find((x) => x.nome === m.nome);
+  const ca = m.espirito ? dadosDoEspirito(char, m.espirito.forma, m.espirito.circulo).ca : c?.ca;
+  return linhaCriatura({
+    nome: m.nome,
+    detalhes: [`PV ${m.pv_atual}/${m.pv_max}`, ...(m.pv_temporarios ? [`PV temp. ${m.pv_temporarios}`] : []), ...(ca ? [`CA ${ca}`] : [])],
+    atributos: `data-morto-vivo="${escHtml(m.id)}" data-morto-vivo-ficha="${escHtml(m.id)}"`,
+    acoesHtml: `<button class="btn btn-sm btn-danger" data-necromante-acao="dano" data-id="${escHtml(m.id)}">Dano</button>
+      <button class="btn btn-sm btn-success" data-necromante-acao="cura" data-id="${escHtml(m.id)}">Cura</button>`,
+  });
+}
+
 /**
- * Card "Mortos-Vivos", acima do card do Familiar. Vazio fora do Necromante.
- * @returns {string} HTML do card.
+ * Grupo "Mortos-Vivos" do card "Em campo". Vazio fora do Necromante.
+ * @returns {string} HTML do grupo.
  */
 export function renderSecaoMortosVivos() {
   if (!ativo()) return '';
   const e = estadoNecromante(char);
   const nivel = nivelDoMago(char);
-  const golpe = golpeDebilitante(char);
-  const linhas = e.mortos_vivos.map((m) => {
-    const c = criaturasApendice().find((x) => x.nome === m.nome);
-    const esp = m.espirito ? dadosDoEspirito(char, m.espirito.forma, m.espirito.circulo) : null;
-    const tipo = esp ? 'Morto-vivo Médio' : (c ? String(c.tipo_tamanho || '').split(',')[0] : '');
-    const detalhes = esp
-      ? [comQuadrados(FORMAS_ESPIRITO[esp.forma].deslocamento), `${esp.ataques} ataque(s): ${esp.acao} ${esp.bonusAtaque >= 0 ? '+' : ''}${esp.bonusAtaque}, ${esp.dano} ${esp.tipoDano}`].map(escHtml).join(' · ')
-      : (c ? [comQuadrados(c.deslocamento), c.nd ? `ND ${String(c.nd).split(' ')[0]}` : '', comQuadrados(c.sentidos)].filter(Boolean).map(escHtml).join(' · ') : '');
-    const temFicha = !!(c || esp);
-    return `
-    <div class="opcao-card" data-morto-vivo="${escHtml(m.id)}" data-morto-vivo-ficha="${escHtml(m.id)}" style="padding:8px 10px;margin-bottom:6px;cursor:${temFicha ? 'pointer' : 'default'}" ${temFicha ? 'title="Clique para ver a ficha técnica"' : ''}>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <strong>${escHtml(m.nome)}</strong>
-        ${tipo ? `<span class="badge badge-secondary">${escHtml(tipo)}</span>` : ''}
-        ${c || esp ? `<span class="badge badge-secondary">CA ${escHtml(esp ? esp.ca : c.ca)}</span>` : ''}
-        <span class="badge badge-secondary">PV ${m.pv_atual}/${m.pv_max}</span>
-        ${m.pv_temporarios ? `<span class="badge badge-secondary">PV temp. ${m.pv_temporarios}</span>` : ''}
-        ${m.dados_de_vida ? `<span style="font-size:0.72rem;color:var(--text-muted)">${m.dados_de_vida} Dado(s) de Vida</span>` : ''}
-      </div>
-      ${detalhes ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">${detalhes}</div>` : ''}
-      ${golpe ? `<div style="font-size:0.75rem;color:var(--text-muted)">Golpe Debilitante: +${golpe} de dano Necrótico por acerto.</div>` : ''}
-      <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-        <button class="btn btn-sm btn-danger" data-necromante-acao="dano" data-id="${escHtml(m.id)}">Dano</button>
-        <button class="btn btn-sm btn-success" data-necromante-acao="cura" data-id="${escHtml(m.id)}">Cura</button>
-        <button class="btn btn-sm btn-secondary" data-necromante-acao="dispensar" data-id="${escHtml(m.id)}">Dispensar</button>
-      </div>
-    </div>`;
-  }).join('');
+  const linhas = e.mortos_vivos.map(linhaMortoVivo);
+  const resto = linhas.slice(MORTOS_A_VISTA);
   return `
-    <div class="card" id="card-mortos-vivos">
-      <div class="card-header"><h2>Mortos-Vivos</h2>
-        <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn btn-sm btn-accent" data-necromante-acao="registrar">Registrar morto-vivo</button>
-          ${nivel >= 10 ? '<button class="btn btn-sm btn-secondary" data-necromante-acao="colher" title="Reação: reduz um Morto-Vivo seu a 0 PV e você recupera PV iguais ao nível">Colher</button>' : ''}
-          ${nivel >= 14 ? `<button class="btn btn-sm btn-secondary" data-necromante-acao="fortalecer" ${e.fortalecer_usado || !e.mortos_vivos.length ? 'disabled' : ''} title="Ação Bônus, 1x por Descanso Longo">Fortalecer</button>
-          <button class="btn btn-sm btn-secondary" data-necromante-acao="extinguir" title="Quando um Morto-Vivo vai a 0 PV">Extinguir</button>` : ''}
-        </div></div>
-      ${nivel >= 6 ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">
-        Golpe Debilitante: um Morto-Vivo seu a até 18 m que atinja uma criatura causa <strong>+${golpe} de dano Necrótico</strong>.
-        Necrose Esmagadora: suas magias e características de Mago ignoram Resistência a dano Necrótico.</div>` : ''}
-      ${avisoLivroNaoEmpunhado(char) ? `<div class="aviso" style="font-size:0.78rem;color:#842029;margin-bottom:6px">${avisoLivroNaoEmpunhado(char)}</div>` : ''}
-      ${linhas || '<div style="font-size:0.8rem;color:var(--text-muted)">Nenhum Morto-Vivo sob seu controle. Registre os que você criar ou invocar.</div>'}
+    <div id="card-mortos-vivos">
+      ${linhas.slice(0, MORTOS_A_VISTA).join('') || '<div style="font-size:0.8rem;color:var(--text-muted)">Nenhum Morto-Vivo sob seu controle. Registre os que você criar ou invocar.</div>'}
+      ${resto.length ? `<details class="campo-resto" data-details-id="em-campo-mortos-vivos">
+        <summary>Mais ${resto.length} morto${resto.length > 1 ? 's-vivos' : '-vivo'}</summary>${resto.join('')}</details>` : ''}
+      ${avisoLivroNaoEmpunhado(char) ? `<div class="aviso" style="font-size:0.78rem;color:#842029;margin-top:6px">${avisoLivroNaoEmpunhado(char)}</div>` : ''}
+      <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+        <button class="btn btn-sm btn-accent" data-necromante-acao="registrar">Registrar morto-vivo</button>
+        ${nivel >= 10 ? '<button class="btn btn-sm btn-secondary" data-necromante-acao="colher" title="Reação: reduz um Morto-Vivo seu a 0 PV e você recupera PV iguais ao nível">Colher</button>' : ''}
+        ${nivel >= 14 ? `<button class="btn btn-sm btn-secondary" data-necromante-acao="fortalecer" ${e.fortalecer_usado || !e.mortos_vivos.length ? 'disabled' : ''} title="Ação Bônus, 1x por Descanso Longo">Fortalecer</button>
+        <button class="btn btn-sm btn-secondary" data-necromante-acao="extinguir" title="Quando um Morto-Vivo vai a 0 PV">Extinguir</button>` : ''}
+      </div>
     </div>`;
 }
 
@@ -124,15 +112,15 @@ export function abrirRegistroMortosVivos(aoFim) {
   });
 }
 
-/** Liga os botões do card Mortos-Vivos. */
-export function setupEventosMortosVivos() {
-  // Clique no card abre a ficha técnica da criatura (como o card do Familiar).
-  document.querySelectorAll('[data-morto-vivo-ficha]').forEach((el) => el.addEventListener('click', (ev) => {
+/** Liga as linhas e os botões dos Mortos-Vivos, na ficha ou no popup. */
+export function setupEventosMortosVivos(raiz = document) {
+  // Toque na linha abre o popup com a ficha e as ações.
+  raiz.querySelectorAll('[data-morto-vivo-ficha]').forEach((el) => el.addEventListener('click', (ev) => {
     if (ev.target.closest('button, input')) return;
     const m = estadoNecromante(char).mortos_vivos.find((x) => x.id === el.dataset.mortoVivoFicha);
-    if (m) abrirFichaMortoVivo(m);
+    if (m) abrirFichaMortoVivo(m, { comAcoes: true });
   }));
-  document.querySelectorAll('[data-necromante-acao]').forEach((btn) => btn.addEventListener('click', (ev) => {
+  raiz.querySelectorAll('[data-necromante-acao]').forEach((btn) => btn.addEventListener('click', (ev) => {
     ev.stopPropagation();
     const acao = btn.dataset.necromanteAcao;
     const id = btn.dataset.id;
@@ -159,11 +147,29 @@ export function setupEventosMortosVivos() {
   }));
 }
 
-/** Popup da ficha de um Morto-Vivo registrado (bloco do apêndice ou do Espírito). */
-function abrirFichaMortoVivo(m) {
-  if (m.espirito) { abrirDetalheEspirito(m); return; }
-  const c = criaturasApendice().find((x) => x.nome === m.nome);
-  if (c) abrirPopupSobreposto(`Morto-Vivo: ${m.nome}`, `<p style="font-size:0.8rem;color:var(--text-muted)">${escHtml(c.tipo_tamanho || '')}</p>${fichaTecnica(c)}`);
+/**
+ * Popup de um Morto-Vivo registrado: ficha do apêndice ou do Espírito, Dados de
+ * Vida e Servos Fortalecidos. `comAcoes` inclui Dispensar (fora dos modais).
+ */
+function abrirFichaMortoVivo(m, { comAcoes = false } = {}) {
+  const c = m.espirito ? null : criaturasApendice().find((x) => x.nome === m.nome);
+  let ficha = '';
+  if (m.espirito) ficha = htmlEstatisticasEspirito(m.espirito.forma, m.espirito.circulo, `${m.pv_atual}/${m.pv_max}`);
+  else if (c) {
+    const resumo = [c.tipo_tamanho, comQuadrados(c.deslocamento), c.nd ? `ND ${String(c.nd).split(' ')[0]}` : '', comQuadrados(c.sentidos)];
+    ficha = `<p style="font-size:0.8rem;color:var(--text-muted)">${resumo.filter(Boolean).map(escHtml).join(' · ')}</p>${fichaTecnica(c)}`;
+  }
+  const golpe = golpeDebilitante(char);
+  const corpo = `${ficha}
+    ${m.dados_de_vida ? `<p>${escHtml(m.dados_de_vida)} Dado(s) de Vida</p>` : ''}
+    ${nivelDoMago(char) >= 6 ? `<p style="font-size:0.8rem;color:var(--text-muted)">
+      Golpe Debilitante: um Morto-Vivo seu a até 18 m que atinja uma criatura causa <strong>+${golpe} de dano Necrótico</strong>.
+      Necrose Esmagadora: suas magias e características de Mago ignoram Resistência a dano Necrótico.</p>` : ''}`;
+  const titulo = m.espirito ? `Espírito Morto-Vivo (${m.espirito.forma})` : `Morto-Vivo: ${m.nome}`;
+  if (!comAcoes) { abrirPopupSobreposto(titulo, corpo); return; }
+  abrirPopupCriatura(titulo, corpo,
+    `<button class="btn btn-sm btn-secondary" data-necromante-acao="dispensar" data-id="${escHtml(m.id)}">Dispensar</button>`,
+    setupEventosMortosVivos);
 }
 
 /** HTML das estatísticas de uma forma do Espírito no círculo dado (popup do registro e da ficha). */
@@ -180,15 +186,6 @@ function htmlEstatisticasEspirito(forma, circulo, pvTexto) {
       Dano: ${escHtml(d.dano)} ${escHtml(d.tipoDano)}${f.extra ? `; ${escHtml(f.extra)}` : ''}.</p>
     <p>${escHtml(f.traco)}</p>
     <p style="font-size:0.8rem;color:var(--text-muted)">Aliado seu: usa a sua Iniciativa e age logo depois de você; obedece a comandos verbais (sem ação) ou Esquiva. Desaparece a 0 PV ou quando a magia termina (Concentração, até 1 hora).</p>`;
-}
-
-/**
- * Popup do Espírito Morto-Vivo registrado: estatísticas na forma e no círculo da conjuração.
- * @param {object} m Entrada de `mortos_vivos` com `espirito`.
- */
-function abrirDetalheEspirito(m) {
-  abrirPopupSobreposto(`Espírito Morto-Vivo (${m.espirito.forma})`,
-    htmlEstatisticasEspirito(m.espirito.forma, m.espirito.circulo, `${m.pv_atual}/${m.pv_max}`));
 }
 
 /**
@@ -437,17 +434,17 @@ export function abrirDetalheLivro() {
       'botão Recuperação Arcana, no painel de recursos do Mago (a mensagem confirma a redução).')}
     ${linha(6, 'Poder Sepulcral — Necrose Esmagadora',
       'O dano das suas magias e características de Mago ignora Resistência a dano Necrótico.',
-      'regra de mesa, sem cálculo automático; lembrete no card Mortos-Vivos.')}
+      'regra de mesa, sem cálculo automático; lembrete no popup de cada Morto-Vivo.')}
     ${linha(6, 'Servos Fortalecidos — Fortitude Morta-Viva',
       `Todo Morto-Vivo que você cria com magia de Necromancia ganha +${fortitudeMortaViva(char)} no máximo e no atual de PV (Int + metade do nível).`,
-      'card Mortos-Vivos, botão Registrar morto-vivo (o registro já soma o bônus).')}
+      'card Em campo, botão Registrar morto-vivo (o registro já soma o bônus).')}
     ${linha(6, 'Servos Fortalecidos — Golpe Debilitante',
       `Morto-Vivo seu a até 18 m que atinge uma criatura causa +${golpeDebilitante(char)} de dano Necrótico.`,
-      'texto em cada Morto-Vivo e no topo do card Mortos-Vivos.')}
+      'popup de cada Morto-Vivo, no card Em campo.')}
     ${linha(14, 'Mestre da Morte — Fortalecer Mortos-Vivos',
       `Ação Bônus: cada Morto-Vivo seu ganha ${nivel} PV temporários, 1 vez por Descanso Longo.`,
-      'card Mortos-Vivos, botão Fortalecer (volta no Descanso Longo).')}
+      'card Em campo, botão Fortalecer (volta no Descanso Longo).')}
     ${linha(14, 'Mestre da Morte — Extinguir Mortos-Vivos',
       'Faz um Morto-Vivo reduzido a 0 PV explodir em dano Necrótico (d6 pela metade dos Dados de Vida, Emanação de 3 m).',
-      'card Mortos-Vivos, botão Extinguir.')}`);
+      'card Em campo, botão Extinguir.')}`);
 }

@@ -3,8 +3,8 @@
 //
 // Ao conjurar a magia (espaço, Ritual, uso grátis ou Pacto da Corrente) abre
 // a tela de escolha da forma, com as estatísticas de cada uma. Escolhida a
-// forma e concluída a conjuração, a ficha ganha o card "Familiar", acima das
-// magias, para controlar PV, descartar, fazer reaparecer e dispensar.
+// forma e concluída a conjuração, o familiar entra no card "Em campo", para
+// controlar PV, descartar, fazer reaparecer e dispensar.
 // A regra vive em regras-familiar.js.
 // ============================================================
 import { char, salvar } from './estado.js';
@@ -15,6 +15,7 @@ import { ehNecromante } from '../regras-necromante.js';
 import { comQuadrados } from '../regras-distancia.js';
 import { renderFichaCompleta } from './ficha.js';
 import { abrirModalPVCriatura } from './pv-criatura.js';
+import { abrirPopupCriatura, linhaCriatura } from './criatura-linha.js';
 import {
   ajustarPVFamiliar, descartarFamiliar, dispensarFamiliar, estadoFamiliar, formasComuns,
   formasEspeciaisDoPersonagem, reaparecerFamiliar, registrarFamiliar, tamanhoDaForma, tiposDoPersonagem, tipoExibido,
@@ -225,71 +226,61 @@ export function abrirSelecaoFamiliar(rota, aoConfirmar, opcoes = {}) {
   });
 }
 
-/** Rótulo e cor da situação do familiar. */
-const SITUACAO = {
-  ativo: { texto: 'Em campo', cor: 'var(--success)' },
-  descartado: { texto: 'Na mini dimensão', cor: 'var(--info)' },
-  desaparecido: { texto: 'Desapareceu (0 PV)', cor: 'var(--danger)' },
-};
+/** Rótulo da situação do familiar fora de campo. */
+const SITUACAO = { descartado: 'Na mini dimensão', desaparecido: 'Desapareceu (0 PV)' };
 
 /**
- * Card "Familiar", acima das magias. Vazio quando não há familiar.
- * @returns {string} HTML do card.
+ * Grupo "Familiar" do card "Em campo". Vazio quando não há familiar.
+ * @returns {string} HTML do grupo.
  */
 export function renderSecaoFamiliar() {
   const f = estadoFamiliar(char);
   if (!f || !_criaturas.length) return '';
   const c = _criaturas.find((x) => x.nome === f.forma);
   if (!c) return '';
-  const sit = SITUACAO[f.situacao] || SITUACAO.ativo;
-  return `
-    <div class="card" id="card-familiar">
-      <div class="card-header"><h2>Familiar</h2>
-        <span class="badge" style="background:${sit.cor};color:#fff">${sit.texto}</span></div>
-      <div class="opcao-card" data-familiar-ficha="1" style="padding:10px 12px;cursor:pointer" title="Clique para ver a ficha técnica">
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <strong>${escHtml(f.forma)}</strong>
-          <span class="badge badge-secondary">${escHtml(tipoExibido(c, f.tipo, f.especial))}</span>
-          <span class="badge badge-secondary">CA ${escHtml(c.ca)}</span>
-          <span class="badge badge-secondary">PV ${f.pv_atual}/${f.pv_max}</span>
-          <span style="font-size:0.75rem;color:var(--text-muted)">${escHtml(comQuadrados(c.deslocamento || ''))}</span>
-        </div>
-        <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">
-          Conexão telepática a até 30 m; Ação Bônus para ver e ouvir pelo familiar. Não ataca.
-          ${ehNecromante(char) ? ' Ao executar a ação Atacar, você pode abrir mão de um ataque para o familiar atacar com a Reação dele.' : ''}
-          ${f.origem === 'companheiro_selvagem' ? ' Companheiro Selvagem: desaparece ao completar um Descanso Longo.' : ''}
-          ${f.situacao === 'desaparecido' ? ' Reaparece quando você conjurar Convocar Familiar de novo.' : ''}
-        </div>
-        <div class="no-print" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
-          ${f.situacao === 'ativo' ? `
-            <button class="btn btn-sm btn-danger" data-familiar-acao="dano">Dano</button>
-            <button class="btn btn-sm btn-success" data-familiar-acao="cura">Cura</button>
-            <button class="btn btn-sm btn-secondary" data-familiar-acao="descartar" title="Ação Usar Magia: guarda o familiar na mini dimensão">Descartar</button>` : ''}
-          ${f.situacao === 'descartado' ? '<button class="btn btn-sm btn-accent" data-familiar-acao="reaparecer" title="Ação Usar Magia: reaparece a até 9 m">Reaparecer</button>' : ''}
-          <button class="btn btn-sm btn-secondary" data-familiar-acao="dispensar" title="Descarta o familiar para sempre">Dispensar</button>
-        </div>
-      </div>
-    </div>`;
+  let acoes = '';
+  if (f.situacao === 'ativo') {
+    acoes = `<button class="btn btn-sm btn-danger" data-familiar-acao="dano">Dano</button>
+      <button class="btn btn-sm btn-success" data-familiar-acao="cura">Cura</button>`;
+  } else if (f.situacao === 'descartado') {
+    acoes = '<button class="btn btn-sm btn-accent" data-familiar-acao="reaparecer" title="Ação Usar Magia: reaparece a até 9 m">Reaparecer</button>';
+  }
+  return `<div id="card-familiar">${linhaCriatura({
+    nome: f.forma,
+    detalhes: [`PV ${f.pv_atual}/${f.pv_max}`, `CA ${c.ca}`, ...(f.situacao === 'ativo' ? [] : [SITUACAO[f.situacao] || f.situacao])],
+    atributos: 'data-familiar-ficha="1"',
+    acoesHtml: acoes,
+  })}</div>`;
 }
 
 /**
- * Popup do familiar com a ficha técnica da forma.
+ * Popup do familiar: tipo, ficha técnica, regras de uso e as demais ações.
  */
 function abrirFichaFamiliar() {
   const f = estadoFamiliar(char);
   const c = f && _criaturas.find((x) => x.nome === f.forma);
   if (!c) return;
-  abrirPopupSobreposto(`Familiar: ${f.forma}`,
-    `<p style="font-size:0.8rem;color:var(--text-muted)">${escHtml(tipoExibido(c, f.tipo, f.especial))}</p>${fichaTecnica(c)}`);
+  const corpo = `
+    <p style="font-size:0.8rem;color:var(--text-muted)">${[tipoExibido(c, f.tipo, f.especial), comQuadrados(c.deslocamento || '')].filter(Boolean).map(escHtml).join(' · ')}</p>${fichaTecnica(c)}
+    <p style="font-size:0.8rem;color:var(--text-muted)">
+      Conexão telepática a até 30 m; Ação Bônus para ver e ouvir pelo familiar. Não ataca.
+      ${ehNecromante(char) ? ' Ao executar a ação Atacar, você pode abrir mão de um ataque para o familiar atacar com a Reação dele.' : ''}
+      ${f.origem === 'companheiro_selvagem' ? ' Companheiro Selvagem: desaparece ao completar um Descanso Longo.' : ''}
+      ${f.situacao === 'desaparecido' ? ' Reaparece quando você conjurar Convocar Familiar de novo.' : ''}
+    </p>`;
+  const acoes = `
+    ${f.situacao === 'ativo' ? '<button class="btn btn-sm btn-secondary" data-familiar-acao="descartar" title="Ação Usar Magia: guarda o familiar na mini dimensão">Descartar</button>' : ''}
+    <button class="btn btn-sm btn-secondary" data-familiar-acao="dispensar" title="Descarta o familiar para sempre">Dispensar</button>`;
+  abrirPopupCriatura(`Familiar: ${f.forma}`, corpo, acoes, setupEventosFamiliar);
 }
 
-/** Liga os controles do card Familiar. */
-export function setupEventosFamiliar() {
-  document.querySelectorAll('[data-familiar-ficha]').forEach((el) => el.addEventListener('click', (e) => {
+/** Liga a linha e os botões do familiar, na ficha ou no popup. */
+export function setupEventosFamiliar(raiz = document) {
+  raiz.querySelectorAll('[data-familiar-ficha]').forEach((el) => el.addEventListener('click', (e) => {
     if (e.target.closest('button, input')) return;
     abrirFichaFamiliar();
   }));
-  document.querySelectorAll('[data-familiar-acao]').forEach((btn) => btn.addEventListener('click', (e) => {
+  raiz.querySelectorAll('[data-familiar-acao]').forEach((btn) => btn.addEventListener('click', (e) => {
     e.stopPropagation();
     const acao = btn.dataset.familiarAcao;
     if (acao === 'dano' || acao === 'cura') {

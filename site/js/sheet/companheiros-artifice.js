@@ -1,6 +1,6 @@
 // ============================================================
-// Ficha: seção "Companheiros do Artífice" -- cartões do Defensor de Aço,
-// Canhão Místico e Servo Homúnculo, com números calculados e PV atual.
+// Ficha: grupo "Companheiros do Artífice" do card "Em campo" -- linhas do Defensor
+// de Aço, Canhão Místico e Servo Homúnculo; ficha e outras ações no popup.
 // ============================================================
 import { char, salvar } from './estado.js';
 import { escHtml, toast, bonusProficiencia } from '../utils.js';
@@ -16,6 +16,7 @@ import { consumirEspacoMagiaDisponivel } from './magias.js';
 import { reservasDeEspacos } from './reservas-espacos.js';
 import { renderFichaCompleta } from './ficha.js';
 import { abrirModalPVCriatura } from './pv-criatura.js';
+import { abrirPopupCriatura, linhaCriatura } from './criatura-linha.js';
 
 let _criaturas = [];
 
@@ -29,34 +30,51 @@ function circuloServo(inst) {
   return Number(inst?.circulo) || 2;
 }
 
-/** Cartão de uma instância de criatura. */
-function cartao(criatura, i, inst) {
+/** Nome exibido: número do canhão e círculo do servo. */
+function nomeInstancia(criatura, i, inst) {
+  const id = criatura.id;
+  return `${criatura.nome}${maxInstancias(id, char) > 1 ? ` ${i + 1}` : ''}${id === 'servo-homunculo' ? ` (${circuloServo(inst)}º círculo)` : ''}`;
+}
+
+/** Se a instância é o Defensor de Aço em 0 PV. */
+function estaDestruido(id, inst) {
+  return id === 'defensor-de-aco' && inst.pv_atual <= 0;
+}
+
+/** Linha de uma instância: Dano e Cura, ou só Reviver no defensor destruído. */
+function linha(criatura, i, inst) {
   const est = estatisticasCriatura(criatura, char, { circulo: circuloServo(inst) });
   const id = criatura.id;
-  const ehCanhao = id === 'canhao-mistico';
-  const nivel = nivelNa(char, 'Artífice') || 0;
-  const destruido = id === 'defensor-de-aco' && inst.pv_atual <= 0;
-  return `
-    <div class="opcao-card" style="padding:10px 12px;margin-bottom:8px" data-companheiro-cartao="${escHtml(id)}">
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <strong>${escHtml(criatura.nome)}${maxInstancias(id, char) > 1 ? ` ${i + 1}` : ''}${id === 'servo-homunculo' ? ` (${circuloServo(inst)}º círculo)` : ''}</strong>
-        <span class="badge badge-secondary">CA ${est.ca}</span>
-        <span class="badge badge-secondary">PV ${inst.pv_atual}/${est.pvMax}</span>
-        ${destruido ? '<span class="badge badge-secondary" style="color:var(--danger,#c0392b)">Destruído</span>' : ''}
-        ${criatura.deslocamento ? `<span style="font-size:0.75rem;color:var(--text-muted)">${escHtml(comQuadrados(criatura.deslocamento))}</span>` : ''}
-      </div>
-      <div style="font-size:0.8rem;margin-top:6px">${est.acoes.filter((a) => !a.nome.startsWith('Reparar')).map((a) => `<div><strong>${escHtml(a.nome)}.</strong> ${escHtml(a.texto)}</div>`).join('')}</div>
-      ${(criatura.tracos || []).map((t) => `<div style="font-size:0.78rem;color:var(--text-muted)"><strong>${escHtml(t.nome)}.</strong> ${escHtml(t.descricao)}</div>`).join('')}
-      ${est.reacoes.map((t) => `<div style="font-size:0.78rem;color:var(--text-muted)"><strong>${escHtml(t.nome)} (Reação).</strong> ${escHtml(t.texto)}</div>`).join('')}
-      <div class="no-print" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
-        <button class="btn btn-sm btn-danger"${destruido ? ' disabled' : ''} data-artifice-acao="companheiro-dano" data-companheiro="${escHtml(id)}" data-i="${i}" data-pv-max="${est.pvMax}">Dano</button>
-        <button class="btn btn-sm btn-success"${destruido ? ' disabled' : ''} data-artifice-acao="companheiro-cura" data-companheiro="${escHtml(id)}" data-i="${i}" data-pv-max="${est.pvMax}">Cura</button>
-        ${destruido ? '<button class="btn btn-sm btn-accent" data-artifice-acao="defensor-reviver">Reviver (gasta espaço)</button>' : ''}
-        ${id === 'defensor-de-aco' && !destruido ? `<button class="btn btn-sm btn-accent" data-artifice-acao="defensor-reparar"${estadoCompanheiros(char).reparar_defensor_gastos >= 3 ? ' disabled' : ''}>Reparar (${Math.max(0, 3 - estadoCompanheiros(char).reparar_defensor_gastos)}/3)</button>` : ''}
-        ${ehCanhao && nivel >= 9 ? `<button class="btn btn-sm btn-danger" data-artifice-acao="canhao-detonar" data-i="${i}">Detonar</button>` : ''}
-        <button class="btn btn-sm btn-secondary" data-artifice-acao="companheiro-dispensar" data-companheiro="${escHtml(id)}" data-i="${i}">Dispensar</button>
-      </div>
-    </div>`;
+  const destruido = estaDestruido(id, inst);
+  const dados = `data-companheiro="${escHtml(id)}" data-i="${i}" data-pv-max="${est.pvMax}"`;
+  return linhaCriatura({
+    nome: nomeInstancia(criatura, i, inst),
+    detalhes: [`PV ${inst.pv_atual}/${est.pvMax}`, `CA ${est.ca}`, ...(destruido ? ['Destruído'] : [])],
+    atributos: `data-companheiro-cartao="${escHtml(id)}" data-i="${i}"`,
+    acoesHtml: destruido
+      ? '<button class="btn btn-sm btn-accent" data-artifice-acao="defensor-reviver">Reviver (gasta espaço)</button>'
+      : `<button class="btn btn-sm btn-danger" data-artifice-acao="companheiro-dano" ${dados}>Dano</button>
+        <button class="btn btn-sm btn-success" data-artifice-acao="companheiro-cura" ${dados}>Cura</button>`,
+  });
+}
+
+/** Popup da instância: deslocamento, ações, traços, reações e as demais ações. */
+function abrirFichaCompanheiro(id, i) {
+  const criatura = _criaturas.find((c) => c.id === id);
+  const inst = (estadoCompanheiros(char).companheiros[id] || [])[i];
+  if (!criatura || !inst) return;
+  const est = estatisticasCriatura(criatura, char, { circulo: circuloServo(inst) });
+  const restantes = Math.max(0, 3 - estadoCompanheiros(char).reparar_defensor_gastos);
+  const corpo = `
+    ${criatura.deslocamento ? `<p style="color:var(--text-muted)">${escHtml(comQuadrados(criatura.deslocamento))}</p>` : ''}
+    ${est.acoes.filter((a) => !a.nome.startsWith('Reparar')).map((a) => `<p><strong>${escHtml(a.nome)}.</strong> ${escHtml(a.texto)}</p>`).join('')}
+    ${(criatura.tracos || []).map((t) => `<p><strong>${escHtml(t.nome)}.</strong> ${escHtml(t.descricao)}</p>`).join('')}
+    ${est.reacoes.map((t) => `<p><strong>${escHtml(t.nome)} (Reação).</strong> ${escHtml(t.texto)}</p>`).join('')}`;
+  const acoes = `
+    ${id === 'defensor-de-aco' && !estaDestruido(id, inst) ? `<button class="btn btn-sm btn-accent" data-artifice-acao="defensor-reparar"${restantes ? '' : ' disabled'}>Reparar (${restantes}/3)</button>` : ''}
+    ${id === 'canhao-mistico' && (nivelNa(char, 'Artífice') || 0) >= 9 ? `<button class="btn btn-sm btn-danger" data-artifice-acao="canhao-detonar" data-i="${i}">Detonar</button>` : ''}
+    <button class="btn btn-sm btn-secondary" data-artifice-acao="companheiro-dispensar" data-companheiro="${escHtml(id)}" data-i="${i}">Dispensar</button>`;
+  abrirPopupCriatura(nomeInstancia(criatura, i, inst), corpo, acoes, setupEventosCompanheirosArtifice);
 }
 
 /** Botões de criação de um companheiro (canhão: grátis ou, depois de usada a criação grátis, gastando espaço). */
@@ -74,7 +92,7 @@ function botoesCriar(id, e) {
   return `<button class="btn btn-sm btn-accent" data-artifice-acao="companheiro-criar" data-companheiro="${escHtml(id)}">Criar</button>`;
 }
 
-/** HTML da seção; vazio quando o personagem não tem companheiro disponível. */
+/** HTML do grupo; vazio quando o personagem não tem companheiro disponível. */
 export function renderSecaoCompanheirosArtifice() {
   const ids = companheirosDisponiveis(char);
   if (!ids.length || !_criaturas.length) return '';
@@ -84,13 +102,10 @@ export function renderSecaoCompanheirosArtifice() {
     if (!criatura) return '';
     const lista = e.companheiros[id] || [];
     const criar = lista.length < maxInstancias(id, char) ? botoesCriar(id, e) : '';
-    return `${lista.map((inst, i) => cartao(criatura, i, inst)).join('')}<div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${criar}</div>`;
+    const botoes = criar ? `<div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0">${criar}</div>` : '';
+    return `${lista.map((inst, i) => linha(criatura, i, inst)).join('')}${botoes}`;
   }).join('');
-  return `
-    <div class="card" id="secao-companheiros-artifice">
-      <div class="card-header"><h2>Companheiros do Artífice</h2></div>
-      <div style="padding:8px 12px">${blocos}</div>
-    </div>`;
+  return `<div id="secao-companheiros-artifice">${blocos}</div>`;
 }
 
 /** PV máximo da instância (para criar e aplicar PV). */
@@ -133,9 +148,18 @@ function reviverPelaFicha() {
   return true;
 }
 
-/** Liga os botões da seção (o listener geral de setupEventosArtifice ignora estas ações). */
-export function setupEventosCompanheirosArtifice() {
-  document.querySelectorAll('#secao-companheiros-artifice [data-artifice-acao]').forEach((btn) => {
+/**
+ * Liga as linhas e os botões do grupo, na ficha ou no popup (o ouvinte geral de
+ * setupEventosArtifice ignora estas ações).
+ */
+export function setupEventosCompanheirosArtifice(raiz = document) {
+  // Na página, só o grupo: outros botões do Artífice também usam data-artifice-acao.
+  const escopo = raiz === document ? '#secao-companheiros-artifice ' : '';
+  raiz.querySelectorAll(`${escopo}[data-companheiro-cartao]`).forEach((el) => el.addEventListener('click', (ev) => {
+    if (ev.target.closest('button, input')) return;
+    abrirFichaCompanheiro(el.dataset.companheiroCartao, Number(el.dataset.i));
+  }));
+  raiz.querySelectorAll(`${escopo}[data-artifice-acao]`).forEach((btn) => {
     btn.addEventListener('click', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();

@@ -59,3 +59,48 @@ test('efeito mágico com nome, condição e tipo de dano hostis não injeta HTML
   assert.ok(!html.includes('<b id="hostil1">') && !html.includes('<i id="hostil2">'), 'condição e tipo de dano são escapados');
   assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'), 'o texto aparece escapado');
 });
+
+/** Define um personagem do roteiro, ajustado, como o da ficha. */
+async function usar(roteiro, ajustar) {
+  const { sheetEstado } = await modulosApp();
+  const p = await personagemMulticlasse(roteiro);
+  ajustar?.(p);
+  sheetEstado.definirChar(p);
+}
+
+test('condicoesVazias: Guerreiro 1 limpo', async () => {
+  await usar(GUERREIRO_1);
+  assert.equal(sheetCondicoes.condicoesVazias(), true);
+});
+
+for (const [caso, roteiro, ajustar] of [
+  ['condição', GUERREIRO_1, (p) => { p.condicoes = ['Envenenado']; }],
+  ['Concentração sem condição', GUERREIRO_1, (p) => { p.efeitos_magicos = [{ nome: 'Voo', tipo: 'resistencia', concentracao: true }]; }],
+  ['efeito buff_d20', GUERREIRO_1, (p) => { p.efeitos_magicos = [{ nome: 'Bênção', tipo: 'buff_d20' }]; }],
+  ['imunidade em imunidades_condicao', GUERREIRO_1, (p) => { p.imunidades_condicao = ['Amedrontado']; }],
+  ['Aura de Coragem', [{ classe: 'Paladino', nivel: 10 }]],
+  ['Fúria Irracional ativa', [{ classe: 'Bárbaro', nivel: 6, subclasse: 'Trilha do Berserker' }], (p) => { p.recursos = { ...p.recursos, furia_ativa: true }; }],
+]) {
+  test(`condicoesVazias: falso com ${caso}`, async () => {
+    await usar(roteiro, ajustar);
+    assert.equal(sheetCondicoes.condicoesVazias(), false);
+  });
+}
+
+test('defesasVazias: verdadeiro sem defesa, falso com Petrificado', async () => {
+  await usar(GUERREIRO_1);
+  assert.equal(sheetCondicoes.defesasVazias(), true);
+  await usar(GUERREIRO_1, (p) => { p.condicoes = ['Petrificado']; });
+  assert.equal(sheetCondicoes.defesasVazias(), false);
+});
+
+for (const [caso, roteiro, ajustar] of [
+  ['só Concentração', GUERREIRO_1, (p) => { p.efeitos_magicos = [{ nome: 'Voo', tipo: 'resistencia', concentracao: true }]; }],
+  ['Fúria Irracional ativa', [{ classe: 'Bárbaro', nivel: 6, subclasse: 'Trilha do Berserker' }], (p) => { p.recursos = { ...p.recursos, furia_ativa: true }; }],
+  ['Aura de Coragem', [{ classe: 'Paladino', nivel: 10 }]],
+]) {
+  test(`card Condições com ${caso} mantém o texto "Nenhuma condição ativa"`, async () => {
+    await usar(roteiro, ajustar);
+    assert.ok(sheetCondicoes.renderSecaoCondicoes().includes('Nenhuma condição ativa'));
+  });
+}

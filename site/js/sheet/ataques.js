@@ -89,7 +89,7 @@ export function renderSecaoAtaques() {
   if (excedeMaos(char)) avisos.push(`Mãos excedidas (${maosEmUso(char)} de ${maosTotais(char)}): desequipe um item.`);
   const recarga = avisoRecarga(char);
   if (recarga) avisos.push(recarga);
-  return `<div class="card mt-3" id="secao-ataques">
+  return `<div class="card" id="secao-ataques">
     <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
       <h3 class="card-title">Ataques</h3>
       <button class="btn btn-sm btn-secondary no-print" id="btn-ataques-maos">Mãos (${maosEmUso(char)}/${maosTotais(char)})</button>

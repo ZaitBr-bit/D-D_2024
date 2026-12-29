@@ -45,8 +45,10 @@ test('Companheiro Selvagem: conjura Convocar Familiar com tela de escolha, famil
 
   const card = page.locator('#card-familiar');
   await expect(card).toContainText('Gato');
-  await expect(card).toContainText('Feérico');
-  await expect(card).toContainText('Companheiro Selvagem');
+  await card.locator('strong').click();
+  await expect(page.locator('#familiar-popup-sobreposicao')).toContainText('Feérico');
+  await expect(page.locator('#familiar-popup-sobreposicao')).toContainText('Companheiro Selvagem');
+  await page.locator('#btn-fechar-familiar-popup').click();
   const depois = await gastos(page);
   expect(depois.usos, 'gasta um uso de Forma Selvagem').toBe(antes.usos + 1);
   expect(depois.espacos).toBe(antes.espacos);

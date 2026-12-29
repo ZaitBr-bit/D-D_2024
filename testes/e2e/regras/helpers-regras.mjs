@@ -271,11 +271,13 @@ export async function abrirSite(context, hash = '') {
 }
 
 // Semeia um personagem pela fábrica do próprio app e abre a ficha dele.
+// Espera #card-identidade: na troca de hash a tela anterior já satisfaz o assentar.
 export async function abrirFicha(context, campos, id = 'regras-teste-1') {
   const lado = await abrirSite(context);
   await semearPersonagem(lado.page, campos, id);
   await lado.page.goto(`${NOVO}#ficha/${id}`, { waitUntil: 'domcontentloaded' });
   await assentar(lado.page);
+  await lado.page.waitForSelector('#card-identidade', { state: 'attached', timeout: 20_000 });
   return lado;
 }
 

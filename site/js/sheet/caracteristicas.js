@@ -67,10 +67,10 @@ function renderCaracteristicasDeUmaClasse(ctx, mostrarNomeClasse) {
 }
 
 /** Um bloco de caracteristicas por classe do personagem. */
-export function renderSecaoCaracteristicas(cardRecursosHtml = '') {
+export function renderSecaoCaracteristicas() {
   const ctxs = contextosDeClasse();
   const mostrarNome = ctxs.length > 1;
-  return cardRecursosHtml + ctxs.map(ctx => renderCaracteristicasDeUmaClasse(ctx, mostrarNome)).join('');
+  return ctxs.map(ctx => renderCaracteristicasDeUmaClasse(ctx, mostrarNome)).join('');
 }
 
 // --- Subclasse ---

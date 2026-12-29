@@ -95,7 +95,6 @@ export const GATILHOS_SEM_COBERTURA = [
   // 'btn-gerenciar-condicoes' saiu daqui na Fase 1 da issue #94: o spec
   // testes/e2e/regras/condicao-deslocamento.spec.mjs CLICA nele para abrir
   // o gerenciador de condições.
-  'btn-gerenciar-defesas',
   'btn-limpar-rolagem',
   // 'btn-lvlup-magias' saiu daqui em 2026-08-31 (issue #44): o spec
   // testes/e2e/regras/bardo-conhecimento-descobertas.spec.mjs CLICA nele

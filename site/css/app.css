@@ -159,6 +159,12 @@ body {
 .card-header h2 { font-size: 1rem; color: var(--primary); font-weight: 700; }
 .card-header h3 { font-size: 0.9rem; color: var(--primary); font-weight: 600; }
 
+/* Condições e Defesas sem conteúdo: título, texto e botões numa linha */
+.card.card-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; }
+.card-linha h2 { font-size: 0.92rem; color: var(--primary); font-weight: 700; }
+.card-linha-texto { flex: 1; font-size: 0.8rem; color: var(--text-muted); }
+.card-linha-acoes { display: flex; gap: 4px; margin-left: auto; }
+
 /* --- Botões --- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -632,6 +638,8 @@ tr:hover td { background: #faf8f4; }
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   flex: 1; min-width: 180px;
 }
+/* Salvaguarda Contra Morte ocupa a linha inteira, abaixo dos PV */
+.hp-morte { flex-basis: 100%; }
 .hp-pv-display { text-align: center; }
 .hp-pv-label {
   font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted);
@@ -2042,3 +2050,17 @@ button.chip-magia-ativa { cursor: pointer; }
 .historico-mesa-nome { font-size: 0.95rem; margin: 8px 0; overflow-wrap: anywhere; }
 .historico-entrada { font-size: 0.85rem; padding: 6px 0; border-bottom: 1px solid var(--border-light); overflow-wrap: anywhere; }
 .historico-quem { font-size: 0.75rem; color: var(--text-muted); }
+
+/* --- Card "Em campo": linhas de criatura --- */
+.campo-grupo { font-size: 0.8rem; font-weight: 700; color: var(--secondary); margin: 8px 0 2px; }
+.campo-linha {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center;
+  padding: 5px 0; line-height: 1.35; cursor: pointer;
+}
+#card-em-campo .campo-linha ~ .campo-linha, .campo-resto .campo-linha { border-top: 1px solid var(--border-light); }
+.campo-info strong, .campo-detalhes { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.campo-detalhes { font-size: 0.75rem; color: var(--text-muted); }
+.campo-acoes, .campo-popup-acoes { display: flex; gap: 6px; }
+.campo-acoes .btn, .campo-popup-acoes .btn { min-height: 32px; }
+.campo-popup-acoes { flex-wrap: wrap; margin-top: 10px; }
+.campo-resto summary { cursor: pointer; font-size: 0.8rem; padding: 6px 0; border-top: 1px solid var(--border-light); }

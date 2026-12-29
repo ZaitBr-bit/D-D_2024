@@ -15,6 +15,7 @@ import { comQuadrados, metrosParaQuadrados } from '../regras-distancia.js';
 import { conjuraPorAlgumaClasse } from '../regras-multiclasse-conjuracao.js';
 import { armadurasDoPersonagem, armasDoPersonagem } from '../regras-multiclasse-proficiencias.js';
 import { classesDe, reservasDadosVida } from '../regras-multiclasse.js';
+import { ordemDosBlocos, perfilDaFicha } from '../regras-ordem-ficha.js';
 import { possuiAlgumaMagia } from '../regras-origens-magia.js';
 import { ehProficienteEmSalvaguarda } from '../regras-salvaguardas.js';
 import { MODOS_ORDEM_PERICIAS, ORDEM_PERICIAS_PADRAO, ordenarPericias } from '../regras-ordem-pericias.js';
@@ -24,9 +25,10 @@ import { bonusProficiencia, calcBonusPericia, calcCA, calcMod, calcPVMulticlasse
 import { renderSecaoCaracteristicas, renderSecaoSubclasse, renderSecaoTracosEspecie } from './caracteristicas.js';
 import { getEstadoFuria, setupEventosSubclasseBarbaro } from './classes/barbaro.js';
 import { setupEventosArtifice } from './classes/artifice.js';
-import { renderSecaoCompanheirosArtifice, setupEventosCompanheirosArtifice } from './companheiros-artifice.js';
-import { renderSecaoFamiliar, setupEventosFamiliar } from './familiar.js';
-import { renderSecaoMortosVivos, setupEventosMortosVivos } from './necromante.js';
+import { setupEventosCompanheirosArtifice } from './companheiros-artifice.js';
+import { renderSecaoEmCampo } from './em-campo.js';
+import { setupEventosFamiliar } from './familiar.js';
+import { setupEventosMortosVivos } from './necromante.js';
 import { renderSecaoLaminaCantante, setupEventosLaminaCantante } from './lamina-cantante.js';
 import { renderSecaoLaminaMaldita, setupEventosLaminaMaldita } from './lamina-maldita.js';
 import { renderSecaoFormaSelvagem, setupEventosFormaSelvagem } from './forma-selvagem.js';
@@ -34,7 +36,7 @@ import { getEstadoRecursosGuardiao } from './classes/guardiao.js';
 import { getEstadoRecursosPaladino } from './classes/paladino.js';
 import { setupEventosDetalhesColapso, setupEventosTruquesColapso } from './colapso.js';
 import { calcVantagemDesvantagemPericia, calcVantagemDesvantagemSalvaguarda, forcaPrimordialAtiva, getAtaquesPorAcao, getDeslocamentoFinal, getModIniciativa, getTruquesExtraEstiloLuta, setupEventosVantagemDesvantagem } from './combate.js';
-import { renderSecaoCondicoes, renderSecaoDefesas, renderSecaoSentidos, setupEventosCondicoes, setupEventosDefesas } from './condicoes.js';
+import { condicoesVazias, defesasVazias, renderSecaoCondicoes, renderSecaoDefesas, renderSecaoSentidos, setupEventosCondicoes, setupEventosDefesas } from './condicoes.js';
 import { renderSecaoDetalhes } from './detalhes.js';
 import { renderCartaoHistorico, setupEventosMesa } from './mesa.js';
 import { setupEventosEdicao } from './edicao.js';
@@ -166,6 +168,24 @@ export function renderFichaCompleta() {
   // O card Magias aparece por qualquer um destes caminhos; os recursos das
   // classes conjuradoras vão para a faixa dele, ou para o card Recursos de
   // Classe quando ele não existe.
+  // O último termo, possuiAlgumaMagia (regras-origens-magia.js), é o que
+  // cobre quem não conjura por classe nem subclasse mas tem magia por outro
+  // caminho: talento (Tocado Por Fadas/Pelas Sombras, Conjurador Ritualista,
+  // Telecinético), legado de espécie, magia personalizada. Antes da issue #20
+  // isto era uma lista de casos e faltavam quase todos -- um Monge com Tocado
+  // Por Fadas tinha as duas magias gravadas e a ficha pulava de Traços de
+  // Espécie direto para Inventário, sem erro nenhum no console.
+  // As condições de Iniciado em Magia continuam aqui de propósito: elas leem
+  // a INSTÂNCIA do talento, que existe mesmo antes de as magias entrarem nas
+  // listas do personagem.
+  // O primeiro termo era "info.conjurador || ehSubclasseConjuradora()", e os
+  // dois liam o espelho da classe INICIAL: um Bárbaro 5/Mago 1 SEM nenhuma
+  // magia registrada dava falso em todos os termos e não via a seção -- que é
+  // a única superfície com o botão "Preparar Magias", então ele ficava sem caminho
+  // para registrar a primeira. possuiAlgumaMagia não o salvava justamente por
+  // ele ainda não ter magia nenhuma. conjuraPorAlgumaClasse pergunta pelas
+  // classes de verdade (regras-multiclasse-conjuracao.js), Magia de Pacto
+  // inclusive.
   const temSecaoMagias = !!(conjuraPorAlgumaClasse(char) || getTruquesExtraEstiloLuta() > 0 || char.iniciado_em_magia?.lista || (char.iniciado_em_magia_instancias?.length > 0) || possuiAlgumaMagia(char) || magiasDeItens(char).length > 0);
   const recursosClasse = montarRecursosClasse({ temSecaoMagias });
 
@@ -196,6 +216,14 @@ export function renderFichaCompleta() {
   const _deslExtra = _deslMatch ? (_deslMatch[2] || '').trim() : '';
   const _tamanho = char.tamanho || (_espData ? getTamanho(_espData.texto_completo) : 'Médio');
   const _deslSobrecarga = !!(char?.config?.sobrecarga_afeta_deslocamento && getEstadoCarga().sobrecarregado);
+
+  // HTML dos blocos do turno; a ordem vem de ordemDosBlocos.
+  const blocosDoTurno = {
+    ataques: renderSecaoLaminaCantante() + renderSecaoLaminaMaldita() + renderSecaoAtaques(),
+    emCampo: renderSecaoEmCampo(),
+    magias: temSecaoMagias ? renderSecaoMagias(renderFaixaRecursosMagias(recursosClasse.magias)) : '',
+    recursos: renderCardRecursosClasse(recursosClasse.recursos),
+  };
 
   const container = containerRef;
   container.innerHTML = `
@@ -379,6 +407,27 @@ export function renderFichaCompleta() {
             <button class="btn btn-sm btn-secondary" id="hp-max-override" title="Sobrescrever PV Máximo">&#9881; PV Max</button>
           </div>
         </div>
+        ${char.pv_atual <= 0 ? `
+        <!-- Salvaguarda Contra Morte -->
+        <div class="hp-morte" style="padding:12px;border:2px solid var(--danger);border-radius:var(--radius);background:rgba(192,57,43,0.05)">
+          <div style="font-size:0.8rem;font-weight:700;text-transform:uppercase;color:var(--danger);text-align:center;margin-bottom:8px">☠ Salvaguarda Contra Morte</div>
+          ${char.especie === 'Renascido' ? '<div data-lembrete-morte style="font-size:0.75rem;font-weight:600;color:var(--success);text-align:center;margin-bottom:6px" title="Escapou da Morte (Renascido)">Vantagem (Renascido)</div>' : ''}
+          <div style="display:flex;justify-content:center;gap:24px">
+            <div style="text-align:center">
+              <div style="font-size:0.7rem;font-weight:600;color:var(--success);margin-bottom:4px">Sucessos</div>
+              <div style="display:flex;gap:6px;justify-content:center">
+                ${[0,1,2].map(i => `<label class="morte-check" style="cursor:pointer"><input type="checkbox" data-morte-sucesso="${i}" ${(char.morte_sucessos || 0) > i ? 'checked' : ''} style="display:none"><span class="morte-bolha ${(char.morte_sucessos || 0) > i ? 'morte-sucesso' : ''}"></span></label>`).join('')}
+              </div>
+            </div>
+            <div style="text-align:center">
+              <div style="font-size:0.7rem;font-weight:600;color:var(--danger);margin-bottom:4px">Falhas</div>
+              <div style="display:flex;gap:6px;justify-content:center">
+                ${[0,1,2].map(i => `<label class="morte-check" style="cursor:pointer"><input type="checkbox" data-morte-falha="${i}" ${(char.morte_falhas || 0) > i ? 'checked' : ''} style="display:none"><span class="morte-bolha ${(char.morte_falhas || 0) > i ? 'morte-falha' : ''}"></span></label>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+        ` : ''}
         <!-- Coluna secundaria: PV Temp + Dados de Vida -->
         <div class="hp-secondary">
           <div class="hp-sub-box hp-temp-box">
@@ -407,29 +456,11 @@ export function renderFichaCompleta() {
           <span class="hp-inspiracao-texto">${char.inspiracao_heroica ? 'Inspirada!' : 'Inspiracao'}</span>
         </div>
       </div>
-
-      ${char.pv_atual <= 0 ? `
-      <!-- Salvaguarda Contra Morte -->
-      <div style="margin-top:12px;padding:12px;border:2px solid var(--danger);border-radius:var(--radius);background:rgba(192,57,43,0.05)">
-        <div style="font-size:0.8rem;font-weight:700;text-transform:uppercase;color:var(--danger);text-align:center;margin-bottom:8px">☠ Salvaguarda Contra Morte</div>
-        ${char.especie === 'Renascido' ? '<div data-lembrete-morte style="font-size:0.75rem;font-weight:600;color:var(--success);text-align:center;margin-bottom:6px" title="Escapou da Morte (Renascido)">Vantagem (Renascido)</div>' : ''}
-        <div style="display:flex;justify-content:center;gap:24px">
-          <div style="text-align:center">
-            <div style="font-size:0.7rem;font-weight:600;color:var(--success);margin-bottom:4px">Sucessos</div>
-            <div style="display:flex;gap:6px;justify-content:center">
-              ${[0,1,2].map(i => `<label class="morte-check" style="cursor:pointer"><input type="checkbox" data-morte-sucesso="${i}" ${(char.morte_sucessos || 0) > i ? 'checked' : ''} style="display:none"><span class="morte-bolha ${(char.morte_sucessos || 0) > i ? 'morte-sucesso' : ''}"></span></label>`).join('')}
-            </div>
-          </div>
-          <div style="text-align:center">
-            <div style="font-size:0.7rem;font-weight:600;color:var(--danger);margin-bottom:4px">Falhas</div>
-            <div style="display:flex;gap:6px;justify-content:center">
-              ${[0,1,2].map(i => `<label class="morte-check" style="cursor:pointer"><input type="checkbox" data-morte-falha="${i}" ${(char.morte_falhas || 0) > i ? 'checked' : ''} style="display:none"><span class="morte-bolha ${(char.morte_falhas || 0) > i ? 'morte-falha' : ''}"></span></label>`).join('')}
-            </div>
-          </div>
-        </div>
-      </div>
-      ` : ''}
     </div>
+
+    <!-- Condições e Defesas com conteúdo ficam logo abaixo do combate -->
+    ${condicoesVazias() ? '' : renderSecaoCondicoes()}
+    ${defesasVazias() ? '' : renderSecaoDefesas()}
 
     <!-- FAB Descanso (flutuante) -->
     <div id="fab-descanso" class="fab-descanso no-print">
@@ -439,6 +470,13 @@ export function renderFichaCompleta() {
         <button class="btn btn-accent btn-sm" id="btn-descanso-longo">🌙 Descanso Longo</button>
       </div>
     </div>
+
+    <!-- Blocos do turno, na ordem do perfil -->
+    ${ordemDosBlocos(perfilDaFicha(char)).map((chave) => blocosDoTurno[chave]).join('')}
+
+    <!-- Condições e Defesas vazias, uma linha cada -->
+    ${condicoesVazias() ? renderSecaoCondicoes() : ''}
+    ${defesasVazias() ? renderSecaoDefesas() : ''}
 
     <!-- Atributos -->
     <div class="card">
@@ -558,12 +596,6 @@ export function renderFichaCompleta() {
       </div>
     </div>
 
-    <!-- Condicoes ativas do personagem -->
-    ${renderSecaoCondicoes()}
-
-    <!-- Defesas: Resistencias, Vulnerabilidades, Imunidades -->
-    ${renderSecaoDefesas()}
-
     <!-- Sentidos Passivos -->
     ${renderSecaoSentidos()}
 
@@ -649,46 +681,13 @@ export function renderFichaCompleta() {
     })() : ''}
 
     <!-- Características de Classe -->
-    ${renderSecaoCaracteristicas(renderCardRecursosClasse(recursosClasse.recursos))}
+    ${renderSecaoCaracteristicas()}
 
     <!-- Características de Subclasse -->
     ${renderSecaoSubclasse()}
 
-    <!-- Companheiros do Artífice -->
-    ${renderSecaoCompanheirosArtifice()}
-
     <!-- Traços da Espécie/Raça -->
     ${renderSecaoTracosEspecie()}
-
-    <!-- Espaços de Magia e Magias -->
-    <!--
-      O último termo, possuiAlgumaMagia (regras-origens-magia.js), é o que
-      cobre quem não conjura por classe nem subclasse mas tem magia por outro
-      caminho: talento (Tocado Por Fadas/Pelas Sombras, Conjurador Ritualista,
-      Telecinético), legado de espécie, magia personalizada. Antes da issue #20
-      isto era uma lista de casos e faltavam quase todos -- um Monge com Tocado
-      Por Fadas tinha as duas magias gravadas e a ficha pulava de Traços de
-      Espécie direto para Inventário, sem erro nenhum no console.
-      As condições de Iniciado em Magia continuam aqui de propósito: elas leem
-      a INSTÂNCIA do talento, que existe mesmo antes de as magias entrarem nas
-      listas do personagem.
-      O primeiro termo era "info.conjurador || ehSubclasseConjuradora()", e os
-      dois liam o espelho da classe INICIAL: um Bárbaro 5/Mago 1 SEM nenhuma
-      magia registrada dava falso em todos os termos e não via a seção -- que é
-      a única superfície com o botão "Preparar Magias", então ele ficava sem caminho
-      para registrar a primeira. possuiAlgumaMagia não o salvava justamente por
-      ele ainda não ter magia nenhuma. conjuraPorAlgumaClasse pergunta pelas
-      classes de verdade (regras-multiclasse-conjuracao.js), Magia de Pacto
-      inclusive.
-    -->
-    ${renderSecaoLaminaCantante()}
-    ${renderSecaoLaminaMaldita()}
-    ${renderSecaoMortosVivos()}
-    ${renderSecaoFamiliar()}
-    ${temSecaoMagias ? renderSecaoMagias(renderFaixaRecursosMagias(recursosClasse.magias)) : ''}
-
-    <!-- Ataques (só com arma equipada) -->
-    ${renderSecaoAtaques()}
 
     <!-- Inventário -->
     ${renderSecaoInventario()}

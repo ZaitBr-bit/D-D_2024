@@ -47,6 +47,7 @@ test('ordem dos espaços: arrastar pela alça muda a ordem, Equipados fica em pr
 
   await page.reload();
   await assentar(page).catch(() => {});
+  await page.waitForSelector('#card-identidade', { state: 'attached', timeout: 20_000 });
   expect(await ordemNaTela(page)).toEqual(['equipados', 'local_l2', 'mochila', 'local_l1']);
   // O seletor "mover para" de cada item segue a mesma ordem.
   const opcoes = await page.locator('[data-mover-inv]').first().locator('option').allTextContents();
