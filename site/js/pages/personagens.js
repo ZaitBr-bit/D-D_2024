@@ -6,11 +6,13 @@ import { toast, abrirModal, escHtml, baixarArquivo } from '../utils.js';
 import { CLASSES_INFO } from '../dados-classes.js';
 import { classesDe } from '../regras-multiclasse.js';
 import { nomeGuardadoDaMesa, completarNomesDasMesas } from '../campanha.js';
-import { getUsuario } from '../auth.js';
 import { renderBarraConta, ligarBarraConta, iniciarConta, sincronizarConta } from '../conta.js';
 import { mostrarResultadoImportacao } from '../importacao-ui.js';
 import { ligarArrastar } from '../arrastar.js';
 import { lerPastas, alterarPastas, esquecerFichaExcluida } from '../pastas.js';
+import { iniciarAuth, getUsuario } from '../auth.js';
+import { codigoDaFicha } from '../compartilhar.js';
+import { abrirCompartilhar, abrirComCodigo } from '../compartilhar-ui.js';
 import { CRITERIOS, TAMANHO_MAX_NOME, agrupar, criarPasta, renomearPasta, excluirPasta, moverFicha, moverPastaPara } from '../regras-pastas.js';
 
 const CHAVE_ABERTAS = 'dnd_pastas_abertas';
@@ -32,6 +34,19 @@ async function _completarSelos(container, personagens) {
   if (!await completarNomesDasMesas(personagens.map(p => p.campanha_id).filter(Boolean))) return;
   container.querySelectorAll('.char-mesa').forEach(selo => { selo.textContent = _textoMesa(selo.dataset.mesa); });
 }
+
+/** Põe ou tira a etiqueta "Compartilhada" dos cartões já desenhados. */
+function _atualizarEtiquetas() {
+  document.querySelectorAll('.char-card[data-id]').forEach(card => {
+    const etiqueta = card.querySelector('.char-compartilhada');
+    if (!codigoDaFicha(card.dataset.id)) etiqueta?.remove();
+    else if (!etiqueta) {
+      card.querySelector('.char-info').insertAdjacentHTML('beforeend', '<span class="badge badge-secondary char-compartilhada">Compartilhada</span>');
+    }
+  });
+}
+
+window.addEventListener('compartilhamentos-mudaram', _atualizarEtiquetas);
 
 /** Desenha a lista de fichas com a barra de conta. */
 export function renderPersonagens(container, { sincronizar = true } = {}) {
@@ -57,10 +72,12 @@ export function renderPersonagens(container, { sincronizar = true } = {}) {
       </div>
       <div class="text-center mt-3">
         <button class="btn btn-secondary btn-sm" id="btn-importar">Importar Personagens</button>
+        <button class="btn btn-secondary btn-sm" id="btn-abrir-codigo">Abrir com código</button>
       </div>
     `;
     ligarBarraConta();
     setupImportar(container);
+    document.getElementById('btn-abrir-codigo').addEventListener('click', abrirComCodigo);
 
     // Sincronizar automaticamente ao renderizar a lista se logado
     if (sincronizar) sincronizarConta();
@@ -75,9 +92,10 @@ export function renderPersonagens(container, { sincronizar = true } = {}) {
         <button class="btn btn-sm btn-primary" id="btn-novo-personagem" onclick="navegar('criar')">+ Novo Personagem</button>
         <button class="btn btn-sm btn-secondary" id="btn-nova-pasta">+ Pasta</button>
       </div>
-      <div class="flex gap-1">
+      <div class="flex gap-1" style="flex-wrap:wrap">
         <button class="btn btn-sm btn-secondary" id="btn-exportar" title="Exportar todos os personagens num único arquivo">Exportar Todos</button>
         <button class="btn btn-sm btn-secondary" id="btn-importar" title="Importar arquivo com 1 ou vários personagens">Importar</button>
+        <button class="btn btn-sm btn-secondary" id="btn-abrir-codigo">Abrir com código</button>
       </div>
     </div>
     <p style="font-size:0.72rem;color:var(--text-muted);margin:0 0 10px 0">
@@ -151,6 +169,15 @@ export function renderPersonagens(container, { sincronizar = true } = {}) {
     });
   });
 
+  container.querySelectorAll('[data-ficha-acao="compartilhar"]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.closest('.char-card').dataset.id;
+      abrirCompartilhar(personagens.find(x => x.id === id));
+    });
+  });
+  document.getElementById('btn-abrir-codigo').addEventListener('click', abrirComCodigo);
+
   // Exportar
   const btnExportar = document.getElementById('btn-exportar');
   if (btnExportar) {
@@ -166,6 +193,9 @@ export function renderPersonagens(container, { sincronizar = true } = {}) {
   setupImportar(container);
   ligarBarraConta();
   _completarSelos(container, personagens);
+  _atualizarEtiquetas();
+  // A sessão salva só é conhecida depois que o Firebase responde.
+  iniciarAuth().then(_atualizarEtiquetas);
 
   // Sincronizar automaticamente ao renderizar a lista se logado
   if (sincronizar) sincronizarConta();
@@ -450,6 +480,7 @@ function renderCharCard(p, comAlca) {
       <div class="char-nivel">Nv. ${escHtml(p.nivel ?? 1)}</div>
       <div class="char-actions">
         <button class="btn btn-sm btn-secondary" data-ficha-acao="mover" title="Mover para pasta" aria-label="Mover para pasta">&#x1F4C1;</button>
+        <button class="btn btn-sm btn-secondary" data-ficha-acao="compartilhar" title="Compartilhar" aria-label="Compartilhar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="vertical-align:-2px"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></button>
         <button class="btn btn-sm btn-secondary" data-action="exportar-individual" title="Exportar este personagem (arquivo só com ele)">&#x21E9;</button>
         <button class="btn btn-sm btn-secondary" data-action="duplicar" title="Duplicar">&#x2398;</button>
         <button class="btn btn-sm btn-danger" data-action="excluir" title="Excluir">&times;</button>

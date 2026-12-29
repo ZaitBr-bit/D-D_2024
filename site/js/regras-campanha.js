@@ -18,11 +18,11 @@ const objeto = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
 // Byte aleatório (0 a 255) do gerador criptográfico.
 const byteSeguro = () => crypto.getRandomValues(new Uint8Array(1))[0];
 
-/** Gera um código de convite; `sortearByte` devolve um inteiro de 0 a 255. */
-export function gerarCodigoConvite(sortearByte = byteSeguro) {
+/** Gera um código de `tamanho` caracteres; `sortearByte` devolve um inteiro de 0 a 255. */
+export function gerarCodigoConvite(sortearByte = byteSeguro, tamanho = TAMANHO_CODIGO) {
   let codigo = '';
   // 5 bits dão 32 valores para 31 caracteres: o valor sem caractere é sorteado de novo, sem viés.
-  while (codigo.length < TAMANHO_CODIGO) codigo += ALFABETO_CODIGO[sortearByte() & 31] ?? '';
+  while (codigo.length < tamanho) codigo += ALFABETO_CODIGO[sortearByte() & 31] ?? '';
   return codigo;
 }
 
@@ -31,10 +31,10 @@ export function normalizarCodigo(codigo) {
   return texto(codigo).toUpperCase().replace(/[\s-]/g, '');
 }
 
-/** Confere só o formato do código; a existência da mesa é conferida no Firestore. */
-export function codigoValido(codigo) {
+/** Confere só o formato do código; a existência do documento é conferida no Firestore. */
+export function codigoValido(codigo, tamanho = TAMANHO_CODIGO) {
   const c = normalizarCodigo(codigo);
-  return c.length === TAMANHO_CODIGO && [...c].every((ch) => ALFABETO_CODIGO.includes(ch));
+  return c.length === tamanho && [...c].every((ch) => ALFABETO_CODIGO.includes(ch));
 }
 
 /** Monta o link de convite da mesa. */

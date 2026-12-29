@@ -99,3 +99,26 @@ test('textoRelatorioImportacao: as fichas corrigidas saem sob "Corrigidos:"', ()
     /\nCorrigidos:\n- Thorin importado\. 1 campo fora do formato foi corrigido: PV máximo\.$/);
   assert.doesNotMatch(importacao.textoRelatorioImportacao({ resultado: { ...resultado, corrigidos: [] } }), /Corrigidos:/);
 });
+
+test('campo exibido como texto recusa objeto e lista; ausente, null, número e booleano continuam aceitos', async () => {
+  const { store } = await modulosApp();
+  const base = { id: 'tipo', nome: 'Tipo', nivel: 3, classe: 'Mago', atributos: { forca: 10 } };
+  const classe = { classe: 'Mago', nivel: 3, ordem: 0 };
+  const objeto = { toString: 'x', valueOf: 'x' };
+  for (const campo of ['classe', 'subclasse', 'especie', 'antecedente', 'imagem']) {
+    for (const valor of [objeto, ['x']]) {
+      assert.match(store.motivoPersonagemInvalido({ ...base, [campo]: valor }) ?? '', new RegExp(campo));
+      assert.match(store.motivoPersonagemInvalido({ ...base, classes: [classe], [campo]: valor }) ?? '', new RegExp(campo));
+    }
+    for (const valor of [undefined, null, 0, false, '', 'texto']) {
+      assert.equal(store.motivoPersonagemInvalido({ ...base, classes: [classe], [campo]: valor }), null, `${campo}=${valor}`);
+    }
+  }
+  for (const valor of [objeto, []]) {
+    assert.match(store.motivoPersonagemInvalido({ ...base, classes: [{ ...classe, subclasse: valor }] }) ?? '', /classes/);
+  }
+  for (const valor of [undefined, null, '']) {
+    assert.equal(store.motivoPersonagemInvalido({ ...base, classes: [{ ...classe, subclasse: valor }] }), null);
+  }
+  for (const campo of ['id', 'nome']) assert.notEqual(store.motivoPersonagemInvalido({ ...base, [campo]: objeto }), null);
+});

@@ -13,13 +13,43 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.6.0';
+export const VERSAO_ATUAL = '3.6.1';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.6.1',
+    data: '2026-12-29',
+    rotulo: 'Compartilhar ficha',
+    resumo: 'Compartilhe uma ficha por link ou código. Quem recebe abre sem precisar '
+      + 'de conta.',
+    melhorias: [
+      {
+        grupo: '✨ Compartilhar ficha',
+        itens: [
+          'Na lista de personagens, crie um link ou código para a ficha. É preciso '
+            + 'entrar com a conta Google.',
+          'Quem tem o link vê a ficha só para leitura, sempre na versão atual, e pode '
+            + 'salvar uma cópia nas próprias fichas.',
+          'Suas anotações e a mesa da ficha não vão junto.',
+          'Encerre o compartilhamento quando quiser: o link para de funcionar, e as '
+            + 'cópias já salvas continuam com quem salvou.',
+        ],
+      },
+    ],
+    correcoes: [
+      {
+        grupo: '🔧 Correções',
+        itens: [
+          'Importar uma ficha com textos em formato inesperado é recusado, em vez de '
+            + 'travar a lista de personagens.',
+        ],
+      },
+    ],
+  },
   {
     versao: '3.6.0',
     data: '2026-12-29',

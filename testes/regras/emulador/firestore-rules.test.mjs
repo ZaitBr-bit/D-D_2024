@@ -691,3 +691,87 @@ test('depois da remoção pelo mestre, o dono não grava; o mestre segue como an
   await assertFails(lote('ana', [['update', VINCULO, { ativo: false }], ['set', `${HISTORICO}/h2`, entrada('ana')]]));
   await assertSucceeds(gravar('mestre', `${HISTORICO}/h3`, entrada('mestre', 'mestre')));
 });
+
+// ---------- compartilhados ----------
+
+const CODIGO = 'ABCDEFGHJKMN';
+const COMPARTILHADA = `compartilhados/${CODIGO}`;
+const VEDADOS = ['notas', 'campanha_id', 'campanha_dono', 'mesas_anteriores'];
+
+// Documento de ficha compartilhada da ana.
+const compartilhada = (extra = {}) => ({
+  tipo: 'ficha', versao: 1, dono_uid: 'ana', ficha_id: 'p1', ficha: { id: 'p1', nome: 'Ficha' },
+  atualizado_em: '2026-12-29T12:00:00.000Z', ...extra,
+});
+
+// Consulta de compartilhados filtrada pelo `dono_uid`.
+const compartilhadosDe = (uid, dono) => getDocs(query(collection(como(uid), 'compartilhados'), where('dono_uid', '==', dono)));
+
+test('compartilhada: anônimo e outra conta leem pelo código, sem listar', async () => {
+  await semear([[COMPARTILHADA, compartilhada()]]);
+  for (const uid of [null, 'bia']) {
+    await assertSucceeds(ler(uid, COMPARTILHADA));
+    await assertFails(listar(uid, 'compartilhados'));
+    await assertFails(compartilhadosDe(uid, 'ana'));
+  }
+});
+
+test('compartilhada: o dono lista as próprias', async () => {
+  await semear([[COMPARTILHADA, compartilhada()]]);
+  const achadas = await assertSucceeds(compartilhadosDe('ana', 'ana'));
+  assert.equal(achadas.size, 1);
+});
+
+test('compartilhada: a conta cria a própria; anônimo e dono alheio são negados', async () => {
+  await assertFails(gravar(null, COMPARTILHADA, compartilhada()));
+  await assertFails(gravar('bia', COMPARTILHADA, compartilhada()));
+  await assertSucceeds(gravar('ana', COMPARTILHADA, compartilhada()));
+});
+
+test('compartilhada: código fora do formato é negado', async () => {
+  for (const codigo of ['ABC234', 'ABCDEFGHJKMO', 'abcdefghjkmn']) {
+    await assertFails(gravar('ana', `compartilhados/${codigo}`, compartilhada()));
+  }
+});
+
+test('compartilhada: campo a mais ou tipo errado é negado', async () => {
+  for (const extra of [{ outro: 1 }, { tipo: 'outra' }, { versao: 2 }, { ficha: 'texto' }, { ficha: [] }]) {
+    await assertFails(gravar('ana', COMPARTILHADA, compartilhada(extra)));
+  }
+});
+
+test('compartilhada: campo vedado na ficha é negado ao criar e ao atualizar', async () => {
+  for (const campo of VEDADOS) {
+    await assertFails(gravar('ana', COMPARTILHADA, compartilhada({ ficha: { id: 'p1', [campo]: 'x' } })));
+  }
+  await semear([[COMPARTILHADA, compartilhada()]]);
+  for (const campo of VEDADOS) {
+    await assertFails(alterar('ana', COMPARTILHADA, { ficha: { id: 'p1', [campo]: 'x' } }));
+  }
+});
+
+test('compartilhada: `ficha.id` diferente de `ficha_id` é negado', async () => {
+  await assertFails(gravar('ana', COMPARTILHADA, compartilhada({ ficha: { id: 'p2' } })));
+  await semear([[COMPARTILHADA, compartilhada()]]);
+  await assertFails(alterar('ana', COMPARTILHADA, { ficha: { id: 'p2' } }));
+});
+
+test('compartilhada: o dono atualiza a ficha; não troca dono nem ficha, e outra conta não atualiza', async () => {
+  await semear([[COMPARTILHADA, compartilhada()]]);
+  const nova = { ficha: { id: 'p1', nome: 'Nova' }, atualizado_em: '2026-12-29T13:00:00.000Z' };
+  await assertSucceeds(alterar('ana', COMPARTILHADA, nova));
+  await assertFails(alterar('ana', COMPARTILHADA, { dono_uid: 'bia' }));
+  await assertFails(alterar('ana', COMPARTILHADA, { ficha_id: 'p2', ficha: { id: 'p2' } }));
+  await assertFails(alterar('bia', COMPARTILHADA, nova));
+  await assertFails(gravar('bia', COMPARTILHADA, compartilhada({ dono_uid: 'bia' })));
+  await assertFails(alterar(null, COMPARTILHADA, nova));
+});
+
+test('compartilhada: só o dono apaga; apagar documento ausente passa', async () => {
+  await semear([[COMPARTILHADA, compartilhada()]]);
+  await assertFails(apagar('bia', COMPARTILHADA));
+  await assertFails(apagar(null, COMPARTILHADA));
+  await assertSucceeds(apagar('ana', COMPARTILHADA));
+  await assertSucceeds(apagar('ana', COMPARTILHADA));
+  await assertFails(apagar(null, COMPARTILHADA));
+});

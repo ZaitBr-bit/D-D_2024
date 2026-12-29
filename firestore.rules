@@ -71,6 +71,34 @@ service cloud.firestore {
       allow get: if logado() && resource != null && mestreLeFicha();
     }
 
+    // Cópia de uma ficha, sem anotações nem vínculo de mesa; o código é o que dá a leitura.
+    match /compartilhados/{codigo} {
+      // Campos do documento, dono no solicitante e ficha sem os dados que não saem do aparelho.
+      function compartilhadaValida() {
+        let dados = request.resource.data;
+        return somente(['tipo', 'versao', 'dono_uid', 'ficha_id', 'ficha', 'atualizado_em'])
+          && eu(dados.dono_uid)
+          && dados.tipo == 'ficha'
+          && dados.versao == 1
+          && dados.ficha_id is string
+          && dados.atualizado_em is string
+          && dados.ficha is map
+          && !dados.ficha.keys().hasAny(['notas', 'campanha_id', 'campanha_dono', 'mesas_anteriores'])
+          && dados.ficha.id == dados.ficha_id;
+      }
+
+      // `get` sem conta; `list` só das próprias, filtrando por `dono_uid`.
+      allow get: if true;
+      allow list: if logado() && resource.data.dono_uid == request.auth.uid;
+      allow create: if codigo.matches('[A-HJKMNP-Z2-9]{12}') && compartilhadaValida();
+      allow update: if logado()
+        && resource.data.dono_uid == request.auth.uid
+        && request.resource.data.ficha_id == resource.data.ficha_id
+        && compartilhadaValida();
+      // Apagar documento ausente passa, para a exclusão poder ser repetida.
+      allow delete: if logado() && (resource == null || resource.data.dono_uid == request.auth.uid);
+    }
+
     match /convites/{codigo} {
       // Convite novo: mesa aberta do próprio solicitante e id igual ao `codigo` dela.
       function conviteValido() {

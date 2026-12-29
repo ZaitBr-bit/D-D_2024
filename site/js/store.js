@@ -369,6 +369,10 @@ export function motivoPersonagemInvalido(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return 'não é um objeto de personagem';
   if (typeof p.id !== 'string' || !p.id.trim()) return 'sem id';
   if (typeof p.nome !== 'string' || !p.nome.trim()) return 'sem nome';
+  // Objeto ou lista em campo exibido como texto pode lançar na conversão e derrubar a lista.
+  const composto = (v) => v !== null && typeof v === 'object';
+  const campo = ['classe', 'subclasse', 'especie', 'antecedente', 'imagem'].find((c) => composto(p[c]));
+  if (campo) return `campo ${campo} inválido`;
   // Nível: aceita o escalar legado OU a soma de classes[]. A validação
   // roda no import, ANTES de qualquer migração, então precisa entender
   // os dois formatos -- senão a ficha é descartada em silêncio.
@@ -402,6 +406,7 @@ export function motivoPersonagemInvalido(p) {
   if (temClassesArray && p.classes.some(
     (c) => !Number.isInteger(c?.nivel) || c.nivel < 1
         || typeof c?.classe !== 'string' || !c.classe.trim())) return 'entrada de classes[] sem classe ou com nível inválido';
+  if (temClassesArray && p.classes.some((c) => composto(c.subclasse))) return 'entrada de classes[] com subclasse inválida';
   const nivelSomado = temClassesArray
     ? p.classes.reduce((s, c) => s + (Number(c.nivel) || 0), 0)
     : p.nivel;

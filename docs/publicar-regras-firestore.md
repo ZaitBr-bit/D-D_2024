@@ -30,6 +30,10 @@ Quem já publicou as regras das mesas precisa publicar de novo para trocar o có
 jogador. As regras novas funcionam com o site anterior. Com as antigas, essas duas ações respondem
 "A mesa recusou o acesso.", e a retirada já terá tirado as fichas do jogador.
 
+Quem já publicou as regras precisa publicar de novo antes de publicar o site com o
+compartilhamento de ficha por código. Com as regras antigas, compartilhar é recusado e o resto
+funciona.
+
 ## Conferir a sincronização
 
 Com uma conta real, logo após publicar:
@@ -52,3 +56,13 @@ Voltar as regras com mesas em uso **desvincula toda ficha na mesa que for aberta
 restaurar as regras novas não desfaz isso: cada jogador precisa colocar a ficha de novo.
 
 Prefira corrigir para a frente, ou republicar as regras novas com apenas o bloco `users/` corrigido.
+
+## Acompanhar o uso
+
+Fichas compartilhadas são lidas sem conta (`compartilhados/{codigo}`). As leituras aparecem no
+console, projeto `ded2024`, em Firestore Database → Uso. O limite gratuito é de 50 mil leituras por
+dia para o app inteiro: ao estourar, a sincronização e as mesas param junto até o dia seguinte.
+
+Em caso de abuso, no bloco `match /compartilhados/{codigo}` de `firestore.rules`, trocar
+`allow get: if true;` por `allow get: if logado();` e publicar. Quem abrir o código passa a
+precisar de conta.

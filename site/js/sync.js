@@ -363,6 +363,13 @@ function _mesmoEnvio(a, b) {
     && JSON.stringify(a.dados) === JSON.stringify(b.dados);
 }
 
+/** Regrava a cópia compartilhada sem esperar; não afeta a fila nem o status. */
+function _atualizarCompartilhada(ficha) {
+  // Import dinâmico: compartilhar.js importa este módulo.
+  import('./compartilhar.js').then((m) => m.aoGravarNaNuvem(ficha))
+    .catch((err) => console.warn('Falha ao atualizar o compartilhamento:', err?.message));
+}
+
 /** Envia à nuvem as entradas da fila, uma passada por vez. */
 async function _processarFilaSync() {
   if (_processando) return;
@@ -387,15 +394,21 @@ async function _processarFilaSync() {
     for (const entrada of filaAtual) {
       try {
         if (entrada.acao === 'remover') {
+          // Lido antes da lápide: a limpeza só vale para a conta que a gravou.
+          const uid = getUsuario()?.uid;
           await removerPersonagemCloud(entrada.id);
+          // Falha aqui mantém a entrada na fila, para o link não sobreviver à ficha.
+          await (await import('./compartilhar.js')).aoExcluirNaNuvem(entrada.id, uid);
         } else {
           const resultado = await salvarPersonagemCloud(entrada.dados, _marcarEnvio(entrada));
           if (resultado?.conflito) {
             _resolverConflito(entrada, resultado.remoto);
             continue;
           }
-          if (resultado?.gravado) _confirmarEnvio(entrada);
-          else if (resultado?.remoto) adotarVersaoDaNuvem(entrada.id, resultado.remoto);
+          if (resultado?.gravado) {
+            _confirmarEnvio(entrada);
+            _atualizarCompartilhada(entrada.dados);
+          } else if (resultado?.remoto) adotarVersaoDaNuvem(entrada.id, resultado.remoto);
         }
         // Remove só o que foi enviado: salvar ou excluir durante o envio troca a entrada do mesmo id.
         const f = _lerFila();

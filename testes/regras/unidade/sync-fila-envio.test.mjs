@@ -1,7 +1,7 @@
 // ============================================================
 // Fila de sincronização: o que entra na fila DURANTE um envio não pode
 // sair dela quando esse envio termina. Usa sync.js e store.js reais; só
-// auth.js é trocado por uma nuvem simulada com atraso.
+// auth.js (nuvem simulada com atraso) e compartilhar.js são trocados.
 // ============================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,11 +47,20 @@ export async function removerPersonagemCloud(id) {
 }
 `;
 
+const COMPARTILHAR_SIMULADO = `
+const nuvem = globalThis.__nuvemTeste;
+export async function conferirCompartilhamentos() { return false; }
+export async function aoGravarNaNuvem() {}
+export async function aoExcluirNaNuvem() {
+  if (nuvem.falharCompartilhada > 0) { nuvem.falharCompartilhada--; throw new Error('falha simulada'); }
+}
+`;
+
 registerHooks({
   load(url, contexto, proximo) {
-    return url.endsWith('/site/js/auth.js')
-      ? { format: 'module', source: AUTH_SIMULADO, shortCircuit: true }
-      : proximo(url, contexto);
+    const simulado = url.endsWith('/site/js/auth.js') ? AUTH_SIMULADO
+      : url.endsWith('/site/js/compartilhar.js') ? COMPARTILHAR_SIMULADO : null;
+    return simulado ? { format: 'module', source: simulado, shortCircuit: true } : proximo(url, contexto);
   },
 });
 
@@ -264,4 +273,15 @@ test('falha ao gravar a fila não deixa o envio travado', async () => {
   }
   await sync.processarFilaSync();
   assert.equal(nuvem.doc?.pv_atual, 7);
+});
+
+test('falha ao apagar o compartilhado mantém a exclusão na fila', async () => {
+  await comEnvioEmAndamento();
+  await esperar(ATRASO_MS * 3);
+  nuvem.falharCompartilhada = 1;
+  store.removerPersonagem(ID);
+  await esperar(ATRASO_MS * 3);
+  assert.equal(fila().filter((e) => e.acao === 'remover').length, 1);
+  await sync.processarFilaSync();
+  assert.deepEqual(fila(), []);
 });

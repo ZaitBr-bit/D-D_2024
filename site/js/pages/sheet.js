@@ -292,7 +292,7 @@ export function encerrarLeitura() {
   definirSomenteLeitura(false);
 }
 
-/** Mostra a ficha de outra conta como folha impressa; nada dela é gravado. */
+/** Mostra a ficha de outra conta como folha impressa, sem gravar nada; devolve false se ela falhar. */
 async function _renderSomenteLeitura(container, personagem) {
   const abertura = ++_abertura;
   const superada = () => abertura !== _abertura || !container.isConnected;
@@ -316,6 +316,7 @@ async function _renderSomenteLeitura(container, personagem) {
     console.warn('Mesa: ficha não exibida:', err?.message);
     encerrarLeitura();
     container.innerHTML = '<div class="info-box warning" role="alert">A ficha tem dados inesperados.</div>';
+    return false;
   }
 }
 

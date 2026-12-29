@@ -7,10 +7,12 @@ import { renderListaCampanhas, renderCampanha, renderEntrarCampanha, renderFicha
 import { sincronizarAoVoltar, redesenharTelaAtual } from './conta.js';
 import { renderCreator } from './pages/creator.js';
 import { renderSheet } from './pages/sheet.js';
+import { renderCompartilhada, encerrarCompartilhada } from './pages/compartilhada.js';
 import { inicializarSync } from './sync.js';
 import { onAuthChange } from './auth.js';
 import { carregarTaxasMoeda, getPersonagem, listarPersonagens } from './store.js';
 import { desvincularSeEncerrada, atualizarPerfilSeMudou, processarSaidasPendentes, processarFilaHistorico } from './campanha.js';
+import { conferirCompartilhamentos } from './compartilhar.js';
 import { char, definirChar } from './sheet/estado.js';
 import { toast, abrirModal } from './utils.js';
 import { VERSAO_ATUAL } from './versao.js';
@@ -36,6 +38,7 @@ function resolverRota(pagina) {
     case 'campanha': return renderCampanha;
     case 'entrar': return renderEntrarCampanha;
     case 'mesaficha': return renderFichaDaMesa;
+    case 'compartilhada': return renderCompartilhada;
     default: return null;
   }
 }
@@ -121,6 +124,7 @@ async function conferirMesa(id) {
 function conferirMesas() {
   processarSaidasPendentes();
   processarFilaHistorico();
+  conferirCompartilhamentos();
   for (const p of listarPersonagens()) {
     if (p.campanha_id) conferirMesa(p.id);
   }
@@ -164,6 +168,7 @@ function processarRota() {
 
   // Limpar estado anterior
   encerrarEscutas();
+  encerrarCompartilhada();
   acoes.innerHTML = '';
   btnVoltar.style.display = pagina === 'home' ? 'none' : 'block';
 
@@ -194,6 +199,9 @@ function processarRota() {
   } else if (pagina === 'campanha' || pagina === 'entrar') {
     iconeVoltar.innerHTML = '<path d="M15 18l-6-6 6-6"/>';
     btnVoltar.onclick = () => navegar('campanhas');
+  } else if (pagina === 'compartilhada') {
+    iconeVoltar.innerHTML = '<path d="M15 18l-6-6 6-6"/>';
+    btnVoltar.onclick = () => navegar('personagens');
   } else if (pagina === 'mesaficha') {
     iconeVoltar.innerHTML = '<path d="M15 18l-6-6 6-6"/>';
     btnVoltar.onclick = () => navegar(`campanha/${partes[1] || ''}`);
@@ -214,6 +222,7 @@ function processarRota() {
     ['campanha', 'Mesa'],
     ['entrar', 'Mesas'],
     ['mesaficha', 'Ficha'],
+    ['compartilhada', 'Ficha compartilhada'],
   ]);
   definirTituloHeader(titulos.get(pagina) || 'Ficha 5.5');
   atualizarSeloVersaoClicavel(pagina);
@@ -422,6 +431,8 @@ function init() {
 
   // Histórico da mesa: envia no login e ao sair da página (sem entradas, nada é baixado).
   onAuthChange((usuario) => { if (usuario) processarFilaHistorico(); });
+  // Compartilhamentos: refaz o registro local a cada login, inclusive o da sessão restaurada.
+  onAuthChange((usuario) => { if (usuario) conferirCompartilhamentos(); });
   window.addEventListener('pagehide', () => processarFilaHistorico({ tudo: true }));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') processarFilaHistorico({ tudo: true });

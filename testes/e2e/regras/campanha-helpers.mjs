@@ -43,3 +43,12 @@ export async function abrirComo(browser, email) {
   await expect(page.locator('#btn-logout')).toBeVisible();
   return page;
 }
+
+/** Abre o site num contexto novo, ligado ao emulador e sem login. */
+export async function abrirSemConta(browser, hash = '') {
+  const context = await browser.newContext();
+  await prepararContexto(context);
+  const page = await context.newPage();
+  await page.goto(SITE + hash);
+  return page;
+}

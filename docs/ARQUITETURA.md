@@ -40,7 +40,9 @@ build: o navegador carrega os módulos como estão no repositório.
 | `pages/home.js` | Tela inicial: cartões Personagens, Mesas e HomeBrew (os dois últimos desativados) |
 | `pages/personagens.js` | Lista de fichas: pastas, ordenação, import/export |
 | `pages/campanhas.js` | Mesas: lista, tela da mesa, entrada por convite e ficha do jogador só para leitura |
+| `pages/compartilhada.js` | Tela `#compartilhada/{codigo}`: ficha de outra pessoa só para leitura, com opção de salvar uma cópia |
 | `conta.js` | Barra da conta Google e sincronização, usadas pelas duas telas acima |
+| `compartilhar-ui.js` | Popups de compartilhar uma ficha e de abrir uma ficha por código, usados pela lista |
 | `pastas.js` | Registro das pastas no aparelho e na conta; não grava em ficha nem usa a fila |
 | `arrastar.js` | Arrastar e soltar pela alça ☰ (mouse e toque) |
 | `pages/creator.js` | Entrada da rota do criador: monta o estado inicial e chama o wizard |
@@ -69,6 +71,8 @@ build: o navegador carrega os módulos como estão no repositório.
 | `ficha-edicoes.js` / `ficha-edicao-validacoes.js` | Edição de campos da ficha e suas validações |
 | `sync-merge.js` | Regras puras de reconciliação nuvem × local (sem DOM, sem Firebase) |
 | `campanha.js` | Mesas no Firestore: convite, vínculo da ficha, escuta ao vivo e histórico. Permissões em `firestore.rules` |
+| `compartilhar.js` | Ficha compartilhada no Firestore (`compartilhados/{codigo}`) e registro local dos códigos |
+| `regras-compartilhar.js` | Regras puras do compartilhamento: código, link e cópia publicada |
 | `fila-historico.js` | Fila local do histórico da mesa (`campanha_fila_historico`) |
 | `regras-campanha.js`, `regras-historico-mesa.js` | Regras puras das mesas e da comparação de fichas |
 | `regras-sanear-ficha.js` | Corrige números e listas de tipo errado na ficha lida (aparelho, nuvem ou arquivo) e dá o nome de exibição de cada campo corrigido |

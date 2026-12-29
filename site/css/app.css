@@ -1093,8 +1093,9 @@ button.chip-magia-ativa { cursor: pointer; }
   border-radius: 50%;
 }
 .char-info { flex: 1; min-width: 0; }
-.char-mesa { margin-top: 4px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.char-nome { font-weight: 700; font-size: 1rem; }
+.char-mesa, .char-compartilhada { margin-top: 4px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.char-mesa + .char-compartilhada { margin-left: 4px; }
+.char-nome { font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
 .char-detalhe { font-size: 0.8rem; color: var(--text-muted); }
 .char-nivel { font-size: 0.85rem; font-weight: 700; color: var(--primary); }
 
@@ -1991,7 +1992,7 @@ button.chip-magia-ativa { cursor: pointer; }
 .mesa-perigo { min-width: 44px; min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 0.8rem; color: var(--danger); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .mesa-perigo:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* O título do popup é o nome de outra conta, que pode não ter espaços. */
-.modal-container:has([data-mesa-popup]) .modal-header h2 { min-width: 0; overflow-wrap: anywhere; }
+.modal-container:has([data-mesa-popup], [data-compartilhar-popup]) .modal-header h2 { min-width: 0; overflow-wrap: anywhere; }
 .mesa-popup-fichas { padding-left: 18px; overflow-wrap: anywhere; }
 .mesa-popup-texto { overflow-wrap: anywhere; }
 .mesa-popup-texto p { margin-bottom: 8px; }
@@ -2012,6 +2013,12 @@ button.chip-magia-ativa { cursor: pointer; }
 .mesa-ficha .mesa-nota { margin-bottom: 0; }
 .ficha-leitura { display: block; width: 100%; height: calc(100dvh - var(--header-h) - 80px); min-height: 360px; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; }
 .mesa-ficha-topo { display: flex; align-items: center; gap: 12px; }
+/* Ficha compartilhada: o botão desce para a linha de baixo quando o nome não cabe. */
+.compartilhada-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.compartilhada-nome { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.compartilhada-nome h2 { font-size: 1.1rem; }
+.compartilhar-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.compartilhar-erro { color: var(--danger); font-size: 0.85rem; margin-top: 8px; }
 .mesa-perfil .char-info, .mesa-ficha .char-info { min-width: 0; overflow-wrap: anywhere; }
 .mesa-numeros { display: flex; gap: 14px; text-align: center; }
 /* O rótulo vem antes no texto lido e aparece abaixo do número. */
