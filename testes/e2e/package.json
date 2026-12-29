@@ -10,9 +10,12 @@
     "instalar": "npm install && npx playwright install chromium",
     "test:regras": "npm run test:regras:unidade && npm run test:regras:e2e",
     "test:regras:unidade": "node --test \"../regras/unidade/*.test.mjs\"",
-    "test:regras:e2e": "playwright test --config=regras/playwright.config.mjs"
+    "test:regras:e2e": "playwright test --config=regras/playwright.config.mjs",
+    "test:campanha": "set \"JAVA_HOME=C:\\Program Files\\Eclipse Adoptium\\jdk-25.0.4.7-hotspot\" && set \"PATH=C:\\Program Files\\Eclipse Adoptium\\jdk-25.0.4.7-hotspot\\bin;%PATH%\" && firebase emulators:exec --config ../../firebase.json --project demo-dnd --only auth,firestore \"playwright test --config=regras/playwright.campanha.config.mjs\""
   },
   "devDependencies": {
-    "@playwright/test": "^1.49.0"
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "@playwright/test": "^1.49.0",
+    "firebase-tools": "^16.0.1"
   }
 }

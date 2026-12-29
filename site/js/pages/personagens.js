@@ -5,6 +5,7 @@ import { listarPersonagens, removerPersonagem, duplicarPersonagem, exportarTodos
 import { toast, abrirModal, escHtml, baixarArquivo } from '../utils.js';
 import { CLASSES_INFO } from '../dados-classes.js';
 import { classesDe } from '../regras-multiclasse.js';
+import { nomeGuardadoDaMesa, completarNomesDasMesas } from '../campanha.js';
 import { getUsuario } from '../auth.js';
 import { renderBarraConta, ligarBarraConta, iniciarConta, sincronizarConta } from '../conta.js';
 import { mostrarResultadoImportacao } from '../importacao-ui.js';
@@ -18,6 +19,18 @@ const ROTULOS_ORDEM = { nome: 'Nome', criacao: 'Data de criação', nivel: 'Nív
 /** Redesenha após mudança local: só na rota da lista e sem reler a nuvem. */
 function _redesenhar(container) {
   if (location.hash === '#personagens') renderPersonagens(container, { sincronizar: false });
+}
+
+/** Texto do selo da mesa; sem o nome guardado, diz só que a ficha está em uma. */
+function _textoMesa(cid) {
+  const nome = nomeGuardadoDaMesa(cid);
+  return nome ? `Mesa: ${nome}` : 'Em uma mesa';
+}
+
+/** Busca os nomes de mesa que faltam e os escreve nos selos já desenhados. */
+async function _completarSelos(container, personagens) {
+  if (!await completarNomesDasMesas(personagens.map(p => p.campanha_id).filter(Boolean))) return;
+  container.querySelectorAll('.char-mesa').forEach(selo => { selo.textContent = _textoMesa(selo.dataset.mesa); });
 }
 
 /** Desenha a lista de fichas com a barra de conta. */
@@ -152,6 +165,7 @@ export function renderPersonagens(container, { sincronizar = true } = {}) {
   _ligarPastas(container);
   setupImportar(container);
   ligarBarraConta();
+  _completarSelos(container, personagens);
 
   // Sincronizar automaticamente ao renderizar a lista se logado
   if (sincronizar) sincronizarConta();
@@ -431,6 +445,7 @@ function renderCharCard(p, comAlca) {
           ${escHtml(p.especie || '')} ${textoClasses}
           ${dadoVida ? `&middot; ${dadoVida}` : ''}
         </div>
+        ${p.campanha_id ? `<span class="badge badge-secondary char-mesa" data-mesa="${escHtml(p.campanha_id)}">${escHtml(_textoMesa(p.campanha_id))}</span>` : ''}
       </div>
       <div class="char-nivel">Nv. ${escHtml(p.nivel ?? 1)}</div>
       <div class="char-actions">

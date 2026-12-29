@@ -408,7 +408,7 @@ async function abrirInfoEfeitoMagico(nomeBase) {
   }
   if (ef.concentracao) partes.push('<p><em>Exige Concentração.</em></p>');
   try {
-    const magia = await getMagia(nomeBase, ef.circulo ?? 0);
+    const magia = await getMagia(nomeBase, Number(ef.circulo ?? 0));
     if (magia?.descricao) {
       partes.push(`<div class="md-content" style="margin-top:8px">${mdParaHtml(textoComQuadrados(magia.descricao))}</div>`);
     }

@@ -1028,17 +1028,17 @@ const ESCRITAS_PERMITIDAS = new Set([
   // saíram no 3e (gasto e reset passaram por gastarDadosVida()/
   // restaurarTodosDadosVida(), em regras-multiclasse.js, que está em
   // ARQUIVOS_AUTORIZADOS); o da subida de nível saiu no sub-projeto 5.
-  'site/js/creator/wizard.js:444',     // grava dados_vida_total na criação de personagem -- de 443 pelo Warforged (import de regras-bonus-especie); de 442 pelo Renascido (import de regras-resistencias-especie acima)
-  'site/js/store.js:401',  // dados_vida_total: 1  (template de criação) -- de 390 pela limpeza na leitura; de 366 pelo relatório de importação (issue #145)
-  'site/js/store.js:402',  // dados_vida_usados: 0 (template de criação) -- idem
+  'site/js/creator/wizard.js:445',     // grava dados_vida_total na criação de personagem -- de 444 pelo import de campanha.js; de 443 pelo Warforged (import de regras-bonus-especie); de 442 pelo Renascido (import de regras-resistencias-especie acima)
+  'site/js/store.js:511',  // dados_vida_total: 1  (template de criação) -- de 507 pelo histórico da mesa; de 434 pela mesa na nuvem; de 401 pela base de sync das fichas de mesa; de 390 pela limpeza na leitura; de 366 pelo relatório de importação (issue #145)
+  'site/js/store.js:512',  // dados_vida_usados: 0 (template de criação) -- idem
 
   // Escritores legados de espacos_magia que sobram depois da Tarefa 3
   // (sub-projeto 4): a rede de escrita fecha para o GASTO (gastarEspaco/
   // restaurarEspacosDePacto/restaurarEspacosDeConjuracao, em
   // sheet/reservas-espacos.js, agora ARQUIVOS_AUTORIZADOS). Sobra só a
   // CRIAÇÃO, que ainda inicializa o campo direto.
-  'site/js/creator/wizard.js:95',   // personagem.espacos_magia = {} na criação -- sub-projeto 5; de 94 pelo Warforged (import acima); de 93 pelo Renascido (import acima)
-  'site/js/creator/wizard.js:450',  // idem, grava a tabela da classe inicial -- sub-projeto 5; de 449 pelo Warforged; de 448 pelo Renascido
+  'site/js/creator/wizard.js:96',   // personagem.espacos_magia = {} na criação -- sub-projeto 5; de 95 pelo import de campanha.js; de 94 pelo Warforged (import acima); de 93 pelo Renascido (import acima)
+  'site/js/creator/wizard.js:451',  // idem, grava a tabela da classe inicial -- sub-projeto 5; de 450 pelo import de campanha.js; de 449 pelo Warforged; de 448 pelo Renascido
   // pages/sheet.js:100-158 era o reconciliador de render -- a Tarefa 4
   // removeu-o (deixando migrarEspacosMagia() no lugar, em
   // sheet/migracoes.js, ARQUIVOS_AUTORIZADOS) e as 9 entradas que

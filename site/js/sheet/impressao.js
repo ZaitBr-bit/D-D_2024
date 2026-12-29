@@ -239,6 +239,12 @@ function _htmlMagiasDeItensImpressao() {
   </div>`;
 }
 
+/** Círculo vindo da ficha como inteiro de 0 a 9; o que não for vira `padrao`. */
+function circuloDaFicha(valor, padrao) {
+  const n = Number(valor);
+  return Number.isInteger(n) && n >= 0 && n <= 9 ? n : padrao;
+}
+
 /**
  * Pre-carrega descricoes de todas as magias do personagem
  * para uso no HTML de impressao.
@@ -249,17 +255,17 @@ export async function carregarDescricoesMagias() {
 
   // Truques conhecidos
   (char.magias_conhecidas || []).forEach(m => {
-    if (!cache[m.nome]) todasMagias.push({ nome: m.nome, circulo: m.circulo || 0 });
+    if (!cache[m.nome]) todasMagias.push({ nome: m.nome, circulo: circuloDaFicha(m.circulo, 0) });
   });
   // Magias preparadas
   (char.magias_preparadas || []).forEach(m => {
-    if (!cache[m.nome]) todasMagias.push({ nome: m.nome, circulo: m.circulo || 1 });
+    if (!cache[m.nome]) todasMagias.push({ nome: m.nome, circulo: circuloDaFicha(m.circulo, 1) });
   });
   // Magias customizadas (ja tem descricao inline)
   // Grimorio
   (char.grimorio || []).forEach(m => {
     if (!cache[m.nome] && !todasMagias.find(t => t.nome === m.nome)) {
-      todasMagias.push({ nome: m.nome, circulo: m.circulo || 1 });
+      todasMagias.push({ nome: m.nome, circulo: circuloDaFicha(m.circulo, 1) });
     }
   });
   // Magias do pacto do bruxo
@@ -274,7 +280,7 @@ export async function carregarDescricoesMagias() {
       (char.recursos?.bruxo?.livro_sombras?.rituais || []).forEach(r => {
         const nome = typeof r === 'string' ? r : r.nome;
         const circ = typeof r === 'string' ? 1 : (r.circulo || 1);
-        if (!todasMagias.find(t => t.nome === nome)) todasMagias.push({ nome, circulo: circ });
+        if (!todasMagias.find(t => t.nome === nome)) todasMagias.push({ nome, circulo: circuloDaFicha(circ, 1) });
       });
     }
     // Magias de invocacoes
@@ -285,7 +291,7 @@ export async function carregarDescricoesMagias() {
         magiasInv.forEach(m => {
           const nome = typeof m === 'string' ? m : m.nome;
           const circ = typeof m === 'string' ? 1 : (m.circulo || 1);
-          if (!todasMagias.find(t => t.nome === nome)) todasMagias.push({ nome, circulo: circ });
+          if (!todasMagias.find(t => t.nome === nome)) todasMagias.push({ nome, circulo: circuloDaFicha(circ, 1) });
         });
       }
     }
@@ -313,7 +319,8 @@ export async function carregarDescricoesMagias() {
 /**
  * Gera o HTML de uma magia expandida para impressao.
  */
-function htmlMagiaImpressao(nome, circulo, cacheMagias, origemExtra) {
+function htmlMagiaImpressao(nome, circuloBruto, cacheMagias, origemExtra) {
+  const circulo = circuloDaFicha(circuloBruto, 1);
   const magia = cacheMagias[nome];
   const infoIdx = indiceMagiasCache?.find(m => m.nome === nome);
 
@@ -889,7 +896,7 @@ export async function gerarHtmlImpressao() {
     // seção Magias da ficha faz (sheet/magias.js).
     fundirPreparadasComPersonalizadas(preparadas, personalizadasDaFicha).forEach(m => {
       if (m.naoPreparada) return;
-      const circ = m.circulo || 1;
+      const circ = circuloDaFicha(m.circulo, 1) || 1;
       if (!preparadasPorCirculo[circ]) preparadasPorCirculo[circ] = [];
       preparadasPorCirculo[circ].push(m);
     });

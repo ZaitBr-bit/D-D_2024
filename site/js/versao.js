@@ -13,13 +13,46 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.5.1';
+export const VERSAO_ATUAL = '3.6.0';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.6.0',
+    data: '2026-12-29',
+    rotulo: 'Mesas',
+    resumo: 'O mestre acompanha as fichas dos jogadores ao vivo. Em coautoria '
+      + 'com Larissa Carvalho (@laricfc), que criou a primeira versão das mesas.',
+    melhorias: [
+      {
+        grupo: '✨ Mesas',
+        itens: [
+          'Crie uma mesa no cartão Mesas da tela inicial e convide os jogadores '
+            + 'por código ou link. É preciso entrar com a conta Google.',
+          'O mestre vê PV, CA, espaços de magia, concentração e condições de cada '
+            + 'ficha, atualizados enquanto o jogador joga.',
+          'O mestre abre a ficha inteira, inclusive as anotações, só para leitura. '
+            + 'Os outros jogadores veem apenas nome, classe e imagem.',
+          'Histórico da mesa: o jogador e o mestre veem o que mudou na ficha e '
+            + 'quando. Textos livres aparecem só como alterados.',
+          'O jogador retira a ficha quando quiser, e o mestre deixa de vê-la.',
+          'A lista de personagens mostra em qual mesa cada ficha está.',
+        ],
+      },
+    ],
+    correcoes: [
+      {
+        grupo: '🔧 Correções',
+        itens: [
+          'Imprimir uma ficha importada de um arquivo adulterado não executa mais '
+            + 'código.',
+        ],
+      },
+    ],
+  },
   {
     versao: '3.5.1',
     data: '2026-12-28',

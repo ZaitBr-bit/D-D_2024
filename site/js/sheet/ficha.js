@@ -36,6 +36,7 @@ import { setupEventosDetalhesColapso, setupEventosTruquesColapso } from './colap
 import { calcVantagemDesvantagemPericia, calcVantagemDesvantagemSalvaguarda, forcaPrimordialAtiva, getAtaquesPorAcao, getDeslocamentoFinal, getModIniciativa, getTruquesExtraEstiloLuta, setupEventosVantagemDesvantagem } from './combate.js';
 import { renderSecaoCondicoes, renderSecaoDefesas, renderSecaoSentidos, setupEventosCondicoes, setupEventosDefesas } from './condicoes.js';
 import { renderSecaoDetalhes } from './detalhes.js';
+import { renderCartaoHistorico, setupEventosMesa } from './mesa.js';
 import { setupEventosEdicao } from './edicao.js';
 import { ATRIBUTO_ESTILO, char, containerRef, definirPassivosTalentos, especiesCache, marcaAjusteManual, passivosTalentosCache, salvar, seloEdicao, seloPrerequisitoDispensado } from './estado.js';
 import { setupEventosHabilidades } from './habilidades.js';
@@ -695,6 +696,8 @@ export function renderFichaCompleta() {
     <!-- Detalhes pessoais -->
     ${renderSecaoDetalhes()}
 
+    ${renderCartaoHistorico()}
+
     <!-- Ações da ficha -->
     <div class="card no-print mt-3">
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
@@ -727,6 +730,7 @@ export function renderFichaCompleta() {
   setupEventosTruquesColapso();
   setupEventosRecursosClasse();
   setupEventosOrdemPericias();
+  setupEventosMesa();
   document.getElementById('btn-recuperar-dadiva-epica')
     ?.addEventListener('click', abrirModalRecuperarDadivaEpica);
 

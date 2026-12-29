@@ -33,8 +33,14 @@ export function iniciarAberturaFicha() { _abrindoFicha = true; }
 /** Desliga o modo "abrindo ficha"; gravações seguintes voltam a carimbar e sincronizar. */
 export function concluirAberturaFicha() { _abrindoFicha = false; }
 
+let _somenteLeitura = false;
+
+/** Liga ou desliga a leitura de ficha alheia: ligada, `salvar()` não grava nada. */
+export function definirSomenteLeitura(valor) { _somenteLeitura = Boolean(valor); }
+
 /** Persiste a ficha aberta (preserva o carimbo enquanto a ficha está abrindo). */
 export function salvar() {
+  if (_somenteLeitura) return;
   salvarPersonagem(char, { preservarCarimbo: _abrindoFicha });
 }
 

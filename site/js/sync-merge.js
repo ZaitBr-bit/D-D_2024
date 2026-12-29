@@ -83,6 +83,25 @@ export function podeSobrescreverNuvem(local, remoto) {
 }
 
 /**
+ * Conflito de ficha de mesa: a nuvem (personagem ou lápide) ficou mais nova que a base deste
+ * aparelho por um carimbo que não é o em envio nem um dos já enviados.
+ * @param {object} local Cópia que seria gravada.
+ * @param {object|null} remoto Documento atual da nuvem.
+ * @param {{base: string, enviados: string[]}|null} marca Base da ficha, se houver.
+ * @returns {boolean}
+ */
+export function ehConflito(local, remoto, marca) {
+  if (!remoto) return false;
+  const carimbo = remoto.atualizado_em;
+  if (!marca?.base) {
+    // Sem base, a cópia mais nova que desconhece a mesa gravada na nuvem apagaria o vínculo.
+    return !ehLapide(remoto) && Boolean(remoto.campanha_id) && remoto.campanha_id !== local.campanha_id
+      && _t(local.atualizado_em) > _t(carimbo);
+  }
+  return _t(carimbo) > _t(marca.base) && carimbo !== local.atualizado_em && !marca.enviados.includes(carimbo);
+}
+
+/**
  * Decide o que fazer ao abrir uma ficha, dado o documento da nuvem dela.
  * @param {object} local Cópia local.
  * @param {object|null} docNuvem Documento da nuvem (personagem, lápide) ou null.

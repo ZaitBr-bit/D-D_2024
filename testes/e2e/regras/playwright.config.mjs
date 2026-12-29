@@ -14,6 +14,8 @@ const NOVO = resolve(AQUI, '..', '..', '..');
 
 export default defineConfig({
   testDir: '.',
+  // Os specs de campanha exigem o emulador (playwright.campanha.config.mjs).
+  testIgnore: 'campanha-*.spec.mjs',
   timeout: 90_000,
   expect: { timeout: 15_000 },
   fullyParallel: true,

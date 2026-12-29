@@ -53,8 +53,9 @@ export function renderHome(container) {
         icone: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
       })}
       ${_cartaoArea({
+        id: 'btn-area-mesas',
         titulo: 'Mesas',
-        detalhe: 'em breve',
+        detalhe: 'mestre e jogadores',
         icone: '<path d="M3 10h18"/><path d="M5 10l-1 10"/><path d="M19 10l1 10"/><path d="M8 6h8"/>',
       })}
       ${_cartaoArea({
@@ -66,6 +67,7 @@ export function renderHome(container) {
   `;
 
   document.getElementById('btn-area-personagens').addEventListener('click', () => navegar('personagens'));
+  document.getElementById('btn-area-mesas').addEventListener('click', () => navegar('campanhas'));
   ligarBarraConta();
 
   // Sincronizar automaticamente ao renderizar a tela inicial se logado

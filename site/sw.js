@@ -10,6 +10,7 @@ const STATIC_ASSETS = [
   './index.html',
   './manifest.json',
   './css/app.css',
+  './css/ficha-impressa.css',
   './js/app.js',
   './js/db.js',
   './js/store.js',

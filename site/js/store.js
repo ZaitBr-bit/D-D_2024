@@ -2,14 +2,18 @@
 // Persistencia de personagens no localStorage + Firestore (se logado)
 // ============================================================
 import { gerarId, normalizarGrimorioMago } from './utils.js';
-import { enfileirarSync, enfileirarRemocao } from './sync.js';
+import { enfileirarSync, enfileirarRemocao, registrarBase, limparBase, soltarBase } from './sync.js';
 import { criarCarteiraVazia, normalizarCarteira, definirTaxas, resetarTaxas } from './moedas.js';
 import { sanearFicha } from './regras-sanear-ficha.js';
+import { semVinculoDeMesa } from './regras-campanha.js';
+import { registrarAlteracao } from './fila-historico.js';
+import { getUsuario } from './auth.js';
 
 const STORAGE_KEY = 'dnd_personagens';
 const BACKUP_KEY = 'dnd_personagens_backup';
 const TAXAS_MOEDA_KEY = 'dnd_taxas_moeda';
 const COMPRAR_ATIVO_KEY = 'dnd_comprar_ativo_padrao';
+const SAIDAS_KEY = 'dnd_campanha_saidas';
 
 /** Preferencia global do usuario (todos os personagens): togle "Comprar" do seletor de itens vem marcado por padrao */
 export function carregarComprarAtivoPadrao() {
@@ -107,6 +111,7 @@ function _conteudoSemCarimbo(p) {
 export function salvarPersonagem(personagem, opcoes = {}) {
   const lista = listarPersonagens();
   const idx = lista.findIndex(p => p.id === personagem.id);
+  const anterior = idx >= 0 ? lista[idx] : null;
 
   if (idx >= 0) {
     const guardado = lista[idx];
@@ -120,6 +125,8 @@ export function salvarPersonagem(personagem, opcoes = {}) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
       return personagem;
     }
+    // Ficha de mesa: o carimbo anterior à edição serve de base para detectar conflito no envio.
+    if (guardado.campanha_id || personagem.campanha_id) registrarBase(personagem.id, guardado.atualizado_em);
     personagem.atualizado_em = new Date().toISOString();
     lista[idx] = personagem;
   } else {
@@ -129,6 +136,8 @@ export function salvarPersonagem(personagem, opcoes = {}) {
     lista.push(personagem);
   }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
+  // Depois da gravação: ficha que não coube no armazenamento não gera histórico.
+  if (anterior && personagem.campanha_id) registrarAlteracao(personagem, anterior);
 
   // Enfileirar sync na nuvem (processa se logado e online, aguarda caso contrário)
   enfileirarSync(personagem);
@@ -138,18 +147,88 @@ export function salvarPersonagem(personagem, opcoes = {}) {
 
 /** Remove um personagem por ID */
 export function removerPersonagem(id) {
-  const lista = listarPersonagens().filter(p => p.id !== id);
+  const todas = listarPersonagens();
+  const removida = todas.find(p => p.id === id);
+  const lista = todas.filter(p => p.id !== id);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
+  if (removida?.campanha_id) _retirarDaMesa(removida);
 
+  limparBase(id);
   // Enfileirar remoção na nuvem (processa se logado e online, aguarda caso contrário)
   enfileirarRemocao(id);
+}
+
+/** Saídas de mesa de fichas excluídas que ainda não chegaram à nuvem: `[{cid, pid, uid}]`. */
+export function lerSaidasPendentes() {
+  try {
+    const lista = JSON.parse(localStorage.getItem(SAIDAS_KEY) || '[]');
+    return Array.isArray(lista) ? lista.filter(s => s && typeof s === 'object') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Retira da fila de saídas a da ficha `pid` na mesa `cid`. */
+export function removerSaidaPendente(cid, pid) {
+  localStorage.setItem(SAIDAS_KEY, JSON.stringify(lerSaidasPendentes().filter(s => s.cid !== cid || s.pid !== pid)));
+}
+
+/** Anota a saída antes de qualquer espera e tenta desativar o vínculo; offline, fica para a volta da rede. */
+function _retirarDaMesa({ campanha_id: cid, campanha_dono: dono, id: pid }) {
+  const atual = getUsuario()?.uid ?? null;
+  // Cópia da ficha de outra conta: apagá-la não tira o dono da mesa.
+  if (atual && dono && atual !== dono) return;
+  removerSaidaPendente(cid, pid);
+  const saida = { cid, pid, uid: dono || atual };
+  localStorage.setItem(SAIDAS_KEY, JSON.stringify([...lerSaidasPendentes(), saida]));
+  import('./campanha.js')
+    .then(m => m.processarSaidasPendentes())
+    .catch(err => console.warn('Não foi possível retirar a ficha da mesa:', err?.message));
+}
+
+/** Leva o vínculo de mesa da ficha para a cópia do backup pré-login, sem trocar o resto dela. */
+export function ajustarVinculoNoBackup(ficha) {
+  try {
+    const lista = JSON.parse(localStorage.getItem(BACKUP_KEY) || '[]');
+    const alvo = lista.find(x => x?.id === ficha.id);
+    if (!alvo) return;
+    _copiarVinculo(ficha, alvo);
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(lista));
+  } catch (err) {
+    console.warn('Não foi possível atualizar o backup local:', err?.message);
+  }
+}
+
+/** Iguala os campos de mesa de `destino` aos de `origem`. */
+function _copiarVinculo(origem, destino) {
+  for (const campo of ['campanha_id', 'campanha_dono', 'mesas_anteriores']) {
+    if (origem[campo] === undefined) delete destino[campo];
+    else destino[campo] = origem[campo];
+  }
+}
+
+/**
+ * Troca o vínculo de mesa da ficha guardada (e do backup) e o reflete no objeto `p` em uso,
+ * para um salvamento posterior dele não desfazer a troca. Devolve a ficha guardada ou null.
+ */
+export function definirVinculoDeMesa(p, campanhaId, mesasAnteriores, donoUid) {
+  const ficha = getPersonagem(p.id);
+  if (!ficha) return null;
+  _copiarVinculo({
+    campanha_id: campanhaId || undefined, campanha_dono: campanhaId ? donoUid : undefined, mesas_anteriores: mesasAnteriores,
+  }, ficha);
+  salvarPersonagem(ficha);
+  ajustarVinculoNoBackup(ficha);
+  _copiarVinculo(ficha, p);
+  p.atualizado_em = ficha.atualizado_em;
+  return ficha;
 }
 
 /** Duplica um personagem */
 export function duplicarPersonagem(id) {
   const original = getPersonagem(id);
   if (!original) return null;
-  const copia = JSON.parse(JSON.stringify(original));
+  const copia = semVinculoDeMesa(JSON.parse(JSON.stringify(original)));
   copia.id = gerarId();
   copia.nome = `${copia.nome} (cópia)`;
   copia.criado_em = new Date().toISOString();
@@ -178,6 +257,8 @@ export function exportarPersonagem(id) {
 
 /** Substitui toda a lista local (usado apos sincronizacao com nuvem) */
 export function atualizarListaLocal(lista) {
+  // Ficha trocada pela versão da nuvem (ou removida) perde a base.
+  _soltarBasesTrocadas(lista, limparBase);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
 }
 
@@ -190,6 +271,28 @@ export function substituirPersonagemLocal(p, id) {
   const resto = listarPersonagens().filter(x => x.id !== id);
   if (p) resto.push(p);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(resto));
+  limparBase(id);
+}
+
+/** Aplica `soltar` à base de cada ficha local que a nova lista troca ou remove. */
+function _soltarBasesTrocadas(lista, soltar) {
+  const novos = new Map(lista.map(p => [p?.id, p?.atualizado_em]));
+  for (const p of listarPersonagens()) {
+    if (novos.get(p.id) !== p.atualizado_em) soltar(p.id);
+  }
+}
+
+/** Conflito: troca no backup pré-login a cópia descartada pela da nuvem (`p === null` remove). */
+export function atualizarBackup(id, p) {
+  try {
+    const lista = JSON.parse(localStorage.getItem(BACKUP_KEY) || '[]');
+    if (!lista.some(x => x?.id === id)) return;
+    const resto = lista.filter(x => x?.id !== id);
+    if (p) resto.push(p);
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(resto));
+  } catch (err) {
+    console.warn('Não foi possível atualizar o backup local:', err?.message);
+  }
 }
 
 /**
@@ -209,6 +312,12 @@ export function backupPersonagensLocais() {
 export function restaurarPersonagensLocais() {
   const backup = localStorage.getItem(BACKUP_KEY);
   if (backup) {
+    try {
+      // A base não vale para a cópia antiga: segue só com o envio pendente.
+      _soltarBasesTrocadas(JSON.parse(backup), soltarBase);
+    } catch (err) {
+      console.warn('Backup local ilegível:', err?.message);
+    }
     localStorage.setItem(STORAGE_KEY, backup);
   }
   localStorage.removeItem(BACKUP_KEY);
@@ -335,12 +444,13 @@ export function importarPersonagensDetalhado(jsonStr) {
           continue;
         }
         if (lista.find(e => e.id === p.id)) { r.jaExistentes.push(p.nome); continue; }
-        const { corrigidos } = sanearFicha(p);
-        if (corrigidos.length) r.corrigidos.push({ nome: p.nome, campos: corrigidos });
-        p.atualizado_em = new Date().toISOString();
-        lista.push(p);
-        r.importados.push(p.nome);
-        enfileirarSync(p);
+        const ficha = semVinculoDeMesa(p);
+        const { corrigidos } = sanearFicha(ficha);
+        if (corrigidos.length) r.corrigidos.push({ nome: ficha.nome, campos: corrigidos });
+        ficha.atualizado_em = new Date().toISOString();
+        lista.push(ficha);
+        r.importados.push(ficha.nome);
+        enfileirarSync(ficha);
       } catch (err) {
         r.ignorados.push({ indice: i, id: p?.id ?? null, nome: p?.nome ?? null, motivo: `erro inesperado: ${err?.message || err}` });
       }

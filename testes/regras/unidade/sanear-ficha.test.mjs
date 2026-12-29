@@ -356,3 +356,16 @@ test('rotuloCampo dá um nome legível a todo caminho que a limpeza informa', ()
     assert.doesNotMatch(rotuloCampo(caminho), /[._]/, `sem rótulo: ${caminho}`);
   }
 });
+
+test('campanha_id e mesas_anteriores de tipo errado são descartados', () => {
+  const ficha = fichaMinima({ campanha_id: 'a/b', campanha_dono: 3, mesas_anteriores: ['mesa-1', 7, RUIM] });
+  sanearFicha(ficha);
+  assert.equal('campanha_id' in ficha, false);
+  assert.equal('campanha_dono' in ficha, false);
+  assert.deepEqual(ficha.mesas_anteriores, ['mesa-1']);
+  assert.equal(rotuloCampo('campanha_id'), 'Mesa');
+  const boa = fichaMinima({ campanha_id: 'mesa-1', mesas_anteriores: 'x' });
+  sanearFicha(boa);
+  assert.equal(boa.campanha_id, 'mesa-1');
+  assert.deepEqual(boa.mesas_anteriores, []);
+});

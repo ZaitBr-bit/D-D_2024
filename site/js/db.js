@@ -339,6 +339,8 @@ export async function getIndiceMagias() {
 
 /** Carrega magias de um círculo específico (com descrição completa), com a expansão mesclada uma vez. */
 export async function getMagiasPorCirculo(circulo) {
+  // Texto ou fora de 0-9 marcaria o catálogo como mesclado sem as magias de expansão.
+  if (!Number.isInteger(circulo) || circulo < 0 || circulo > 9) return null;
   const nome = circulo === 0 ? 'truques' : `circulo_${circulo}`;
   const dados = await fetchJSON(`magias/${nome}.json`);
   if (!dados || _mesclados.has(dados)) return dados;

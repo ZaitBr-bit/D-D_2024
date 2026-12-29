@@ -39,6 +39,7 @@ build: o navegador carrega os módulos como estão no repositório.
 | `app.js` | Router SPA (hash), init, registro do Service Worker, botão de reportar bug |
 | `pages/home.js` | Tela inicial: cartões Personagens, Mesas e HomeBrew (os dois últimos desativados) |
 | `pages/personagens.js` | Lista de fichas: pastas, ordenação, import/export |
+| `pages/campanhas.js` | Mesas: lista, tela da mesa, entrada por convite e ficha do jogador só para leitura |
 | `conta.js` | Barra da conta Google e sincronização, usadas pelas duas telas acima |
 | `pastas.js` | Registro das pastas no aparelho e na conta; não grava em ficha nem usa a fila |
 | `arrastar.js` | Arrastar e soltar pela alça ☰ (mouse e toque) |
@@ -67,6 +68,9 @@ build: o navegador carrega os módulos como estão no repositório.
 | `manobras-ui.js` | UI de manobras de combate |
 | `ficha-edicoes.js` / `ficha-edicao-validacoes.js` | Edição de campos da ficha e suas validações |
 | `sync-merge.js` | Regras puras de reconciliação nuvem × local (sem DOM, sem Firebase) |
+| `campanha.js` | Mesas no Firestore: convite, vínculo da ficha, escuta ao vivo e histórico. Permissões em `firestore.rules` |
+| `fila-historico.js` | Fila local do histórico da mesa (`campanha_fila_historico`) |
+| `regras-campanha.js`, `regras-historico-mesa.js` | Regras puras das mesas e da comparação de fichas |
 | `regras-sanear-ficha.js` | Corrige números e listas de tipo errado na ficha lida (aparelho, nuvem ou arquivo) e dá o nome de exibição de cada campo corrigido |
 | `fontes.js` | Selo clicável que diz de qual livro um conteúdo veio (Livro do Jogador, Tasha's, Ravenloft); lê `dados/fontes.json`. Magia e item de expansão levam o selo só nas telas de seleção (cards de `ui-opcoes.js`, Preparar Magias, criador, pergaminho, seletor de itens), nunca na ficha; a magia usa `seloDaMagia(nome)`, que consulta o registro de `db.fonteDaMagia` |
 | `itens-magicos-catalogo.js` / `itens-magicos-ui.js` | Itens mágicos do Livro do Mestre (cap. 7): do acervo para o inventário, e a tela de detalhe |
@@ -356,6 +360,9 @@ Formato dos JSON de equipamento: objeto com contagem + array nomeado (ex.:
   `sanearFicha()` (`regras-sanear-ficha.js`), sem mudar `atualizado_em`. Campo
   numérico ou lista novo na ficha entra na tabela desse módulo, com o rótulo.
   Texto não é alterado: a exibição aplica `escHtml()`.
+- **Mesas:** a ficha em mesa tem `campanha_id` e `campanha_dono`; o mestre lê o documento do próprio jogador, sem cópia.
+  Só nessas fichas o envio detecta conflito entre aparelhos. Mudança em `firestore.rules` só vale depois de publicada:
+  ver [publicar-regras-firestore.md](publicar-regras-firestore.md).
 - **Nuvem:** `sync.js` mantém fila persistente (`dnd_sync_queue`), com retry
   (`MAX_TENTATIVAS = 3`, `RETRY_DELAY_MS = 5000`) e status
   `idle | sincronizando | ok | erro | offline`. Só sobe se logado

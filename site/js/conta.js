@@ -2,7 +2,7 @@
 // Conta Google e sincronização, usadas pela tela inicial e pela tela Personagens
 // ============================================================
 import { listarPersonagens, atualizarListaLocal, backupPersonagensLocais, restaurarPersonagensLocais } from './store.js';
-import { enfileirarSync, obterIdsPendentesRemocao } from './sync.js';
+import { enfileirarSync, obterIdsPendentesRemocao, resolverSeConflito } from './sync.js';
 import { toast, escHtml } from './utils.js';
 import { iniciarAuth, getUsuario, loginComGoogle, logout, onAuthChange, buscarEstadoCloud } from './auth.js';
 import { reconciliar } from './sync-merge.js';
@@ -14,7 +14,7 @@ let _authRegistrado = false;
 /** Indica se a rota atual é uma das telas que mostram a conta. */
 function _naTelaDaConta() {
   const rota = location.hash.replace(/^#/, '');
-  return rota === '' || rota === 'home' || rota === 'personagens';
+  return ['', 'home', 'personagens', 'campanhas'].includes(rota) || /^(campanha|entrar)\//.test(rota);
 }
 
 /** Redesenha a tela atual pelo roteador; nas demais rotas não faz nada. */
@@ -109,6 +109,8 @@ export async function sincronizarConta(manual = false) {
     backupPersonagensLocais();
     // Documentos da nuvem incluem lápides de exclusão (sync-merge.js).
     const nuvem = await buscarEstadoCloud();
+    // Antes do merge, que trocaria a cópia sem descartar o histórico da edição não enviada.
+    for (const d of nuvem) resolverSeConflito(d.id, d);
     const listaLocal = listarPersonagens();
     const mapaLocal = new Map(listaLocal.map(p => [p.id, p]));
     const { lista: listaMergida, paraEnviarCloud } = reconciliar({

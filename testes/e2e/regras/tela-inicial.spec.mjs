@@ -28,14 +28,14 @@ async function abrirComFichas(context) {
   return lado;
 }
 
-test('a inicial mostra os três cartões; Mesas e HomeBrew ficam desativados', async ({ context }) => {
+test('a inicial mostra os três cartões; só HomeBrew fica desativado', async ({ context }) => {
   const { page, erros } = await abrirComFichas(context);
 
   await expect(page.locator('.area-card')).toHaveCount(3);
   await expect(page.locator('#btn-area-personagens')).toContainText('2 fichas');
   await expect(page.locator('.char-card')).toHaveCount(0);
 
-  for (const nome of ['Mesas', 'HomeBrew']) {
+  for (const nome of ['HomeBrew']) {
     const cartao = page.locator('.area-card', { hasText: nome });
     await expect(cartao).toContainText('em breve');
     await expect(cartao).toHaveAttribute('aria-disabled', 'true');
@@ -44,6 +44,8 @@ test('a inicial mostra os três cartões; Mesas e HomeBrew ficam desativados', a
     await cartao.click({ force: true });
     await expect(page).not.toHaveURL(/#./);
   }
+  await page.locator('#btn-area-mesas').click();
+  await expect(page).toHaveURL(/#campanhas$/);
   expect(erros, erros.join('; ')).toEqual([]);
 });
 

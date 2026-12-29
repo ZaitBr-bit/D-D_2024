@@ -3,11 +3,15 @@
 // ============================================================
 import { renderHome } from './pages/home.js';
 import { renderPersonagens } from './pages/personagens.js';
-import { sincronizarAoVoltar } from './conta.js';
+import { renderListaCampanhas, renderCampanha, renderEntrarCampanha, renderFichaDaMesa, encerrarEscutas } from './pages/campanhas.js';
+import { sincronizarAoVoltar, redesenharTelaAtual } from './conta.js';
 import { renderCreator } from './pages/creator.js';
 import { renderSheet } from './pages/sheet.js';
 import { inicializarSync } from './sync.js';
-import { carregarTaxasMoeda } from './store.js';
+import { onAuthChange } from './auth.js';
+import { carregarTaxasMoeda, getPersonagem, listarPersonagens } from './store.js';
+import { desvincularSeEncerrada, atualizarPerfilSeMudou, processarSaidasPendentes, processarFilaHistorico } from './campanha.js';
+import { char, definirChar } from './sheet/estado.js';
 import { toast, abrirModal } from './utils.js';
 import { VERSAO_ATUAL } from './versao.js';
 import { abrirNotasVersao } from './notas-versao.js';
@@ -28,6 +32,10 @@ function resolverRota(pagina) {
     case 'personagens': return renderPersonagens;
     case 'criar': return renderCreator;
     case 'ficha': return renderSheet;
+    case 'campanhas': return renderListaCampanhas;
+    case 'campanha': return renderCampanha;
+    case 'entrar': return renderEntrarCampanha;
+    case 'mesaficha': return renderFichaDaMesa;
     default: return null;
   }
 }
@@ -83,6 +91,58 @@ function atualizarSeloVersaoClicavel(pagina) {
   }
 }
 
+/** Ficha da rota anterior, para publicar o perfil dela ao sair. */
+let _fichaAberta = null;
+/** Última página conferida por `conferirMesaDaRota`. */
+let _paginaConferida = null;
+
+/**
+ * Confere a mesa da ficha: vínculo encerrado avisa e redesenha; ativo atualiza o perfil público.
+ * Ficha sem mesa não inicia o Firebase.
+ */
+async function conferirMesa(id) {
+  const ficha = getPersonagem(id);
+  if (!ficha?.campanha_id) return;
+  if (!await desvincularSeEncerrada(ficha)) {
+    await atualizarPerfilSeMudou(ficha);
+    return;
+  }
+  toast(`"${ficha.nome}" saiu da mesa.`, 'info');
+  if (window.location.hash !== `#ficha/${id}`) {
+    redesenharTelaAtual();
+    return;
+  }
+  // Troca o objeto antes de redesenhar: um toque na tela velha não regrava o vínculo.
+  if (char?.id === id) definirChar(getPersonagem(id));
+  processarRota();
+}
+
+/** Na volta da rede: envia as saídas pendentes e confere todas as fichas em mesa. */
+function conferirMesas() {
+  processarSaidasPendentes();
+  processarFilaHistorico();
+  for (const p of listarPersonagens()) {
+    if (p.campanha_id) conferirMesa(p.id);
+  }
+}
+
+/** Na troca de rota: confere a ficha aberta (ou as da lista) e publica o perfil da que foi fechada. */
+function conferirMesaDaRota() {
+  const [pagina, id] = window.location.hash.slice(1).split('/');
+  // Só ao chegar à lista: o redesenho da mesma rota não repete as leituras.
+  if (pagina === 'personagens' && _paginaConferida !== pagina) {
+    listarPersonagens().filter((p) => p.campanha_id).forEach((p) => conferirMesa(p.id));
+  }
+  _paginaConferida = pagina;
+  const anterior = _fichaAberta;
+  _fichaAberta = pagina === 'ficha' ? id : null;
+  if (anterior && anterior !== _fichaAberta) {
+    const ficha = getPersonagem(anterior);
+    if (ficha?.campanha_id) atualizarPerfilSeMudou(ficha);
+  }
+  if (_fichaAberta) conferirMesa(_fichaAberta);
+}
+
 /** Processa a rota atual do hash */
 /*
  * Rota e título vêm de lista fixa (`resolverRota` e o Map de títulos): rota
@@ -103,6 +163,7 @@ function processarRota() {
   const acoes = document.getElementById('header-acoes');
 
   // Limpar estado anterior
+  encerrarEscutas();
   acoes.innerHTML = '';
   btnVoltar.style.display = pagina === 'home' ? 'none' : 'block';
 
@@ -125,11 +186,17 @@ function processarRota() {
     acoes.appendChild(btnNotas);
   }
 
-  // Em Personagens o voltar é a casinha; na ficha e na criação, a seta para a lista.
+  // Em Personagens e Mesas o voltar é a casinha; nas demais, a seta para a lista de origem.
   const iconeVoltar = document.getElementById('icone-voltar');
-  if (pagina === 'personagens') {
+  if (pagina === 'personagens' || pagina === 'campanhas') {
     iconeVoltar.innerHTML = '<path d="M3 12l9-9 9 9"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>';
     btnVoltar.onclick = () => navegar('home');
+  } else if (pagina === 'campanha' || pagina === 'entrar') {
+    iconeVoltar.innerHTML = '<path d="M15 18l-6-6 6-6"/>';
+    btnVoltar.onclick = () => navegar('campanhas');
+  } else if (pagina === 'mesaficha') {
+    iconeVoltar.innerHTML = '<path d="M15 18l-6-6 6-6"/>';
+    btnVoltar.onclick = () => navegar(`campanha/${partes[1] || ''}`);
   } else {
     iconeVoltar.innerHTML = '<path d="M15 18l-6-6 6-6"/>';
     btnVoltar.onclick = (pagina === 'ficha' || pagina === 'criar')
@@ -143,6 +210,10 @@ function processarRota() {
     ['personagens', 'Personagens'],
     ['criar', 'Novo Personagem'],
     ['ficha', 'Ficha'],
+    ['campanhas', 'Mesas'],
+    ['campanha', 'Mesa'],
+    ['entrar', 'Mesas'],
+    ['mesaficha', 'Ficha'],
   ]);
   definirTituloHeader(titulos.get(pagina) || 'Ficha 5.5');
   atualizarSeloVersaoClicavel(pagina);
@@ -345,6 +416,16 @@ function init() {
 
   // Listener de rota
   window.addEventListener('hashchange', processarRota);
+  window.addEventListener('hashchange', conferirMesaDaRota);
+  window.addEventListener('online', conferirMesas);
+  window.addEventListener('mesa-vinculo-encerrado', (ev) => conferirMesa(ev.detail?.pid));
+
+  // Histórico da mesa: envia no login e ao sair da página (sem entradas, nada é baixado).
+  onAuthChange((usuario) => { if (usuario) processarFilaHistorico(); });
+  window.addEventListener('pagehide', () => processarFilaHistorico({ tudo: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') processarFilaHistorico({ tudo: true });
+  });
 
   // Voltou ao primeiro plano: reconcilia com a nuvem na inicial e em Personagens.
   document.addEventListener('visibilitychange', () => {
@@ -356,6 +437,9 @@ function init() {
 
   // Rota inicial
   processarRota();
+  conferirMesaDaRota();
+  processarSaidasPendentes();
+  processarFilaHistorico();
 
   // Notas de versão automáticas: depois da rota inicial, pra não competir
   // com o primeiro render.

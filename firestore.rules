@@ -1,0 +1,239 @@
+// ATENÇÃO: publicar substitui todas as regras de produção. Antes, comparar com as do console.
+// Passo a passo em docs/publicar-regras-firestore.md.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Há usuário autenticado.
+    function logado() {
+      return request.auth != null;
+    }
+
+    // O usuário autenticado é `uid`.
+    function eu(uid) {
+      return logado() && request.auth.uid == uid;
+    }
+
+    // Caminho do documento da mesa.
+    function mesa(cid) {
+      return /databases/$(database)/documents/campanhas/$(cid);
+    }
+
+    // O usuário é o mestre da mesa; mesa inexistente nega.
+    function mestre(cid) {
+      return logado() && get(mesa(cid)).data.mestre_uid == request.auth.uid;
+    }
+
+    // O usuário tem inscrição na mesa.
+    function membro(cid) {
+      return logado() && exists(/databases/$(database)/documents/campanhas/$(cid)/membros/$(request.auth.uid));
+    }
+
+    // Mesa que não está em exclusão; getAfter enxerga a mesa criada no mesmo lote.
+    function aberta(cid) {
+      return getAfter(mesa(cid)).data.get('excluindo', false) != true;
+    }
+
+    // Mesa em exclusão já gravada: marcar no mesmo lote das exclusões não vale.
+    function emExclusao(cid) {
+      return get(mesa(cid)).data.get('excluindo', false) == true;
+    }
+
+    // Id de documento simples; barra no valor apontaria para outro caminho.
+    function idValido(v) {
+      return v is string && v.matches('[A-Za-z0-9_-]+');
+    }
+
+    // O documento gravado só tem os campos listados.
+    function somente(campos) {
+      return request.resource.data.keys().hasOnly(campos);
+    }
+
+    // Cada conta lê e grava apenas os próprios documentos.
+    match /users/{uid}/{documento=**} {
+      allow read, write: if eu(uid);
+    }
+
+    // O mestre lê (get, sem list) a ficha de um membro com vínculo ativo na mesa dele.
+    match /users/{uid}/personagens/{pid} {
+      // `campanha_id` é do jogador: exige mesa do solicitante, dono inscrito e vínculo que o nomeia mestre.
+      function mestreLeFicha() {
+        let cid = resource.data.get('campanha_id', null);
+        return idValido(cid)
+          && mestre(cid)
+          && !emExclusao(cid)
+          && exists(/databases/$(database)/documents/campanhas/$(cid)/membros/$(uid))
+          && get(/databases/$(database)/documents/campanhas/$(cid)/vinculos/$(pid)).data.mestre_uid == request.auth.uid
+          && get(/databases/$(database)/documents/campanhas/$(cid)/vinculos/$(pid)).data.ativo == true
+          && get(/databases/$(database)/documents/campanhas/$(cid)/vinculos/$(pid)).data.dono_uid == uid;
+      }
+
+      allow get: if logado() && resource != null && mestreLeFicha();
+    }
+
+    match /convites/{codigo} {
+      // Convite novo: mesa aberta do próprio solicitante e id igual ao `codigo` dela.
+      function conviteValido() {
+        let cid = request.resource.data.campanha_id;
+        return somente(['campanha_id', 'mestre_uid'])
+          && eu(request.resource.data.mestre_uid)
+          && idValido(cid)
+          && getAfter(mesa(cid)).data.mestre_uid == request.auth.uid
+          && getAfter(mesa(cid)).data.codigo == codigo
+          && aberta(cid);
+      }
+
+      allow get: if logado();
+      allow create: if conviteValido();
+      // Apagar convite ausente passa, para o lote poder ser repetido.
+      allow delete: if logado() && (resource == null || resource.data.mestre_uid == request.auth.uid);
+    }
+
+    match /campanhas/{cid} {
+      // Campos da mesa e tipo de `excluindo`.
+      function mesaValida() {
+        return somente(['nome', 'mestre_uid', 'mestre_nome', 'codigo', 'criada_em', 'excluindo'])
+          && request.resource.data.get('excluindo', false) is bool;
+      }
+
+      // O mestre continua lendo sem inscrição, para retomar uma exclusão interrompida.
+      allow get: if logado() && (resource != null && resource.data.mestre_uid == request.auth.uid || membro(cid));
+      allow create: if logado()
+        && request.resource.data.mestre_uid == request.auth.uid
+        && request.resource.data.get('excluindo', false) == false
+        && mesaValida();
+      allow update: if logado()
+        && resource.data.mestre_uid == request.auth.uid
+        && request.resource.data.mestre_uid == resource.data.mestre_uid
+        && request.resource.data.codigo == resource.data.codigo
+        && (resource.data.get('excluindo', false) == false || request.resource.data.get('excluindo', false) == true)
+        && mesaValida();
+      allow delete: if logado()
+        && (resource == null
+          || resource.data.mestre_uid == request.auth.uid && resource.data.get('excluindo', false) == true);
+
+      match /membros/{mid} {
+        // Inscrição própria, com o código da mesa; papel `mestre` só para o mestre.
+        function entradaValida() {
+          let dados = request.resource.data;
+          return eu(mid)
+            && somente(['uid', 'nome', 'papel', 'codigo', 'entrou_em'])
+            && dados.uid == mid
+            && dados.codigo == getAfter(mesa(cid)).data.codigo
+            && (dados.papel == 'jogador' || dados.papel == 'mestre' && getAfter(mesa(cid)).data.mestre_uid == mid)
+            && aberta(cid);
+        }
+
+        allow read: if membro(cid) || mestre(cid);
+        allow create: if entradaValida();
+        allow delete: if eu(mid) || mestre(cid);
+      }
+
+      match /perfis/{pid} {
+        // Grava o dono inscrito, com vínculo ativo do mestre atual e só os campos do modelo.
+        function perfilValido() {
+          let vinculo = getAfter(/databases/$(database)/documents/campanhas/$(cid)/vinculos/$(pid)).data;
+          return somente(['nome', 'classe', 'imagem', 'dono_uid'])
+            && eu(request.resource.data.dono_uid)
+            && membro(cid)
+            && vinculo.dono_uid == request.auth.uid
+            && vinculo.ativo == true
+            && vinculo.mestre_uid == getAfter(mesa(cid)).data.mestre_uid
+            && aberta(cid);
+        }
+
+        allow read: if membro(cid) || mestre(cid);
+        allow create, update: if perfilValido();
+        // Perfil ausente: membro ou mestre podem repetir a exclusão.
+        allow delete: if resource == null && (membro(cid) || mestre(cid))
+          || resource != null && (mestre(cid) || logado() && resource.data.dono_uid == request.auth.uid);
+      }
+
+      match /vinculos/{pid} {
+        // Campos do vínculo.
+        function vinculoValido() {
+          return somente(['dono_uid', 'mestre_uid', 'nome', 'ativo', 'desde'])
+            && request.resource.data.ativo is bool;
+        }
+
+        // Criar e reativar exigem dono inscrito, mesa aberta e o `mestre_uid` atual dela.
+        function donoPodeAtivar() {
+          return membro(cid)
+            && aberta(cid)
+            && request.resource.data.mestre_uid == getAfter(mesa(cid)).data.mestre_uid;
+        }
+
+        // O solicitante é o mestre da mesa e o mestre gravado no vínculo pelo dono.
+        function mestreDoVinculo() {
+          return mestre(cid) && resource.data.mestre_uid == request.auth.uid;
+        }
+
+        // Membro pode consultar id livre, o que o distingue do vínculo de outro dono.
+        // O mestre só consulta a lista filtrando por `mestre_uid`.
+        allow get: if resource != null && mestreDoVinculo()
+          || logado() && resource != null && resource.data.dono_uid == request.auth.uid
+          || resource == null && membro(cid);
+        allow list: if mestreDoVinculo() || logado() && resource.data.dono_uid == request.auth.uid;
+        allow create: if vinculoValido()
+          && eu(request.resource.data.dono_uid)
+          && donoPodeAtivar();
+        // Dono desativa mesmo fora da mesa, sem mudar `mestre_uid`; o mestre só muda `ativo` para false.
+        allow update: if logado()
+          && vinculoValido()
+          && request.resource.data.dono_uid == resource.data.dono_uid
+          && (
+            resource.data.dono_uid == request.auth.uid
+              && (
+                request.resource.data.ativo == false
+                  && request.resource.data.mestre_uid == resource.data.mestre_uid
+                || donoPodeAtivar()
+              )
+            || request.resource.data.ativo == false
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ativo'])
+              && mestreDoVinculo()
+          );
+        allow delete: if (resource == null && mestre(cid) || resource != null && mestreDoVinculo())
+          && emExclusao(cid);
+
+        match /historico/{hid} {
+          // O usuário é o dono do vínculo, ativo ou não.
+          function donoDoVinculo() {
+            return logado()
+              && getAfter(/databases/$(database)/documents/campanhas/$(cid)/vinculos/$(pid)).data.dono_uid == request.auth.uid;
+          }
+
+          // O solicitante é o mestre da mesa e o mestre gravado no vínculo.
+          function mestreDoHistorico() {
+            return mestre(cid)
+              && get(/databases/$(database)/documents/campanhas/$(cid)/vinculos/$(pid)).data.mestre_uid == request.auth.uid;
+          }
+
+          // Vínculo ativo antes ou depois do lote: a entrada e a saída da mesa passam, o resto não.
+          // `getAfter` vem primeiro porque na entrada o vínculo ainda não existe.
+          function vinculoAtivo() {
+            let caminho = /databases/$(database)/documents/campanhas/$(cid)/vinculos/$(pid);
+            return getAfter(caminho).data.ativo == true || get(caminho).data.ativo == true;
+          }
+
+          // Entrada com autor e papel do próprio solicitante.
+          function entradaValida() {
+            let dados = request.resource.data;
+            return somente(['autor_uid', 'autor_nome', 'papel', 'em', 'mudancas'])
+              && eu(dados.autor_uid)
+              && dados.mudancas is list
+              && dados.get('em', '') is string && dados.get('em', '') != ''
+              && (dados.papel == 'jogador' && donoDoVinculo() && vinculoAtivo()
+                || dados.papel == 'mestre' && mestreDoHistorico())
+              && aberta(cid);
+          }
+
+          allow read: if mestreDoHistorico() || donoDoVinculo();
+          allow create: if entradaValida();
+          // Entrada ausente não exige o vínculo, que o mesmo lote já pode ter apagado.
+          allow delete: if (resource == null && mestre(cid) || resource != null && mestreDoHistorico())
+            && emExclusao(cid);
+        }
+      }
+    }
+  }
+}

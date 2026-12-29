@@ -48,7 +48,7 @@ const ROTULOS = {
   inventario_locais: 'Locais do inventário', maestrias_arma: 'Maestrias de arma',
   adepto_elemental_tipos: 'Tipos do Adepto Elemental', imunidades_condicao: 'Imunidades a condição',
   pericias_especie: 'Perícias da espécie', escolhas_talento: 'Escolhas de talento',
-  talento_versatil: 'Talento versátil',
+  talento_versatil: 'Talento versátil', campanha_id: 'Mesa', campanha_dono: 'Dono na mesa', mesas_anteriores: 'Mesas anteriores',
 };
 
 /** Diz se o valor é um objeto que não é lista. */
@@ -255,6 +255,18 @@ function corrigirEscolhas(p, corrigidos) {
   }
 }
 
+/** Remove `campanha_id` e `campanha_dono` que não são ids e filtra `mesas_anteriores`. */
+function corrigirMesa(p, corrigidos) {
+  /** Diz se o valor é um id de documento. */
+  const ehId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]+$/.test(v);
+  for (const campo of ['campanha_id', 'campanha_dono']) {
+    if (p[campo] === undefined || p[campo] === null || ehId(p[campo])) continue;
+    delete p[campo];
+    corrigidos.push(campo);
+  }
+  corrigirLista(p, 'mesas_anteriores', ehId, corrigidos);
+}
+
 /**
  * Corrige, no próprio objeto, números e listas de tipo errado. Nunca lança.
  * @param {object} p Ficha lida.
@@ -294,6 +306,7 @@ export function sanearFicha(p) {
   corrigirEspacos(p, corrigidos);
   corrigirRecursos(p, corrigidos);
   corrigirEscolhas(p, corrigidos);
+  corrigirMesa(p, corrigidos);
 
   return { ficha: p, corrigidos };
 }

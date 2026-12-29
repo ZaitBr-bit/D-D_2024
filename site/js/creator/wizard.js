@@ -15,6 +15,7 @@ import { ATRIBUTOS_KEYS, CLASSES_INFO, POINT_BUY_CUSTOS, POINT_BUY_TOTAL } from 
 import { criarCarteiraVazia } from '../moedas.js';
 import { validarEscolhasTalento } from '../regras-cobertura.js';
 import { salvarPersonagem } from '../store.js';
+import { vincularPersonagem } from '../campanha.js';
 import { calcMod, calcPVNivel1, getBonusTruquesOrdem, getEspacosMagia, getMagiaPreparadas, getTruquesConhecidos, magiaMagoEstaNoGrimorio, toast } from '../utils.js';
 import { ANTECEDENTES_ESCOLHAS, CLASSES_ESCOLHAS, ESPECIES_TRACOS_ESCOLHA, FERRAMENTAS_TODAS, INSTRUMENTOS_MUSICAIS, consolidarPericiasProficientes, obterTruquesEspecie } from './comum.js';
 import { aplicarFerramentasDaCriacao, concederTruquesDeEntrada } from '../regras-artifice.js';
@@ -584,9 +585,21 @@ async function finalizar() {
       rolagens: dadosCache.attrMode === 'rolagem' ? { ...(dadosCache.rolagemValores || {}) } : null
     }
   };
-  salvarPersonagem(personagem);
+  const criado = personagem;
+  salvarPersonagem(criado);
   toast('Personagem criado com sucesso!', 'success');
-  window.navegar(`ficha/${personagem.id}`);
+  // Rota `#criar/{cid}`: a ficha nasce na mesa.
+  const mesa = /^#criar\/([A-Za-z0-9_-]+)$/.exec(window.location.hash)?.[1];
+  if (mesa) {
+    const botao = document.getElementById('btn-finalizar');
+    if (botao) botao.disabled = true;
+    const rota = window.location.hash;
+    const resposta = await vincularPersonagem(mesa, criado);
+    if (!resposta.ok) toast(resposta.erro, 'error');
+    // Quem saiu do criador durante a espera fica onde está.
+    if (window.location.hash !== rota) return;
+  }
+  window.navegar(`ficha/${criado.id}`);
 }
 
 // --- Setters -------------------------------------------------------------
