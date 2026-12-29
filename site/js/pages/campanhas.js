@@ -5,6 +5,7 @@
 import {
   criarCampanha, entrarNaCampanha, listarMinhasCampanhas, carregarCampanha, excluirCampanha,
   vincularPersonagem, retirarPersonagem, escutarPerfis, escutarFichas, listarHistorico, listarFichasQueSairam,
+  trocarCodigo, retirarJogador, escutarJogadores, escutarMinhaInscricao,
 } from '../campanha.js';
 import { renderSheet, encerrarLeitura } from './sheet.js';
 import { resumoDoPersonagem, ordenarParaMestre, linkDeConvite } from '../regras-campanha.js';
@@ -18,9 +19,11 @@ import { listarPersonagens } from '../store.js';
 import { htmlEntradas } from '../sheet/mesa.js';
 import { iniciarAuth, getUsuario, onAuthChange } from '../auth.js';
 import { renderBarraConta, ligarBarraConta, iniciarConta, sincronizarConta } from '../conta.js';
-import { abrirModal, fecharModal, calcCA, escHtml, toast } from '../utils.js';
+import { abrirModal, fecharModal, calcCA, calcPercepcaoPassiva, escHtml, toast } from '../utils.js';
 
 const AVISO_FICHA_INTEIRA = '<div class="info-box warning">O mestre verá a ficha inteira, inclusive as anotações.</div>';
+const CODIGO_PENDENTE = 'Troca em andamento. Reabra a mesa para ver o código.';
+const FICHAS_NAO_LIDAS = '<p>As fichas dele na mesa também saem.</p>';
 const NOTA_EXCLUINDO = '<p class="mesa-nota">Excluindo a mesa…</p>';
 const BOTAO_CANCELAR = '<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>';
 
@@ -289,38 +292,44 @@ export function renderCampanha(container, cid) {
       <p class="mesa-nota">${mestre ? 'Você é o mestre' : `Mestre: ${escHtml(campanha.mestre_nome || '—')}`}</p>
       ${mestre ? `
         <div class="card mesa-convite">
-          <span class="mesa-nota">Código de convite</span>
-          <strong class="mesa-codigo">${escHtml(campanha.codigo)}</strong>
-          <div class="mesa-acoes">
-            <button class="btn btn-sm btn-secondary" data-mesa-acao="copiar-codigo">Copiar código</button>
-            <button class="btn btn-sm btn-secondary" data-mesa-acao="copiar-link">Copiar link</button>
+          <div class="mesa-convite-codigo">
+            <span class="mesa-nota">Código de convite</span>
+            <strong class="mesa-codigo">${escHtml(campanha.codigo)}</strong>
+            <div class="mesa-acoes">
+              <button class="btn btn-sm btn-secondary" data-mesa-acao="copiar-codigo">Copiar código</button>
+              <button class="btn btn-sm btn-secondary" data-mesa-acao="copiar-link">Copiar link</button>
+              <button class="btn btn-sm btn-secondary" data-mesa-acao="trocar-codigo">Trocar código</button>
+            </div>
           </div>
+          <section id="mesa-jogadores" class="mesa-jogadores">
+            <h3>Jogadores</h3>
+            <div class="mesa-jogadores-lista"><p class="mesa-nota">Carregando os jogadores…</p></div>
+          </section>
         </div>` : ''}
-      <div class="mesa-acoes">
+      <div class="mesa-secao">
+        <h3 id="mesa-fichas-titulo">Fichas na mesa</h3>
         <button class="btn btn-sm btn-primary" data-mesa-acao="colocar">Colocar ficha</button>
         <button class="btn btn-sm btn-secondary" data-mesa-acao="criar">Criar ficha</button>
-        ${mestre ? '<button class="btn btn-sm btn-danger" data-mesa-acao="excluir">Excluir mesa</button>' : ''}
       </div>
       <div id="mesa-aviso"></div>
-      <div id="mesa-fichas"><p class="mesa-nota">Carregando as fichas…</p></div>
+      <div id="mesa-fichas"${mestre ? ' class="mesa-grade"' : ''}><p class="mesa-nota">Carregando as fichas…</p></div>
       ${mestre ? `
         <div class="card">
           <details class="card-recolhivel" data-details-id="mesa-sairam">
             <summary class="card-header card-recolhivel-titulo"><h2>Fichas que saíram</h2><span class="card-recolhivel-chevron">&#9660;</span></summary>
             <div id="mesa-sairam"></div>
           </details>
-        </div>` : ''}`;
+        </div>
+        <button type="button" class="mesa-perigo" data-mesa-acao="excluir">Excluir mesa</button>` : ''}`;
 
-    corpo.querySelector('[data-mesa-acao="copiar-codigo"]')?.addEventListener('click',
-      () => _copiar(campanha.codigo, 'Código copiado.'));
-    corpo.querySelector('[data-mesa-acao="copiar-link"]')?.addEventListener('click',
-      () => _copiar(linkDeConvite(window.location.origin + window.location.pathname, campanha.codigo), 'Link copiado.'));
     corpo.querySelector('[data-mesa-acao="colocar"]').addEventListener('click', () => _popupColocar(cid));
     corpo.querySelector('[data-mesa-acao="criar"]').addEventListener('click', () => _popupCriarFicha(cid));
     corpo.querySelector('[data-mesa-acao="excluir"]')?.addEventListener('click', () => _popupExcluir(cid, campanha.nome));
 
     if (mestre) {
-      _acompanharMestre(corpo, cid, atual);
+      const convite = _ligarConvite(corpo, cid, campanha.codigo, atual);
+      if (dados.convitePendente) convite({ ok: false, codigo: 'pendente' });
+      _acompanharMestre(corpo, cid, atual, convite);
       _ligarSaidas(corpo, cid, atual);
     } else _acompanharJogador(corpo, cid, uid);
   });
@@ -334,6 +343,110 @@ async function _copiar(texto, sucesso) {
   } catch {
     _abrirPopup('Copie o convite', `<p class="mesa-convite-texto">${escHtml(texto)}</p>`);
   }
+}
+
+/** Copia o link de convite do código. */
+function _copiarLink(codigo) {
+  _copiar(linkDeConvite(window.location.origin + window.location.pathname, codigo), 'Link copiado.');
+}
+
+/**
+ * Liga os botões do card do convite. Devolve `aplicar(resposta)`, que leva à tela o código
+ * de `trocarCodigo` ou `retirarJogador`; 'pendente' esconde o código e trava os botões.
+ */
+function _ligarConvite(corpo, cid, inicial, atual) {
+  const card = corpo.querySelector('.mesa-convite');
+  let codigo = inicial;
+  /** Leva a resposta ao card: código novo com botões ativos, ou estado pendente. */
+  const aplicar = (resposta) => {
+    if (!resposta.ok && resposta.codigo !== 'pendente') return;
+    // Tela redesenhada ou reaberta durante a ação: lê a mesa de novo.
+    if (!atual()) {
+      if (window.location.hash === `#campanha/${cid}`) _redesenhar();
+      return;
+    }
+    const exibido = card.querySelector('.mesa-codigo');
+    if (resposta.ok) codigo = resposta.codigo;
+    exibido.textContent = resposta.ok ? codigo : CODIGO_PENDENTE;
+    exibido.classList.toggle('pendente', !resposta.ok);
+    card.querySelectorAll('.mesa-acoes button').forEach((el) => { el.disabled = !resposta.ok; });
+  };
+  card.querySelector('[data-mesa-acao="copiar-codigo"]').addEventListener('click',
+    () => _copiar(codigo, 'Código copiado.'));
+  card.querySelector('[data-mesa-acao="copiar-link"]').addEventListener('click', () => _copiarLink(codigo));
+  card.querySelector('[data-mesa-acao="trocar-codigo"]').addEventListener('click',
+    () => _popupTrocarCodigo(cid, aplicar));
+  return aplicar;
+}
+
+/** Confirma a troca do código de convite. */
+function _popupTrocarCodigo(cid, aplicar) {
+  _confirmar({
+    titulo: 'Trocar código',
+    corpo: '<p>Os convites já enviados param de valer. Quem já está na mesa continua.</p>',
+    botao: 'btn-confirmar-trocar-codigo', rotulo: 'Trocar código', trava: `convite:${cid}`,
+  }, async ({ aberto }) => {
+    const resposta = await trocarCodigo(cid);
+    const concluiu = _concluiu(resposta, 'Código trocado.');
+    aplicar(resposta);
+    if (concluiu && aberto()) _fecharPopups();
+  });
+}
+
+/** Popup de um jogador, com as fichas dele e a retirada; `lerFichas()` devolve null se não lidas. */
+function _popupJogador(cid, jogador, lerFichas, aplicar) {
+  const nome = jogador.nome || 'Jogador';
+  const fichas = lerFichas();
+  let resumo = FICHAS_NAO_LIDAS;
+  if (fichas) {
+    resumo = fichas.length
+      ? `<p class="mesa-nota">Fichas na mesa</p>
+        <ul class="mesa-popup-fichas">${fichas.map((f) => `<li>${escHtml(f.nome)}${f.classe ? ` · ${escHtml(f.classe)}` : ''}</li>`).join('')}</ul>`
+      : '<p>Ainda sem ficha na mesa.</p>';
+  }
+  _abrirPopup(nome, resumo,
+    `${BOTAO_CANCELAR}<button class="btn btn-danger" id="btn-retirar-jogador">Retirar da mesa</button>`);
+  document.getElementById('btn-retirar-jogador').addEventListener('click',
+    () => _popupRetirarJogador(cid, jogador.uid, nome, lerFichas(), aplicar));
+}
+
+/** Confirma a retirada do jogador e mostra o código novo. */
+function _popupRetirarJogador(cid, uid, nome, fichas, aplicar) {
+  let saem = FICHAS_NAO_LIDAS;
+  if (fichas) {
+    saem = fichas.length
+      ? `<p>Fichas que saem: ${fichas.map((f) => escHtml(f.nome)).join(', ')}. Elas não são apagadas.</p>`
+      : '<p>Nenhuma ficha deste jogador está na mesa.</p>';
+  }
+  _confirmar({
+    titulo: 'Retirar da mesa',
+    corpo: `<div class="mesa-popup-texto"><p>Retirar <strong>${escHtml(nome)}</strong> da mesa?</p>
+      ${saem}<p>O código de convite será trocado.</p></div>`,
+    botao: 'btn-confirmar-retirar-jogador', rotulo: 'Retirar', trava: `convite:${cid}`, perigo: true,
+  }, async ({ aberto }) => {
+    const resposta = await retirarJogador(cid, uid);
+    const concluiu = _concluiu(resposta, 'Jogador retirado da mesa.');
+    aplicar(resposta);
+    if (!concluiu || !aberto()) return;
+    _fecharPopups();
+    if (resposta.ok) _popupCodigoNovo(nome, resposta.codigo);
+  });
+}
+
+/** Mostra o código vigente depois da retirada, com as duas cópias. */
+function _popupCodigoNovo(nome, codigo) {
+  _abrirPopup('Jogador retirado',
+    `<div class="mesa-popup-texto"><p><strong>${escHtml(nome)}</strong> saiu da mesa. Novo código de convite:</p></div>
+     <strong class="mesa-codigo-novo">${escHtml(codigo)}</strong>
+     <div class="mesa-acoes">
+       <button class="btn btn-sm btn-secondary" data-mesa-acao="copiar-codigo-novo">Copiar código</button>
+       <button class="btn btn-sm btn-secondary" data-mesa-acao="copiar-link-novo">Copiar link</button>
+     </div>`,
+    '<button class="btn btn-secondary" onclick="fecharModal()">Fechar</button>');
+  document.querySelector('#modal-corpo [data-mesa-acao="copiar-codigo-novo"]')
+    .addEventListener('click', () => _copiar(codigo, 'Código copiado.'));
+  document.querySelector('#modal-corpo [data-mesa-acao="copiar-link-novo"]')
+    .addEventListener('click', () => _copiarLink(codigo));
 }
 
 /** Popup de escolha da ficha, um card por ficha do aparelho. */
@@ -430,11 +543,27 @@ function _avatar(nome, imagem) {
   return `<div class="char-avatar">${segura ? `<img src="${escHtml(imagem)}" alt="">` : escHtml(nome.charAt(0).toUpperCase())}</div>`;
 }
 
+/** Troca a tela pelo aviso de que o jogador saiu da mesa, sem escutas nem popups dela. */
+function _avisarSaida(corpo) {
+  encerrarEscutas();
+  _novaVisita();
+  corpo.innerHTML = `<div class="empty-state"><p>Você não está mais nesta mesa.</p>
+    <button class="btn btn-secondary" id="btn-ver-mesas">Ver minhas mesas</button></div>`;
+  corpo.querySelector('#btn-ver-mesas').addEventListener('click', () => window.navegar('campanhas'));
+}
+
+/** Escreve no título da seção quantas fichas há na mesa. */
+function _contarFichas(corpo, total) {
+  corpo.querySelector('#mesa-fichas-titulo').textContent = `Fichas na mesa (${total})`;
+}
+
 /** Visão do jogador: nome, classe e imagem de quem está na mesa. */
 function _acompanharJogador(corpo, cid, uid) {
   const lista = corpo.querySelector('#mesa-fichas');
+  _parar.push(escutarMinhaInscricao(cid, () => _avisarSaida(corpo)));
   _parar.push(escutarPerfis(cid, (perfis) => {
     _naMesa = new Set(perfis.map((p) => p.pid));
+    _contarFichas(corpo, perfis.length);
     lista.innerHTML = perfis.length
       ? perfis.map((p) => `
         <div class="card mesa-perfil" data-pid="${escHtml(p.pid)}">
@@ -516,38 +645,120 @@ function _popupHistorico(cid, pid, nome) {
   carregar();
 }
 
+/** HTML com que cada nó de lista foi desenhado. */
+const _desenhado = new WeakMap();
+
+/**
+ * Leva a `caixa` aos `itens` ({chave, html}), identificados por `data-{atributo}`: nó igual é mantido.
+ * O foco perdido volta ao botão de mesmo `data-{acao}` do item.
+ */
+function _atualizarItens(caixa, atributo, acao, itens) {
+  const focado = caixa.contains(document.activeElement) ? document.activeElement : null;
+  const chaveFocada = focado?.closest(`[data-${atributo}]`)?.dataset[atributo];
+  const acaoFocada = focado?.getAttribute(`data-${acao}`);
+  const chaves = new Set(itens.map((i) => i.chave));
+  const nos = new Map();
+  // Sai o que não está mais na lista, inclusive a mensagem de vazio, carregando ou erro.
+  [...caixa.children].forEach((no) => {
+    if (chaves.has(no.dataset[atributo])) nos.set(no.dataset[atributo], no);
+    else no.remove();
+  });
+  let posicao = caixa.firstElementChild;
+  itens.forEach(({ chave, html }) => {
+    let no = nos.get(chave);
+    if (!no || _desenhado.get(no) !== html) {
+      const molde = document.createElement('template');
+      molde.innerHTML = html.trim();
+      const novo = molde.content.firstElementChild;
+      _desenhado.set(novo, html);
+      if (no) {
+        if (no === posicao) posicao = novo;
+        no.replaceWith(novo);
+      }
+      no = novo;
+    }
+    // Só move quem está fora do lugar: mover um nó tira o foco dele.
+    if (no === posicao) posicao = no.nextElementSibling;
+    else caixa.insertBefore(no, posicao);
+  });
+  if (!focado || document.activeElement === focado || !chaves.has(chaveFocada)) return;
+  const item = [...caixa.children].find((no) => no.dataset[atributo] === chaveFocada);
+  const seletor = `[data-${acao}="${acaoFocada}"]`;
+  (item.matches(seletor) ? item : item.querySelector(seletor))?.focus({ preventScroll: true });
+}
+
 /** Visão do mestre: um cartão por ficha, ao vivo, com aviso de dado não confirmado. */
-function _acompanharMestre(corpo, cid, atual) {
+function _acompanharMestre(corpo, cid, atual, aplicarConvite) {
   const lista = corpo.querySelector('#mesa-fichas');
   const aviso = corpo.querySelector('#mesa-aviso');
   const classes = new Map();
   let fichas = null;
   let perfis = [];
   let caiu = false;
+  let jogadores = null;
+  let perfisLidos = false;
+  let perfisFalharam = false;
+  let itens = [];
+  const caixaJogadores = corpo.querySelector('.mesa-jogadores-lista');
+
+  /** Fichas do jogador pelos perfis recebidos agora; null enquanto não lidos ou com falha. */
+  const fichasDe = (uid) => (perfisLidos
+    ? perfis.filter((p) => p.dono_uid === uid).map((p) => ({ nome: p.nome || 'Sem nome', classe: p.classe }))
+    : null);
+
+  /** Redesenha a lista de jogadores e o número do título, com as fichas dos perfis. */
+  const desenharJogadores = () => {
+    if (!atual() || !jogadores) return;
+    const area = corpo.querySelector('#mesa-jogadores');
+    area.querySelector('h3').textContent = `Jogadores (${jogadores.length})`;
+    if (!jogadores.length) {
+      caixaJogadores.innerHTML = '<p class="mesa-nota">Ninguém entrou ainda.</p>';
+      return;
+    }
+    _atualizarItens(caixaJogadores, 'uid', 'jogador-acao', jogadores.map((j) => {
+      const nomes = fichasDe(j.uid)?.map((f) => f.nome).join(', ');
+      const semLeitura = perfisFalharam ? 'fichas não carregadas' : 'Carregando fichas…';
+      return {
+        chave: j.uid,
+        html: `
+        <button type="button" class="mesa-jogador" data-uid="${escHtml(j.uid)}" data-jogador-acao="abrir">
+          <span class="mesa-jogador-nome">${escHtml(j.nome || 'Jogador')}</span>
+          <span class="mesa-jogador-fichas">${escHtml(perfisLidos ? nomes || 'Sem ficha' : semLeitura)}</span>
+        </button>`,
+      };
+    }));
+  };
 
   /** Redesenha os cartões com o último estado recebido. */
   const desenhar = () => {
     if (!atual() || !fichas) return;
+    _contarFichas(corpo, fichas.length);
     if (!fichas.length) {
       lista.innerHTML = '<div class="empty-state"><p>Nenhuma ficha na mesa ainda.</p></div>';
       return;
     }
     const semRede = caiu || navigator.onLine === false;
-    const itens = fichas.map((f) => _itemDoMestre(f, perfis, classes, semRede || f.doCache));
-    lista.innerHTML = ordenarParaMestre(itens).map((i) => i.html).join('');
-    lista.querySelectorAll('[data-ficha-mesa-acao="remover"]').forEach((el) => {
-      const pid = el.closest('.mesa-ficha').dataset.pid;
-      el.addEventListener('click', () => _popupSaida(cid, pid, itens.find((i) => i.pid === pid)?.nome || 'Ficha', false));
-    });
-    lista.querySelectorAll('[data-ficha-mesa-acao="ver"]').forEach((el) => {
-      const pid = el.closest('.mesa-ficha').dataset.pid;
-      el.addEventListener('click', () => window.navegar(`mesaficha/${cid}/${pid}`));
-    });
-    lista.querySelectorAll('[data-ficha-mesa-acao="historico"]').forEach((el) => {
-      const pid = el.closest('.mesa-ficha').dataset.pid;
-      el.addEventListener('click', () => _popupHistorico(cid, pid, itens.find((i) => i.pid === pid)?.nome || 'Ficha'));
-    });
+    itens = fichas.map((f) => _itemDoMestre(f, perfis, classes, semRede || f.doCache));
+    _atualizarItens(lista, 'pid', 'ficha-mesa-acao',
+      ordenarParaMestre(itens).map((i) => ({ chave: i.pid, html: i.html })));
   };
+
+  // Delegação: os nós são trocados a cada atualização e a ação usa os dados do momento do clique.
+  caixaJogadores.addEventListener('click', (evento) => {
+    const uid = evento.target.closest('[data-jogador-acao="abrir"]')?.dataset.uid;
+    const jogador = jogadores?.find((j) => j.uid === uid);
+    if (jogador) _popupJogador(cid, jogador, () => fichasDe(uid), aplicarConvite);
+  });
+  lista.addEventListener('click', (evento) => {
+    const botao = evento.target.closest('[data-ficha-mesa-acao]');
+    if (!botao) return;
+    const pid = botao.closest('.mesa-ficha').dataset.pid;
+    const nome = itens.find((i) => i.pid === pid)?.nome || 'Ficha';
+    const acao = botao.dataset.fichaMesaAcao;
+    if (acao === 'ver') window.navegar(`mesaficha/${cid}/${pid}`);
+    else if (acao === 'historico') _popupHistorico(cid, pid, nome);
+    else if (acao === 'remover') _popupSaida(cid, pid, nome, false);
+  });
 
   _parar.push(escutarFichas(cid, (recebidas) => {
     fichas = recebidas;
@@ -563,8 +774,24 @@ function _acompanharMestre(corpo, cid, atual) {
   // Os perfis dão o nome ao cartão da ficha que não pôde ser lida.
   _parar.push(escutarPerfis(cid, (recebidos) => {
     perfis = recebidos;
+    perfisLidos = true;
+    perfisFalharam = false;
     _naMesa = new Set(recebidos.map((p) => p.pid));
     desenhar();
+    desenharJogadores();
+  }, () => {
+    perfisLidos = false;
+    perfisFalharam = true;
+    desenharJogadores();
+  }));
+  _parar.push(escutarJogadores(cid, (recebidos) => {
+    jogadores = recebidos;
+    desenharJogadores();
+  }, (mensagem) => {
+    jogadores = null;
+    if (!atual()) return;
+    corpo.querySelector('#mesa-jogadores h3').textContent = 'Jogadores';
+    corpo.querySelector('.mesa-jogadores-lista').innerHTML = _erro(mensagem);
   }));
 
   window.addEventListener('online', desenhar);
@@ -602,10 +829,10 @@ function _itemDoMestre(entrada, perfis, classes, semConfirmacao) {
   const cartao = (conteudo, legivel = false) => `
     <div class="card mesa-ficha" data-pid="${escHtml(entrada.pid)}">
       ${conteudo}${nota}
-      <div class="mesa-acoes">
+      <div class="mesa-ficha-pe">
         ${legivel ? '<button class="btn btn-sm btn-primary" data-ficha-mesa-acao="ver">Ver ficha</button>' : ''}
         <button class="btn btn-sm btn-secondary" data-ficha-mesa-acao="historico">Histórico</button>
-        <button class="btn btn-sm btn-danger" data-ficha-mesa-acao="remover">Remover ficha</button>
+        <button type="button" class="mesa-perigo" data-ficha-mesa-acao="remover">Remover</button>
       </div>
     </div>`;
   /** Cartão só com o nome e o motivo da falha. */
@@ -635,17 +862,52 @@ function _ca(ficha) {
   }
 }
 
-/** Espaços de magia disponíveis por círculo, ex.: "1º: 2/4"; '' sem espaços. */
+/** Percepção passiva pelo cálculo da ficha; '—' quando os dados não permitem. */
+function _percepcao(ficha) {
+  try {
+    const valor = Number(calcPercepcaoPassiva(ficha));
+    return Number.isFinite(valor) ? valor : '—';
+  } catch {
+    return '—';
+  }
+}
+
+/** PV atual e máximo como a ficha os grava; null no que falta ou não é número. */
+function _pv(ficha) {
+  // Lê o valor como número; null se vazio ou não numérico (`Number('')` vale 0).
+  const ler = (v) => ((typeof v === 'number' || (typeof v === 'string' && v.trim())) && Number.isFinite(Number(v))
+    ? Number(v) : null);
+  return { atual: ler(ficha.pv_atual), maximo: ler(ficha.pv_max_override || ficha.pv_max) };
+}
+
+/** Número de PV com a barra; até 25% é `baixo`, até 50% é `meio`. */
+function _pvHtml(ficha) {
+  const { atual, maximo } = _pv(ficha);
+  const temporario = Number(ficha.pv_temporario) || 0;
+  const fracao = atual !== null && maximo > 0 ? Math.min(1, Math.max(0, atual / maximo)) : null;
+  let estado = '';
+  if (fracao !== null && fracao <= 0.5) estado = fracao <= 0.25 ? ' baixo' : ' meio';
+  const largura = Math.round((fracao ?? 0) * 10000) / 100;
+  return `
+    <div>
+      <div class="mesa-pv">
+        <span>PV</span>
+        <span><b>${atual ?? '—'}</b> / ${maximo ?? '—'}${temporario > 0 ? ` (+${temporario} temp.)` : ''}</span>
+      </div>
+      <div class="mesa-barra${estado}" role="img" aria-label="PV ${atual ?? '—'} de ${maximo ?? '—'}"><i style="width: ${largura}%"></i></div>
+    </div>`;
+}
+
+/** Espaços de magia disponíveis por círculo, ex.: {rotulo: '1º', valor: '2/4'}; [] sem espaços. */
 function _espacos(ficha, classes) {
   try {
     // Cópia: a migração do formato antigo escreve no objeto.
     const copia = JSON.parse(JSON.stringify(ficha));
     migrarEspacosDeMagia(copia);
     return montarReservasDeEspacos(copia, classes)
-      .map((r) => `${r.circulo}º${r.fonte === 'pacto' ? ' (pacto)' : ''}: ${r.disponiveis}/${r.total}`)
-      .join(' · ');
+      .map((r) => ({ rotulo: `${r.fonte === 'pacto' ? 'Pacto ' : ''}${r.circulo}º`, valor: `${r.disponiveis}/${r.total}` }));
   } catch {
-    return '';
+    return [];
   }
 }
 
@@ -664,12 +926,17 @@ function _quando(iso) {
     : '—';
 }
 
-/** Conteúdo do cartão do mestre. */
+/** Conteúdo do cartão do mestre; destaques e espaços só aparecem quando existem. */
 function _resumoHtml(ficha, resumo, classes) {
-  const temporario = Number(ficha.pv_temporario) || 0;
   const exaustao = Number(ficha.exaustao) || 0;
   const condicoes = [...resumo.condicoes, ...(exaustao > 0 ? [`Exaustão ${exaustao}`] : [])];
-  const espacos = _espacos(ficha, classes);
+  const concentracao = _concentracao(ficha);
+  const destaques = [
+    ...(concentracao ? [`<span class="concentracao">Concentração: ${escHtml(concentracao)}</span>`] : []),
+    ...condicoes.map((c) => `<span>${escHtml(c)}</span>`),
+  ].join('');
+  const espacos = _espacos(ficha, classes)
+    .map((e) => `<span>${escHtml(e.rotulo)} <b>${escHtml(e.valor)}</b></span>`).join(' ');
   return `
     <div class="mesa-ficha-topo">
       ${_avatar(resumo.nome, ficha.imagem)}
@@ -677,14 +944,14 @@ function _resumoHtml(ficha, resumo, classes) {
         <div class="char-nome">${escHtml(resumo.nome)}</div>
         <div class="char-detalhe">${escHtml(resumo.classe)}</div>
       </div>
+      <div class="mesa-numeros">
+        <div class="mesa-ca"><span>CA</span> <b>${_ca(ficha)}</b></div>
+        <div class="mesa-percepcao" title="Percepção passiva"><span>Percep. pass.</span> <b>${_percepcao(ficha)}</b></div>
+      </div>
     </div>
-    <div class="mesa-numeros">
-      <strong>PV ${resumo.pvAtual}/${resumo.pvMax}${temporario > 0 ? ` (+${temporario} temp.)` : ''}</strong>
-      <strong>CA ${_ca(ficha)}</strong>
-    </div>
-    ${espacos ? `<p>Espaços de magia: ${escHtml(espacos)}</p>` : ''}
-    <p>Concentração: ${escHtml(_concentracao(ficha) || 'não')}</p>
-    <p>Condições: ${escHtml(condicoes.join(', ') || 'nenhuma')}</p>
+    ${_pvHtml(ficha)}
+    ${destaques ? `<div class="mesa-destaques">${destaques}</div>` : ''}
+    ${espacos ? `<div class="mesa-espacos"><span>Espaços</span> ${espacos}</div>` : ''}
     <p class="mesa-nota">Última alteração: ${escHtml(_quando(resumo.atualizado_em))}</p>`;
 }
 

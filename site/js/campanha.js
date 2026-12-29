@@ -87,15 +87,52 @@ function _mensagem(err) {
   return `Não foi possível concluir: ${err?.message || err}`;
 }
 
+/** Erro de gravação ainda sem confirmação da nuvem. */
+function _semResposta() {
+  return Object.assign(
+    _falha('Sem resposta da nuvem. A gravação será concluída quando a rede voltar; mantenha o app aberto.'),
+    { code: 'pendente' });
+}
+
 /** Espera a gravação até o limite; sem resposta o SDK a mantém e envia quando a rede voltar. */
 function _gravar(promessa) {
   let relogio;
   const limite = new Promise((_, rejeitar) => {
-    relogio = setTimeout(() => rejeitar(Object.assign(
-      _falha('Sem resposta da nuvem. A gravação será concluída quando a rede voltar; mantenha o app aberto.'),
-      { code: 'pendente' })), LIMITE_GRAVACAO_MS);
+    relogio = setTimeout(() => rejeitar(_semResposta()), LIMITE_GRAVACAO_MS);
   });
   return Promise.race([promessa, limite]).finally(() => clearTimeout(relogio));
+}
+
+/** Mesas (conta e id) com troca de código ou retirada em execução. */
+const _emCurso = new Set();
+
+/** Lotes de corte e de troca de código ainda sem confirmação, contados por conta e mesa. */
+const _semConfirmacao = new Map();
+
+/** Conta o lote até a promessa real do commit terminar, mesmo depois do limite de `_gravar`. */
+function _acompanhar(ctx, cid, envio) {
+  const chave = `${ctx.uid}/${cid}`;
+  _semConfirmacao.set(chave, (_semConfirmacao.get(chave) || 0) + 1);
+  /** Desconta o lote e libera a mesa no último. */
+  const terminar = () => {
+    const restam = _semConfirmacao.get(chave) - 1;
+    if (restam) _semConfirmacao.set(chave, restam);
+    else _semConfirmacao.delete(chave);
+  };
+  envio.then(terminar, terminar);
+  return envio;
+}
+
+/** Roda uma ação do mestre por vez na mesa; ocupada ou com lote sem confirmação, lança 'pendente'. */
+async function _comVaga(ctx, cid, acao) {
+  const chave = `${ctx.uid}/${cid}`;
+  if (_emCurso.has(chave) || _semConfirmacao.has(chave)) throw _semResposta();
+  _emCurso.add(chave);
+  try {
+    return await acao();
+  } finally {
+    _emCurso.delete(chave);
+  }
 }
 
 /** Executa uma ação e converte qualquer erro em {ok:false}. */
@@ -201,8 +238,13 @@ async function _entrar(ctx, convidado) {
         uid: ctx.uid, nome: ctx.nome || 'Jogador', papel: 'jogador', codigo: convidado, entrou_em: new Date().toISOString(),
       }));
     } catch (err) {
+      if (err?.code !== 'permission-denied') throw err;
       // Inscrição feita por outra aba: a regravação é recusada, mas a mesa já abre.
-      if (err?.code !== 'permission-denied' || !await _lerSeAcessivel(ctx, 'campanhas', cid)) throw err;
+      if (!await _lerSeAcessivel(ctx, 'campanhas', cid)) {
+        // O mestre pode ter trocado o código depois da leitura do convite.
+        if ((await _ler(ctx, 'convites', convidado))?.campanha_id !== cid) throw _falha('Nenhuma mesa com esse código.');
+        throw err;
+      }
     }
     mesa = await _ler(ctx, 'campanhas', cid);
   }
@@ -238,11 +280,13 @@ export function listarMinhasCampanhas() {
   });
 }
 
-/** Dados da mesa, o papel do usuário e os membros. */
+/** Dados da mesa, o papel do usuário e os membros; `convitePendente`: há lote sem confirmação. */
 export function carregarCampanha(cid) {
   return _seguro(async () => {
     if (!idValido(cid)) throw _falha('Mesa não encontrada.');
     const ctx = await _contexto();
+    // Visto antes da leitura: com lote pendente, o código lido pode ser recusado.
+    const convitePendente = _semConfirmacao.has(`${ctx.uid}/${cid}`);
     const mesa = await _lerSeAcessivel(ctx, 'campanhas', cid);
     if (!mesa) throw _falha('Mesa não encontrada ou você não faz parte dela.');
     const inscritos = await ctx.fs.getDocs(_colecao(ctx, 'campanhas', cid, 'membros'));
@@ -254,7 +298,7 @@ export function carregarCampanha(cid) {
       id: cid, nome: texto(mesa.nome), mestre_uid: texto(mesa.mestre_uid), mestre_nome: texto(mesa.mestre_nome),
       codigo: texto(mesa.codigo), excluindo: mesa.excluindo === true,
     };
-    return { ok: true, campanha, papel: papelNaCampanha(campanha, membros, ctx.uid), membros };
+    return { ok: true, campanha, papel: papelNaCampanha(campanha, membros, ctx.uid), membros, convitePendente };
   });
 }
 
@@ -303,8 +347,9 @@ export function excluirCampanha(cid) {
       }
       await _apagarEmLotes(ctx, await _referencias(ctx, _colecao(ctx, 'campanhas', cid, 'perfis')));
       await _apagarEmLotes(ctx, await _referencias(ctx, _colecao(ctx, 'campanhas', cid, 'membros')));
+      // Relê após a marca: outro aparelho pode ter trocado o código no intervalo.
+      const codigo = normalizarCodigo((await _lerSeAcessivel(ctx, 'campanhas', cid) || mesa).codigo);
       // O código pode já ter sido apagado e reaproveitado por outro mestre.
-      const codigo = normalizarCodigo(mesa.codigo);
       if (codigoValido(codigo) && (await _ler(ctx, 'convites', codigo))?.mestre_uid === ctx.uid) {
         await _gravar(ctx.fs.deleteDoc(_doc(ctx, 'convites', codigo)));
       }
@@ -434,7 +479,7 @@ async function _cortarVinculo(ctx, cid, pid, ativo, papel) {
     if (ativo) lote.update(ref, { ativo: false });
     if (comPerfil) lote.delete(_doc(ctx, 'campanhas', cid, 'perfis', pid));
     if (ativo && comHistorico) _anotarNoLote(ctx, lote, cid, pid, papel, 'saiu da mesa');
-    return _gravar(lote.commit());
+    return _gravar(_acompanhar(ctx, cid, lote.commit()));
   };
   // Fora da mesa, apagar perfil ausente é negado; mesa em exclusão nega o histórico.
   const tentativas = ativo ? [[true, true], [false, true], [true, false], [false, false]] : [[true, false]];
@@ -473,6 +518,101 @@ async function _retirar(cid, pid, soPropria) {
 /** Retira a ficha da mesa a pedido: o dono retira a própria; o mestre, a de qualquer jogador. */
 export function retirarPersonagem(cid, pid) {
   return _seguro(() => _retirar(cid, pid, false));
+}
+
+/** Lê a mesa no servidor para uma ação do mestre; lança se não é dele ou está em exclusão. */
+async function _mesaDoMestre(ctx, cid) {
+  const mesa = await _lerSeAcessivel(ctx, 'campanhas', cid);
+  if (!mesa) throw _falha('Mesa não encontrada ou você não faz parte dela.');
+  if (mesa.mestre_uid !== ctx.uid) throw _falha('Só o mestre faz isso.');
+  if (mesa.excluindo) throw _falha('A mesa está sendo excluída.');
+  return mesa;
+}
+
+/** Exclusões de inscrição ainda sem confirmação, por mesa e jogador. */
+const _saindo = new Map();
+
+/** Registra a inscrição em saída até a promessa real do commit terminar. */
+function _marcarSaida(cid, uid, envio) {
+  const chave = `${cid}/${uid}`;
+  _saindo.set(chave, envio);
+  /** Retira o registro, se ainda for deste lote. */
+  const terminar = () => { if (_saindo.get(chave) === envio) _saindo.delete(chave); };
+  envio.then(terminar, terminar);
+}
+
+/** Troca o código num lote só (mesa, convites e, com `sairUid`, a inscrição) e devolve o novo. */
+async function _renovarConvite(ctx, cid, sairUid = null) {
+  let ultimoErro;
+  for (let i = 0; i < TENTATIVAS_DE_CODIGO; i++) {
+    // Relê a cada volta: outro aparelho pode ter trocado o código.
+    const mesa = await _mesaDoMestre(ctx, cid);
+    // Após uma recusa, outro aparelho do mestre pode já ter retirado o jogador.
+    if (i && sairUid && !await _ler(ctx, 'campanhas', cid, 'membros', sairUid)) return texto(mesa.codigo);
+    const codigo = gerarCodigoConvite();
+    const antigo = normalizarCodigo(mesa.codigo);
+    const lote = ctx.fs.writeBatch(ctx.db);
+    lote.update(_doc(ctx, 'campanhas', cid), { codigo });
+    lote.set(_doc(ctx, 'convites', codigo), { campanha_id: cid, mestre_uid: ctx.uid });
+    if (codigoValido(antigo)) lote.delete(_doc(ctx, 'convites', antigo));
+    if (sairUid) lote.delete(_doc(ctx, 'campanhas', cid, 'membros', sairUid));
+    try {
+      const envio = _acompanhar(ctx, cid, lote.commit());
+      if (sairUid) _marcarSaida(cid, sairUid, envio);
+      await _gravar(envio);
+      return codigo;
+    } catch (err) {
+      // Só a recusa (código em uso ou já trocado) pede outro código.
+      if (err?.code !== 'permission-denied') throw err;
+      ultimoErro = err;
+    }
+  }
+  throw ultimoErro;
+}
+
+/** Troca o código de convite da mesa; o anterior deixa de valer. */
+export function trocarCodigo(cid) {
+  return _seguro(async () => {
+    if (!idValido(cid)) throw _falha('Mesa não encontrada.');
+    const ctx = await _contexto();
+    return _comVaga(ctx, cid, async () => ({ ok: true, codigo: await _renovarConvite(ctx, cid) }));
+  });
+}
+
+/** Retira da mesa do mestre todas as fichas ativas do jogador. */
+async function _cortarFichasDe(ctx, cid, uid) {
+  const ativos = await ctx.fs.getDocsFromServer(ctx.fs.query(_colecao(ctx, 'campanhas', cid, 'vinculos'),
+    ctx.fs.where('mestre_uid', '==', ctx.uid), ctx.fs.where('ativo', '==', true)));
+  for (const vinculo of ativos.docs.filter((d) => d.data().dono_uid === uid)) {
+    await _cortarVinculo(ctx, cid, vinculo.id, true, 'mestre');
+  }
+}
+
+/** Passos da retirada: fichas, inscrição com código novo e nova conferência das fichas. */
+async function _retirarDaMesa(ctx, cid, uid) {
+  const mesa = await _mesaDoMestre(ctx, cid);
+  if (uid === mesa.mestre_uid) throw _falha('O mestre não pode ser retirado da mesa.');
+  // As fichas saem antes: enquanto há inscrição o jogador continua na lista para repetir.
+  await _cortarFichasDe(ctx, cid, uid);
+  const codigo = await _ler(ctx, 'campanhas', cid, 'membros', uid)
+    ? await _renovarConvite(ctx, cid, uid)
+    : texto((await _mesaDoMestre(ctx, cid)).codigo);
+  try {
+    // Ficha recolocada entre o primeiro corte e a saída da inscrição.
+    await _cortarFichasDe(ctx, cid, uid);
+  } catch (err) {
+    console.warn('Mesa: ficha do jogador retirado não conferida:', err?.message);
+  }
+  return { ok: true, codigo };
+}
+
+/** Retira o jogador e troca o código; interrompida, conclui ao ser chamada de novo. */
+export function retirarJogador(cid, uid) {
+  return _seguro(async () => {
+    if (!idValido(cid) || !idValido(uid)) throw _falha('Mesa ou jogador inválido.');
+    const ctx = await _contexto();
+    return _comVaga(ctx, cid, () => _retirarDaMesa(ctx, cid, uid));
+  });
 }
 
 /** Diz se a nuvem encerrou o vínculo; falha de rede e outros erros não encerram. */
@@ -594,6 +734,78 @@ export function escutarPerfis(cid, aoMudar, aoFalhar) {
       console.error('Falha ao exibir os perfis da mesa:', err);
     }
   }, (err) => aoFalhar?.(_mensagem(err))), aoFalhar);
+}
+
+/** Escuta os jogadores inscritos (sem o mestre), em ordem de nome; devolve a função que encerra. */
+export function escutarJogadores(cid, aoMudar, aoFalhar) {
+  return _escuta(cid, (ctx) => {
+    const colecao = _colecao(ctx, 'campanhas', cid, 'membros');
+    let docs = [];
+    let mostrados = [];
+    let encerrada = false;
+
+    /** Entrega a lista; a exclusão local sem confirmação não tira o jogador dela. */
+    const emitir = () => {
+      if (encerrada) return;
+      const atuais = new Map(docs
+        .filter((d) => d.data().papel !== 'mestre')
+        .map((d) => [d.id, { uid: d.id, nome: texto(d.data().nome) }]));
+      for (const jogador of mostrados) {
+        const envio = !atuais.has(jogador.uid) && _saindo.get(`${cid}/${jogador.uid}`);
+        if (!envio) continue;
+        atuais.set(jogador.uid, jogador);
+        envio.then(reler, reler);
+      }
+      mostrados = [...atuais.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+      try {
+        aoMudar(mostrados);
+      } catch (err) {
+        console.error('Falha ao exibir os jogadores da mesa:', err);
+      }
+    };
+
+    /** Relê do servidor depois do commit: a confirmação ou a recusa pode não gerar snapshot. */
+    const reler = async () => {
+      try {
+        docs = (await ctx.fs.getDocsFromServer(colecao)).docs;
+      } catch (err) {
+        console.warn('Mesa: jogadores não relidos:', err?.message);
+      }
+      emitir();
+    };
+
+    const parar = ctx.fs.onSnapshot(colecao, (snap) => {
+      docs = snap.docs;
+      emitir();
+    }, (err) => aoFalhar?.(_mensagem(err)));
+    return () => {
+      encerrada = true;
+      parar();
+    };
+  }, aoFalhar);
+}
+
+/** Escuta a inscrição do usuário e chama `aoSair` uma vez quando ela deixa de existir. */
+export function escutarMinhaInscricao(cid, aoSair) {
+  return _escuta(cid, (ctx) => {
+    let avisado = false;
+    /** Avisa a saída uma única vez. */
+    const sair = () => {
+      if (avisado) return;
+      avisado = true;
+      try {
+        aoSair();
+      } catch (err) {
+        console.error('Falha ao avisar a saída da mesa:', err);
+      }
+    };
+    // Os metadados trazem a confirmação do servidor; ausência só do cache é ignorada.
+    return ctx.fs.onSnapshot(_doc(ctx, 'campanhas', cid, 'membros', ctx.uid), { includeMetadataChanges: true }, (snap) => {
+      if (!snap.exists() && snap.metadata.fromCache === false) sair();
+    }, (err) => {
+      if (err?.code === 'permission-denied') sair();
+    });
+  });
 }
 
 /** Valida e saneia a ficha de outra pessoa; lança se o formato não serve. */

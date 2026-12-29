@@ -40,6 +40,10 @@ export const NOTAS_VERSAO = [
             + 'quando. Textos livres aparecem só como alterados.',
           'O jogador retira a ficha quando quiser, e o mestre deixa de vê-la.',
           'A lista de personagens mostra em qual mesa cada ficha está.',
+          'O mestre troca o código de convite quando quiser; os convites já enviados '
+            + 'param de valer.',
+          'O mestre retira um jogador da mesa: as fichas dele saem, nada é apagado e o '
+            + 'código é trocado.',
         ],
       },
     ],

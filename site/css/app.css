@@ -1970,18 +1970,68 @@ button.chip-magia-ativa { cursor: pointer; }
 .mesa-nota { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 8px; }
 .mesa-alerta { font-size: 0.8rem; color: var(--danger); }
 .mesa-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.mesa-convite { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+.mesa-convite-codigo { min-width: 0; }
 .mesa-convite .mesa-acoes { margin-bottom: 0; }
 .mesa-codigo { display: block; font-size: 1.6rem; letter-spacing: 0.15em; margin-bottom: 8px; }
+.mesa-codigo.pendente { font-size: 0.85rem; letter-spacing: normal; max-width: 300px; }
+.mesa-jogadores { min-width: 0; border-top: 1px solid var(--border-light); padding-top: 12px; }
+.mesa-jogadores h3, .mesa-secao h3 { font-size: 0.95rem; color: var(--primary); }
+.mesa-jogadores h3 { margin-bottom: 6px; }
+.mesa-jogadores .mesa-nota { margin-bottom: 0; }
+.mesa-jogadores-lista { max-height: 200px; overflow-y: auto; }
+.mesa-jogador { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 6px; text-align: left; font: inherit; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--border-light); cursor: pointer; }
+.mesa-jogador:last-child { border-bottom: 0; }
+.mesa-jogador:hover { background: var(--bg-input); }
+.mesa-jogador-nome, .mesa-jogador-fichas { flex: 1 1 50%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mesa-jogador-nome { font-size: 0.9rem; font-weight: 600; }
+.mesa-jogador-fichas { font-size: 0.8rem; color: var(--text-muted); text-align: right; }
+/* O contorno fica para dentro: a lista rola e cortaria o de fora. */
+.mesa-jogador:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.mesa-perigo { min-width: 44px; min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 0.8rem; color: var(--danger); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.mesa-perigo:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* O título do popup é o nome de outra conta, que pode não ter espaços. */
+.modal-container:has([data-mesa-popup]) .modal-header h2 { min-width: 0; overflow-wrap: anywhere; }
+.mesa-popup-fichas { padding-left: 18px; overflow-wrap: anywhere; }
+.mesa-popup-texto { overflow-wrap: anywhere; }
+.mesa-popup-texto p { margin-bottom: 8px; }
+.mesa-codigo-novo { display: block; font-size: 1.6rem; letter-spacing: 0.15em; margin-bottom: 8px; }
+/* Ao lado do código há espaço: a divisória vira lateral. */
+@media (min-width: 700px) {
+  .mesa-convite { grid-template-columns: auto minmax(0, 1fr); }
+  .mesa-jogadores { border-top: 0; padding-top: 0; border-left: 1px solid var(--border-light); padding-left: 16px; align-self: stretch; }
+}
 .mesa-convite-texto { overflow-wrap: anywhere; user-select: all; }
 .mesa-card { display: flex; flex-direction: column; width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
 .mesa-perfil { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.mesa-ficha { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; overflow-wrap: anywhere; }
+.mesa-secao { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 10px; }
+.mesa-secao h3 { flex: 1; }
+.mesa-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; margin-bottom: 12px; }
+.mesa-grade > :not(.mesa-ficha) { grid-column: 1 / -1; }
+.mesa-ficha { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin-bottom: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
+.mesa-ficha .mesa-nota { margin-bottom: 0; }
 .ficha-leitura { display: block; width: 100%; height: calc(100dvh - var(--header-h) - 80px); min-height: 360px; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; }
 .mesa-ficha-topo { display: flex; align-items: center; gap: 12px; }
-.mesa-ficha .btn { align-self: flex-start; }
 .mesa-perfil .char-info, .mesa-ficha .char-info { min-width: 0; overflow-wrap: anywhere; }
-.mesa-numeros { display: flex; flex-wrap: wrap; gap: 16px; font-size: 1rem; }
-.mesa-ficha .mesa-acoes { margin-bottom: 0; }
+.mesa-numeros { display: flex; gap: 14px; text-align: center; }
+/* O rótulo vem antes no texto lido e aparece abaixo do número. */
+.mesa-numeros > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.mesa-numeros b { font-size: 1.15rem; line-height: 1.1; }
+.mesa-numeros span { font-size: 0.7rem; color: var(--text-muted); }
+.mesa-pv { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; margin-bottom: 4px; }
+.mesa-pv b { font-size: 1.05rem; }
+.mesa-barra { height: 8px; border-radius: var(--radius-sm); background: var(--border-light); overflow: hidden; }
+.mesa-barra i { display: block; height: 100%; background: var(--success); }
+.mesa-barra.meio i { background: var(--warning); }
+.mesa-barra.baixo i { background: var(--danger); }
+.mesa-destaques { display: flex; flex-wrap: wrap; gap: 6px; }
+.mesa-destaques span { max-width: 100%; padding: 3px 9px; border-radius: var(--radius-sm); background: #f7e4e1; color: var(--primary-dark); font-size: 0.78rem; font-weight: 600; }
+.mesa-destaques .concentracao { background: #e9e4f3; color: #46357a; }
+.mesa-espacos { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.8rem; color: var(--text-muted); }
+.mesa-espacos b { color: var(--text); }
+/* O pé fica no fim do cartão, alinhado entre os cartões da mesma linha. */
+.mesa-ficha-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; }
+.mesa-ficha-pe .mesa-perigo { margin-left: auto; }
 .historico-mesa-nome { font-size: 0.95rem; margin: 8px 0; overflow-wrap: anywhere; }
 .historico-entrada { font-size: 0.85rem; padding: 6px 0; border-bottom: 1px solid var(--border-light); overflow-wrap: anywhere; }
 .historico-quem { font-size: 0.75rem; color: var(--text-muted); }

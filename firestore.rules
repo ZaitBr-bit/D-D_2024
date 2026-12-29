@@ -96,6 +96,18 @@ service cloud.firestore {
           && request.resource.data.get('excluindo', false) is bool;
       }
 
+      // Código novo no alfabeto de `regras-campanha.js`, com o convite dele criado e o antigo apagado no lote.
+      function codigoTrocado() {
+        let novo = request.resource.data.codigo;
+        let convite = /databases/$(database)/documents/convites/$(novo);
+        return aberta(cid)
+          && novo is string
+          && novo.matches('[A-HJKMNP-Z2-9]{6}')
+          && getAfter(convite).data.campanha_id == cid
+          && getAfter(convite).data.mestre_uid == request.auth.uid
+          && !existsAfter(/databases/$(database)/documents/convites/$(resource.data.codigo));
+      }
+
       // O mestre continua lendo sem inscrição, para retomar uma exclusão interrompida.
       allow get: if logado() && (resource != null && resource.data.mestre_uid == request.auth.uid || membro(cid));
       allow create: if logado()
@@ -105,7 +117,7 @@ service cloud.firestore {
       allow update: if logado()
         && resource.data.mestre_uid == request.auth.uid
         && request.resource.data.mestre_uid == resource.data.mestre_uid
-        && request.resource.data.codigo == resource.data.codigo
+        && (request.resource.data.codigo == resource.data.codigo || codigoTrocado())
         && (resource.data.get('excluindo', false) == false || request.resource.data.get('excluindo', false) == true)
         && mesaValida();
       allow delete: if logado()
@@ -124,7 +136,9 @@ service cloud.firestore {
             && aberta(cid);
         }
 
-        allow read: if membro(cid) || mestre(cid);
+        // A própria inscrição é legível mesmo ausente, para o retirado saber que saiu.
+        allow get: if eu(mid) || membro(cid) || mestre(cid);
+        allow list: if membro(cid) || mestre(cid);
         allow create: if entradaValida();
         allow delete: if eu(mid) || mestre(cid);
       }

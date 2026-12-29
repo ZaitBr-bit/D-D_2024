@@ -361,7 +361,8 @@ Formato dos JSON de equipamento: objeto com contagem + array nomeado (ex.:
   numérico ou lista novo na ficha entra na tabela desse módulo, com o rótulo.
   Texto não é alterado: a exibição aplica `escHtml()`.
 - **Mesas:** a ficha em mesa tem `campanha_id` e `campanha_dono`; o mestre lê o documento do próprio jogador, sem cópia.
-  Só nessas fichas o envio detecta conflito entre aparelhos. Mudança em `firestore.rules` só vale depois de publicada:
+  Só nessas fichas o envio detecta conflito entre aparelhos. O código de convite só muda junto com o convite, e a
+  retirada do jogador vai no mesmo lote. Mudança em `firestore.rules` só vale depois de publicada:
   ver [publicar-regras-firestore.md](publicar-regras-firestore.md).
 - **Nuvem:** `sync.js` mantém fila persistente (`dnd_sync_queue`), com retry
   (`MAX_TENTATIVAS = 3`, `RETRY_DELAY_MS = 5000`) e status

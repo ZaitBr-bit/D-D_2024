@@ -26,6 +26,10 @@ telas de mesa recusam com "A mesa recusou o acesso."
 1. Colar o conteúdo de `firestore.rules` no editor do console.
 2. Clicar em **Publicar**. A propagação pode levar alguns minutos.
 
+Quem já publicou as regras das mesas precisa publicar de novo para trocar o código e retirar
+jogador. As regras novas funcionam com o site anterior. Com as antigas, essas duas ações respondem
+"A mesa recusou o acesso.", e a retirada já terá tirado as fichas do jogador.
+
 ## Conferir a sincronização
 
 Com uma conta real, logo após publicar:

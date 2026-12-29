@@ -107,10 +107,10 @@ test('convite, entrada por código e por link, fichas na mesa, saída e exclusã
   const cartao = mestre.locator('.mesa-ficha[data-pid="tela-mago"]');
   await expect(cartao).toContainText('Elora');
   await expect(cartao).toContainText('Mago 3');
-  await expect(cartao).toContainText('PV 12/20 (+4 temp.)');
+  await expect(cartao).toContainText('PV 12 / 20 (+4 temp.)');
   await expect(cartao).toContainText('CA 12');
-  await expect(cartao).toContainText('1º: 4/4');
-  await expect(cartao).toContainText('2º: 2/2');
+  await expect(cartao).toContainText('1º 4/4');
+  await expect(cartao).toContainText('2º 2/2');
   await expect(cartao).toContainText('Concentração: Teia');
   await expect(cartao).toContainText('Caído');
   await expect(cartao).toContainText('Exaustão 2');
@@ -137,6 +137,8 @@ test('convite, entrada por código e por link, fichas na mesa, saída e exclusã
   await expect(outro.locator('.mesa-perfil[data-pid="tela-xss"]')).toContainText(XSS);
   await expect(outro.locator('[data-ficha-mesa-acao]')).toHaveCount(0);
   await expect(outro.locator('[data-mesa-acao="excluir"]')).toHaveCount(0);
+  await expect(outro.locator('#mesa-fichas-titulo')).toHaveText('Fichas na mesa (2)');
+  await expect(outro.locator('.mesa-secao [data-mesa-acao="colocar"], .mesa-secao [data-mesa-acao="criar"]')).toHaveCount(2);
   await semEstouro(mestre);
   await semEstouro(outro);
   for (const p of [mestre, jogador, outro]) expect(await p.evaluate(() => window.__xss)).toBeUndefined();
@@ -232,7 +234,7 @@ test('ficha inválida só no cartão dela, aviso sem rede e escutas encerradas n
   const ruim = mestre.locator('.mesa-ficha[data-pid="tela2-ruim"]');
   await expect(ruim).toContainText('A ficha tem dados inesperados.');
   await expect(ruim).toContainText('Borin');
-  await expect(mestre.locator('.mesa-ficha[data-pid="tela2-boa"]')).toContainText('PV 12/20');
+  await expect(mestre.locator('.mesa-ficha[data-pid="tela2-boa"]')).toContainText('PV 12 / 20');
 
   await mestre.context().setOffline(true);
   await expect(mestre.locator('.mesa-ficha[data-pid="tela2-boa"]')).toContainText('Sem confirmação do servidor');
@@ -412,4 +414,204 @@ test('sair e voltar durante a exclusão não deixa a tela presa em "Excluindo"',
   await expect(mestre.locator('#app-content')).toContainText('Mesa não encontrada');
   await expect(mestre.locator('#app-content')).not.toContainText('Excluindo a mesa');
   await fechar(mestre);
+});
+
+/** Mesa nova com as fichas dadas ([id, campos]) de um jogador; devolve as páginas e o uid dele. */
+async function mesaComFichas(browser, prefixo, fichas) {
+  const mestre = await abrirComo(browser, `${prefixo}-mestre@teste.dev`);
+  const jogador = await abrirComo(browser, `${prefixo}-jogador@teste.dev`);
+  const erros = [];
+  mestre.on('pageerror', (e) => erros.push(e.message));
+  const { cid, codigo } = await criarPelaTela(mestre, prefixo);
+  await entrarPorCodigo(jogador, codigo);
+  for (const [id, campos] of fichas) {
+    await semearPersonagem(jogador, campos, id);
+    await colocarPelaTela(jogador, id);
+  }
+  await expect(mestre.locator('.mesa-ficha [data-ficha-mesa-acao="ver"]')).toHaveCount(fichas.length);
+  return { mestre, jogador, erros, cid, uid: await uidDe(jogador) };
+}
+
+/** Cartão do mestre de uma ficha. */
+const cartaoDe = (page, pid) => page.locator(`.mesa-ficha[data-pid="${pid}"]`);
+
+/** Ficha sem concentração, condições nem espaços, com o PV cheio. */
+const SIMPLES = { nome: 'Borin', classe: 'Guerreiro', nivel: 3, atributos: ATRIBUTOS_REGRAS, pv_max: 30, pv_atual: 30 };
+
+test('cartões em grade: dois por linha em 820 px, um em 390 px, com os botões alinhados', async ({ browser }) => {
+  const { mestre, jogador, erros } = await mesaComFichas(browser, 'grade',
+    [['grade-mago', MAGO], ['grade-simples', { ...SIMPLES, nome: `Pip ${'P'.repeat(60)}` }]]);
+  /** Caixas dos dois cartões e dos botões de histórico. */
+  const medir = async () => Promise.all(['grade-mago', 'grade-simples'].map(async (pid) => ({
+    cartao: await cartaoDe(mestre, pid).boundingBox(),
+    botao: await cartaoDe(mestre, pid).locator('[data-ficha-mesa-acao="historico"]').boundingBox(),
+  })));
+
+  await mestre.setViewportSize({ width: 820, height: 900 });
+  let [a, b] = await medir();
+  expect(a.cartao.y).toBeCloseTo(b.cartao.y, 0);
+  expect(a.cartao.x).not.toBeCloseTo(b.cartao.x, 0);
+  expect(a.botao.y).toBeCloseTo(b.botao.y, 0);
+  await semEstouro(mestre);
+
+  await mestre.setViewportSize({ width: 390, height: 844 });
+  [a, b] = await medir();
+  expect(a.cartao.x).toBeCloseTo(b.cartao.x, 0);
+  expect(a.cartao.y).not.toBeCloseTo(b.cartao.y, 0);
+  await semEstouro(mestre);
+
+  await mestre.setViewportSize({ width: 320, height: 700 });
+  await semEstouro(mestre);
+  expect(erros, erros.join('; ')).toEqual([]);
+  await fechar(mestre, jogador);
+});
+
+test('cartão: título com a contagem, PV com barra, percepção passiva e só o que existe', async ({ browser }) => {
+  const { mestre, jogador, erros, cid, uid } = await mesaComFichas(browser, 'cartao',
+    [['cartao-mago', { ...MAGO, pericias_proficientes: ['Percepção'] }], ['cartao-simples', SIMPLES]]);
+  await expect(mestre.locator('#mesa-fichas-titulo')).toHaveText('Fichas na mesa (2)');
+  await expect(mestre.locator('.mesa-secao [data-mesa-acao="colocar"], .mesa-secao [data-mesa-acao="criar"]')).toHaveCount(2);
+
+  const mago = cartaoDe(mestre, 'cartao-mago');
+  await expect(mago).toContainText('PV 12 / 20 (+4 temp.)');
+  await expect(mago.locator('.mesa-ca')).toHaveText('CA 12');
+  await expect(mago.locator('.mesa-destaques > span'))
+    .toHaveText(['Concentração: Teia', 'Caído', 'Exaustão 2']);
+  await expect(mago.locator('.mesa-espacos')).toContainText('1º 4/4');
+
+  const simples = cartaoDe(mestre, 'cartao-simples');
+  await expect(simples.locator('.mesa-barra')).toHaveAttribute('aria-label', 'PV 30 de 30');
+  await expect(simples).not.toContainText(/Concentração|Condições|Espaços/);
+  await expect(simples.locator('.mesa-destaques, .mesa-espacos')).toHaveCount(0);
+  await expect(simples).not.toContainText('temp.');
+
+  const barra = mago.getByRole('img', { name: /^PV / });
+  for (const [atual, maximo, classe, largura] of [
+    [0, 20, 'baixo', 0], [5, 20, 'baixo', 25], [6, 20, 'meio', 30], [10, 20, 'meio', 50],
+    [11, 20, '', 55], [20, 20, '', 100], [50, 20, '', 100], [-3, 20, 'baixo', 0], [0, 0, '', 0],
+  ]) {
+    await gravarDoc(`users/${uid}/personagens/cartao-mago`, {
+      pv_atual: { integerValue: String(atual) }, pv_max: { integerValue: String(maximo) },
+    });
+    await expect(barra).toHaveAttribute('aria-label', `PV ${atual} de ${maximo}`);
+    await expect(barra).toHaveAttribute('class', classe ? `mesa-barra ${classe}` : 'mesa-barra');
+    await expect(barra.locator('i')).toHaveAttribute('style', `width: ${largura}%`);
+    await expect(mago.locator('.mesa-pv')).toContainText(`${atual} / ${maximo}`);
+    await expect(mago).not.toContainText(/NaN|Infinity/);
+  }
+
+  // A percepção passiva do cartão é a mesma que a ficha mostra.
+  const percepcao = (await mago.locator('.mesa-percepcao b').innerText()).trim();
+  await mago.locator('[data-ficha-mesa-acao="ver"]').click();
+  await expect(mestre).toHaveURL(new RegExp(`#mesaficha/${cid}/cartao-mago$`));
+  const sentido = mestre.frameLocator('iframe.ficha-leitura').locator('.print-sense-item', { hasText: 'Percepção' });
+  await expect(sentido.locator('.print-sense-value')).toHaveText(percepcao);
+  expect(percepcao).toBe('13');
+  expect(erros, erros.join('; ')).toEqual([]);
+  await fechar(mestre, jogador);
+});
+
+test('botões que apagam ficam afastados, com área de toque e confirmação', async ({ browser }) => {
+  const { mestre, jogador, erros } = await mesaComFichas(browser, 'perigo', [['perigo-mago', MAGO]]);
+  const cartao = cartaoDe(mestre, 'perigo-mago');
+  const historico = await cartao.locator('[data-ficha-mesa-acao="historico"]').boundingBox();
+  const remover = cartao.locator('[data-ficha-mesa-acao="remover"]');
+  await expect(remover).toHaveText('Remover');
+  const caixaRemover = await remover.boundingBox();
+  expect(caixaRemover.x).toBeGreaterThan(historico.x + historico.width + 16);
+  expect(caixaRemover.height).toBeGreaterThanOrEqual(44);
+  expect(caixaRemover.width).toBeGreaterThanOrEqual(44);
+  await remover.click();
+  await expect(mestre.locator('#btn-confirmar-remover')).toBeVisible();
+  await mestre.locator('#modal-acoes .btn-secondary').click();
+
+  const excluir = mestre.locator('[data-mesa-acao="excluir"]');
+  const sairam = await mestre.locator('details[data-details-id="mesa-sairam"]').boundingBox();
+  const caixaExcluir = await excluir.boundingBox();
+  expect(caixaExcluir.y).toBeGreaterThanOrEqual(sairam.y + sairam.height);
+  expect(caixaExcluir.height).toBeGreaterThanOrEqual(44);
+  expect(caixaExcluir.width).toBeGreaterThanOrEqual(44);
+  await excluir.click();
+  await expect(mestre.locator('#btn-confirmar-excluir-mesa')).toBeVisible();
+  await mestre.locator('#modal-acoes .btn-secondary').click();
+  expect(erros, erros.join('; ')).toEqual([]);
+  await fechar(mestre, jogador);
+});
+
+test('valores impossíveis de calcular viram "—" só no cartão deles', async ({ browser }) => {
+  const { mestre, jogador, erros, uid } = await mesaComFichas(browser, 'invalido',
+    [['invalido-ruim', MAGO], ['invalido-bom', SIMPLES]]);
+  // Sem Sabedoria nem Destreza e sem PV atual: passa na validação e não há o que calcular.
+  const resposta = await fetch(`${DOCUMENTOS}/users/${uid}/personagens/invalido-ruim?updateMask.fieldPaths=atributos&updateMask.fieldPaths=pv_atual`, {
+    method: 'PATCH', headers: { Authorization: 'Bearer owner' },
+    body: JSON.stringify({ fields: { atributos: { mapValue: { fields: {} } } } }),
+  });
+  expect(resposta.ok).toBe(true);
+
+  const ruim = cartaoDe(mestre, 'invalido-ruim');
+  await expect(ruim.locator('.mesa-percepcao b')).toHaveText('—');
+  await expect(ruim.locator('.mesa-pv')).toContainText('— / 20');
+  await expect(ruim.locator('.mesa-barra')).toHaveAttribute('aria-label', 'PV — de 20');
+  await expect(ruim.locator('.mesa-barra')).toHaveAttribute('class', 'mesa-barra');
+  await expect(ruim).not.toContainText(/NaN|undefined/);
+  const bom = cartaoDe(mestre, 'invalido-bom');
+  await expect(bom.locator('.mesa-percepcao b')).toHaveText('11');
+  await expect(bom.locator('.mesa-pv')).toContainText('30 / 30');
+  expect(erros, erros.join('; ')).toEqual([]);
+  await fechar(mestre, jogador);
+});
+
+/** Ficha e ação do botão com foco no cartão. */
+const focoNoCartao = (page) => page.evaluate(() => ({
+  pid: document.activeElement.closest('.mesa-ficha')?.dataset.pid,
+  acao: document.activeElement.dataset.fichaMesaAcao,
+}));
+
+test('atualização ao vivo não recria o cartão igual nem tira o foco, e os botões usam o nome atual', async ({ browser }) => {
+  const { mestre, jogador, erros, uid } = await mesaComFichas(browser, 'foco', [['foco-a', MAGO], ['foco-b', SIMPLES]]);
+  const [a, b] = [cartaoDe(mestre, 'foco-a'), cartaoDe(mestre, 'foco-b')];
+  const ordem = () => mestre.locator('.mesa-ficha').evaluateAll((els) => els.map((el) => el.dataset.pid));
+  /** Marca o nó do cartão, para saber depois se é o mesmo. */
+  const marcar = (cartao) => cartao.evaluate((el) => { el.marca = true; });
+  const marcado = (cartao) => cartao.evaluate((el) => el.marca === true);
+  /** Grava campos numa ficha do jogador. */
+  const mudar = (pid, fields) => gravarDoc(`users/${uid}/personagens/${pid}`, fields);
+  const pv = (valor) => ({ pv_atual: { integerValue: String(valor) } });
+  expect(await ordem()).toEqual(['foco-a', 'foco-b']);
+
+  // Outro cartão mudou: o focado continua sendo o mesmo nó, com o foco.
+  await marcar(b);
+  await b.locator('[data-ficha-mesa-acao="historico"]').focus();
+  await mudar('foco-a', pv(11));
+  await expect(a.locator('.mesa-pv')).toContainText('11 / 20');
+  expect(await focoNoCartao(mestre)).toEqual({ pid: 'foco-b', acao: 'historico' });
+  expect(await marcado(b)).toBe(true);
+
+  // O próprio cartão mudou: o foco volta à mesma ação.
+  await marcar(a);
+  await a.locator('[data-ficha-mesa-acao="remover"]').focus();
+  await mudar('foco-a', pv(10));
+  await expect(a.locator('.mesa-pv')).toContainText('10 / 20');
+  expect(await focoNoCartao(mestre)).toEqual({ pid: 'foco-a', acao: 'remover' });
+  expect(await marcado(a)).toBe(false);
+
+  // A ordem inverte: o cartão focado muda de lugar sem ser recriado.
+  await b.locator('[data-ficha-mesa-acao="historico"]').focus();
+  await mudar('foco-a', pv(20));
+  await expect.poll(ordem).toEqual(['foco-b', 'foco-a']);
+  expect(await focoNoCartao(mestre)).toEqual({ pid: 'foco-b', acao: 'historico' });
+  expect(await marcado(b)).toBe(true);
+
+  await mudar('foco-b', { nome: { stringValue: 'Borin Novo' } });
+  await expect(b.locator('.char-nome')).toHaveText('Borin Novo');
+  await b.locator('[data-ficha-mesa-acao="historico"]').click();
+  await expect(mestre.locator('#modal-titulo')).toHaveText('Histórico: Borin Novo');
+  await mestre.locator('[data-fechar-historico]').click();
+  await b.locator('[data-ficha-mesa-acao="remover"]').click();
+  await expect(mestre.locator('#modal-corpo')).toContainText('Borin Novo');
+  await mestre.locator('#modal-acoes .btn-secondary').click();
+  await b.locator('[data-ficha-mesa-acao="ver"]').click();
+  await expect(mestre).toHaveURL(/#mesaficha\/[^/]+\/foco-b$/);
+  expect(erros, erros.join('; ')).toEqual([]);
+  await fechar(mestre, jogador);
 });

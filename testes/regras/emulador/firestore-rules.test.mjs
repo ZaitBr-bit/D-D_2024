@@ -568,12 +568,92 @@ test('saída do jogador sem perfil gravado: desativa o vínculo e apaga o perfil
   await assertSucceeds(lote('ana', saida));
 });
 
-test('o código da mesa não muda, o que impede convites extras', async () => {
+// ---------- troca do código e retirada de jogador ----------
+
+// Operações da troca de código da mesa c1: campanha, convite novo e exclusão do antigo.
+const troca = (novo) => [
+  ['update', 'campanhas/c1', { codigo: novo }],
+  ['set', `convites/${novo}`, { campanha_id: 'c1', mestre_uid: 'mestre' }],
+  ['delete', 'convites/ABC234'],
+];
+
+test('troca de código: o código antigo deixa de valer e o novo passa a valer', async () => {
+  await assertSucceeds(lote('mestre', troca('GHJ456')));
+  await assertFails(gravar('zed', 'campanhas/c1/membros/zed', membro('zed', 'ABC234')));
+  await assertSucceeds(gravar('zed', 'campanhas/c1/membros/zed', membro('zed', 'GHJ456')));
+});
+
+test('retirada de jogador no mesmo lote da troca: o retirado perde a mesa, os outros não', async () => {
+  await assertSucceeds(ler('ana', 'campanhas/c1'));
+  await assertSucceeds(lote('mestre', [...troca('GHJ456'), ['delete', 'campanhas/c1/membros/ana']]));
+  await assertFails(ler('ana', 'campanhas/c1'));
+  await assertSucceeds(ler('bia', 'campanhas/c1'));
+});
+
+test('troca de código exige o convite novo e a exclusão do antigo no mesmo lote', async () => {
+  const [campanha, conviteNovo] = troca('GHJ456');
   await assertFails(alterar('mestre', 'campanhas/c1', { codigo: 'GHJ456' }));
+  await assertFails(lote('mestre', [campanha]));
+  await assertFails(lote('mestre', [campanha, conviteNovo]));
+});
+
+test('troca de código: convite novo de outra mesa ou código já em uso é negado', async () => {
+  const [campanha, , antigo] = troca('GHJ456');
   await assertFails(lote('mestre', [
-    ['update', 'campanhas/c1', { codigo: 'GHJ456' }],
-    ['set', 'convites/GHJ456', { campanha_id: 'c1', mestre_uid: 'mestre' }],
+    campanha, ['set', 'convites/GHJ456', { campanha_id: 'c2', mestre_uid: 'mestre' }], antigo,
   ]));
+  await assertFails(lote('mestre', troca('XYZ789')));
+  assert.equal((await ler('zed', 'convites/XYZ789')).data().campanha_id, 'c2');
+  // Convite já existente, sem `set` no lote: só a conferência de `codigoTrocado()` nega.
+  for (const dados of [{ campanha_id: 'c2', mestre_uid: 'mestre' }, { campanha_id: 'c1', mestre_uid: 'rui' }]) {
+    await semear([['convites/GHJ456', dados]]);
+    await assertFails(lote('mestre', [campanha, antigo]));
+  }
+});
+
+test('troca de código só aceita 6 caracteres do alfabeto de convite, em texto', async () => {
+  // Com o convite gravado no lote, só o formato do código impede a troca.
+  for (const codigo of ['abc123', 'GHJ45', 'GHJ4567', 'GHJ45O']) {
+    await assertFails(lote('mestre', troca(codigo)));
+  }
+  // Barra não forma id de convite.
+  await assertFails(lote('mestre', [['update', 'campanhas/c1', { codigo: 'GHJ/45' }], ['delete', 'convites/ABC234']]));
+  // Convite semeado: só o tipo do valor impede a troca para número.
+  await semear([['convites/234567', { campanha_id: 'c1', mestre_uid: 'mestre' }]]);
+  await assertFails(lote('mestre', [['update', 'campanhas/c1', { codigo: 234567 }], ['delete', 'convites/ABC234']]));
+});
+
+test('troca de código: jogador e mestre de outra mesa são negados', async () => {
+  await assertFails(lote('ana', troca('GHJ456')));
+  await assertFails(lote('rui', troca('GHJ456')));
+  // Com os dois convites do próprio usuário, a negativa vem só da regra da campanha.
+  const [, , antigo] = troca('GHJ456');
+  for (const uid of ['ana', 'rui']) {
+    await semear([
+      ['convites/GHJ456', { campanha_id: 'c1', mestre_uid: uid }],
+      ['convites/ABC234', { campanha_id: 'c1', mestre_uid: uid }],
+    ]);
+    await assertFails(lote(uid, [['update', 'campanhas/c1', { codigo: 'GHJ456' }], antigo]));
+  }
+});
+
+test('troca de código é negada com a mesa em exclusão ou marcada no mesmo update', async () => {
+  const [, conviteNovo, antigo] = troca('GHJ456');
+  await assertFails(lote('mestre', [
+    ['update', 'campanhas/c1', { codigo: 'GHJ456', excluindo: true }], conviteNovo, antigo,
+  ]));
+  await semear([['campanhas/c1', mesa('mestre', 'ABC234', { excluindo: true })]]);
+  await assertFails(lote('mestre', troca('GHJ456')));
+  // Com o convite semeado, a negativa vem da regra da campanha, não da criação do convite.
+  await semear([['convites/GHJ456', { campanha_id: 'c1', mestre_uid: 'mestre' }]]);
+  await assertFails(lote('mestre', [['update', 'campanhas/c1', { codigo: 'GHJ456' }], antigo]));
+});
+
+test('a própria inscrição é legível mesmo ausente; a de outro, não', async () => {
+  const propria = await assertSucceeds(ler('zed', 'campanhas/c1/membros/zed'));
+  assert.equal(propria.exists(), false);
+  await assertFails(ler('zed', 'campanhas/c1/membros/ana'));
+  await assertFails(ler(null, 'campanhas/c1/membros/ana'));
 });
 
 test('histórico exige `em` em texto não vazio', async () => {
