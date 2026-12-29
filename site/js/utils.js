@@ -1188,11 +1188,10 @@ export function ehHabilidadeAtiva(descricao, nome) {
     || _temCustoEmRecurso(d);
 }
 
-/** Gera UUID v4 simples */
+/** Gera um id aleatório no formato xxxx-xxxx-xxxx (hexadecimal), com o gerador criptográfico. */
 export function gerarId() {
-  return 'xxxx-xxxx-xxxx'.replace(/x/g, () =>
-    Math.floor(Math.random() * 16).toString(16)
-  );
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').match(/.{4}/g).join('-');
 }
 
 const _ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

@@ -18,7 +18,7 @@ const multiclasse = () => ({
 
 test('código gerado tem 6 caracteres do alfabeto, com a fonte injetada ou a padrão', () => {
   assert.equal(gerarCodigoConvite(() => 0), 'AAAAAA');
-  assert.equal(gerarCodigoConvite(() => 0.999999), '999999');
+  assert.equal(gerarCodigoConvite(() => 30), '999999');
   for (let i = 0; i < 50; i++) {
     const c = gerarCodigoConvite();
     assert.equal(c.length, 6);

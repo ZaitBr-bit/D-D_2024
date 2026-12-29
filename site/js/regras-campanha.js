@@ -15,13 +15,15 @@ const numero = (v) => ((typeof v === 'string' || typeof v === 'number') && Numbe
 // Devolve o valor se for um objeto comum; senão, um objeto vazio.
 const objeto = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 
-// Número aleatório em [0, 1) a partir do gerador criptográfico.
-const aleatorioSeguro = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+// Byte aleatório (0 a 255) do gerador criptográfico.
+const byteSeguro = () => crypto.getRandomValues(new Uint8Array(1))[0];
 
-/** Gera um código de convite; `aleatorio` devolve um número em [0, 1). */
-export function gerarCodigoConvite(aleatorio = aleatorioSeguro) {
-  return Array.from({ length: TAMANHO_CODIGO },
-    () => ALFABETO_CODIGO[Math.floor(aleatorio() * ALFABETO_CODIGO.length)]).join('');
+/** Gera um código de convite; `sortearByte` devolve um inteiro de 0 a 255. */
+export function gerarCodigoConvite(sortearByte = byteSeguro) {
+  let codigo = '';
+  // 5 bits dão 32 valores para 31 caracteres: o valor sem caractere é sorteado de novo, sem viés.
+  while (codigo.length < TAMANHO_CODIGO) codigo += ALFABETO_CODIGO[sortearByte() & 31] ?? '';
+  return codigo;
 }
 
 /** Põe o código digitado na forma canônica: maiúsculas, sem espaço nem hífen. */
