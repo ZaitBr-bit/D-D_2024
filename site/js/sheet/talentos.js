@@ -133,7 +133,9 @@ export async function abrirModalRecuperarDadivaEpica() {
 }
 
 // --- Talentos ---
-export function renderSecaoTalentos() {
+
+/** Grupo com uma linha por talento do personagem. */
+export function gruposDeTalentos() {
   if (!char.talentos) char.talentos = [];
   
   // Buscar descrições dos talentos no cache
@@ -144,156 +146,152 @@ export function renderSecaoTalentos() {
     });
   }
   
-  return `
-    <div class="card" id="card-talentos">
-      <div class="card-header">
-        <h2>Talentos</h2>
-        <button class="btn btn-sm btn-accent no-print" id="btn-add-talento">+ Talento</button>
-      </div>
-      ${char.talentos.map((t, tIdx) => {
-        const nome = typeof t === 'string' ? t : t.nome;
-        // Busca exata primeiro; se não encontrar, tenta pelo nome base (sem parênteses)
-        let talentoData = todosOsTalentos.find(td => td.nome === nome);
-        if (!talentoData) {
-          const nomeBase = nome.replace(/\s*\(.*\)$/, '').trim();
-          talentoData = todosOsTalentos.find(td => td.nome === nomeBase);
-        }
-        const descricao = talentoData?.descricao || '';
-        const beneficios = talentoData?.beneficios || [];
+  const vezes = {};
+  const linhas = char.talentos.map((t, tIdx) => {
+    const nome = typeof t === 'string' ? t : t.nome;
+    // O mesmo talento pode aparecer mais de uma vez: a ordem entre os iguais entra no id.
+    vezes[nome] = (vezes[nome] || 0) + 1;
+    // Busca exata primeiro; se não encontrar, tenta pelo nome base (sem parênteses)
+    let talentoData = todosOsTalentos.find(td => td.nome === nome);
+    if (!talentoData) {
+      const nomeBase = nome.replace(/\s*\(.*\)$/, '').trim();
+      talentoData = todosOsTalentos.find(td => td.nome === nomeBase);
+    }
+    const descricao = talentoData?.descricao || '';
+    const beneficios = talentoData?.beneficios || [];
 
-        // Informações de escolhas específicas do talento
-        // Entradas podem vir com sufixo de lista do antecedente, ex. "Iniciado em Magia (Clérigo)"
-        const _ehIM = (n) => n.replace(/\s*\(.*\)$/, '').trim() === 'Iniciado em Magia';
-        let infoEscolhas = '';
-        if (_ehIM(nome)) {
-          // Formato novo: array de instâncias
-          const instancias = char.iniciado_em_magia_instancias || [];
-          // Formato legado (pré-migração)
-          const legado = char.iniciado_em_magia?.lista ? [char.iniciado_em_magia] : [];
-          const todas = instancias.length > 0 ? instancias : legado;
-          // Cada entrada "Iniciado em Magia" em char.talentos corresponde a UMA instância,
-          // pela posição ordinal entre as entradas com esse nome (evita listar todas em cada uma)
-          const ordinal = char.talentos.slice(0, tIdx).filter(x => _ehIM(typeof x === 'string' ? x : x.nome || '')).length;
-          const im = todas[ordinal];
-          if (im) {
-            infoEscolhas = `<div class="info-box info" style="font-size:0.8rem;margin-top:6px">
-              <strong>Lista:</strong> ${escHtml(im.lista)} | <strong>Atributo:</strong> ${escHtml(ATRIBUTOS_NOMES[im.atributo] || im.atributo || '—')}
-              <br><strong>Truques:</strong> ${escHtml((im.truques || []).join(', ') || '—')}
-              <br><strong>Magia 1o Círculo:</strong> ${escHtml(im.magia || '—')}
-              <div class="no-print" style="margin-top:6px">
-                <button class="btn btn-sm btn-secondary" data-editar-im="${ordinal}">Substituir magia</button>
-              </div>
-            </div>`;
-          }
+    // Informações de escolhas específicas do talento
+    // Entradas podem vir com sufixo de lista do antecedente, ex. "Iniciado em Magia (Clérigo)"
+    const _ehIM = (n) => n.replace(/\s*\(.*\)$/, '').trim() === 'Iniciado em Magia';
+    let infoEscolhas = '';
+    if (_ehIM(nome)) {
+      // Formato novo: array de instâncias
+      const instancias = char.iniciado_em_magia_instancias || [];
+      // Formato legado (pré-migração)
+      const legado = char.iniciado_em_magia?.lista ? [char.iniciado_em_magia] : [];
+      const todas = instancias.length > 0 ? instancias : legado;
+      // Cada entrada "Iniciado em Magia" em char.talentos corresponde a UMA instância,
+      // pela posição ordinal entre as entradas com esse nome (evita listar todas em cada uma)
+      const ordinal = char.talentos.slice(0, tIdx).filter(x => _ehIM(typeof x === 'string' ? x : x.nome || '')).length;
+      const im = todas[ordinal];
+      if (im) {
+        infoEscolhas = `<div class="info-box info" style="font-size:0.8rem;margin-top:6px">
+          <strong>Lista:</strong> ${escHtml(im.lista)} | <strong>Atributo:</strong> ${escHtml(ATRIBUTOS_NOMES[im.atributo] || im.atributo || '—')}
+          <br><strong>Truques:</strong> ${escHtml((im.truques || []).join(', ') || '—')}
+          <br><strong>Magia 1o Círculo:</strong> ${escHtml(im.magia || '—')}
+          <div class="no-print" style="margin-top:6px">
+            <button class="btn btn-sm btn-secondary" data-editar-im="${ordinal}">Substituir magia</button>
+          </div>
+        </div>`;
+      }
+    }
+    if (nome === 'Adepto Elemental') {
+      // Formato novo: array de tipos
+      const tipos = char.adepto_elemental_tipos || [];
+      // Formato legado (pré-migração)
+      const legado = char.adepto_elemental_tipo ? [char.adepto_elemental_tipo] : [];
+      const todos = tipos.length > 0 ? tipos : legado;
+      if (todos.length > 0) {
+        infoEscolhas = `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Domínio Elemental:</strong> ${escHtml(todos.join(', '))}</div>`;
+      }
+    }
+    if (nome === 'Resiliente') {
+      const atributo = char.talentos_parametros?.resiliente?.atributo;
+      if (atributo) {
+        infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Salvaguarda:</strong> ${escHtml(ATRIBUTOS_NOMES[atributo] || atributo)}</div>`;
+      }
+    }
+    if (nome === 'Especialista em Perícia') {
+      const parametros = char.talentos_parametros?.especialista_pericia;
+      if (parametros) {
+        infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Proficiência:</strong> ${escHtml(parametros.proficiencia)} | <strong>Especialização:</strong> ${escHtml(parametros.expertise)}</div>`;
+      }
+    }
+    if (nome === 'Envenenador' || nome === 'Telecinético') {
+      const chave = nome === 'Envenenador' ? 'envenenador' : 'telecinetico';
+      const atributo = char.talentos_parametros?.[chave]?.atributo;
+      const cd = passivosTalentosCache?.cdTalentos?.[chave];
+      if (atributo) {
+        infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Atributo:</strong> ${escHtml(ATRIBUTOS_NOMES[atributo] || atributo)}${cd ? ` | <strong>CD:</strong> ${cd}` : ''}</div>`;
+      }
+    }
+    if (nome === 'Dádiva da Resistência à Energia') {
+      const energias = char.talentos_parametros?.dadiva_resistencia_energia || [];
+      if (energias.length > 0) {
+        infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Resistências:</strong> ${escHtml(energias.join(', '))}</div>`;
+      }
+    }
+    if (nome === 'Conjurador Ritualista' && char.recursos?.talentos?.conjurador_ritualista) {
+      const usado = char.recursos.talentos.conjurador_ritualista.ritual_rapido_usado;
+      infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Ritual Rápido:</strong> ${usado ? 'usado' : 'disponível'} <button class="btn btn-sm btn-secondary no-print" data-talento-recurso="ritual-rapido">${usado ? 'Restaurar' : 'Marcar uso'}</button></div>`;
+    }
+    if (nome === 'Dádiva da Recuperação' && char.recursos?.talentos?.dadiva_recuperacao) {
+      const recurso = char.recursos.talentos.dadiva_recuperacao;
+      infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Até a Morte:</strong> ${recurso.ate_a_morte_usado ? 'usado' : 'disponível'} <button class="btn btn-sm btn-secondary no-print" data-talento-recurso="recuperacao-ate-morte">${recurso.ate_a_morte_usado ? 'Restaurar' : 'Marcar uso'}</button><br><strong>Dados de Vitalidade:</strong> ${10 - (recurso.dados_vitalidade_gastos || 0)}/10 <button class="btn btn-sm btn-secondary no-print" data-talento-recurso="recuperacao-dado" ${(recurso.dados_vitalidade_gastos || 0) >= 10 ? 'disabled' : ''}>Gastar 1d10</button></div>`;
+    }
+    if (nome === 'Dádiva do Destino' && char.recursos?.talentos?.dadiva_destino) {
+      const usado = char.recursos.talentos.dadiva_destino.usado;
+      infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Aprimorar Destino:</strong> ${usado ? 'usado' : 'disponível'} <button class="btn btn-sm btn-secondary no-print" data-talento-recurso="dadiva-destino">${usado ? 'Restaurar' : 'Marcar uso'}</button></div>`;
+    }
+    if (nome === 'Dádiva da Proeza em Combate' && char.recursos?.talentos?.dadiva_proeza_combate) {
+      const usado = char.recursos.talentos.dadiva_proeza_combate.usado_no_turno;
+      infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Pontaria Inigualável:</strong> ${usado ? 'usada neste turno' : 'disponível'} <button class="btn btn-sm btn-secondary no-print" data-talento-recurso="dadiva-proeza">${usado ? 'Novo turno' : 'Marcar uso'}</button></div>`;
+    }
+    // Talentos com escolhas de proficiencias/ferramentas/instrumentos
+    if (['Habilidoso', 'Artifista', 'Músico'].includes(nome) && char.escolhas_talento) {
+      const entradas = [];
+      const ctxLabels = { antecedente: 'Antecedente', versatil: 'Versátil' };
+      for (const [ctx, escolhas] of Object.entries(char.escolhas_talento)) {
+        if (!Array.isArray(escolhas) || escolhas.length === 0) continue;
+        // Filtrar: contexto versatil pertence ao talento_versatil
+        if (ctx === 'versatil' && char.talento_versatil !== nome) continue;
+        // Contexto antecedente: sem como saber qual talento, mostra se o nome atual esta nos talentos
+        // e o talento_versatil nao e o mesmo (evita duplicar)
+        if (ctx === 'antecedente' && char.talento_versatil === nome) {
+          // So mostrar se Habilidoso aparece mais de 1 vez nos talentos
+          const count = char.talentos.filter(t => (typeof t === 'string' ? t : t.nome) === nome).length;
+          if (count <= 1) continue;
         }
-        if (nome === 'Adepto Elemental') {
-          // Formato novo: array de tipos
-          const tipos = char.adepto_elemental_tipos || [];
-          // Formato legado (pré-migração)
-          const legado = char.adepto_elemental_tipo ? [char.adepto_elemental_tipo] : [];
-          const todos = tipos.length > 0 ? tipos : legado;
-          if (todos.length > 0) {
-            infoEscolhas = `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Domínio Elemental:</strong> ${escHtml(todos.join(', '))}</div>`;
-          }
+        let label = ctxLabels[ctx] || ctx;
+        if (ctx.startsWith('levelup_')) {
+          label = `Nível ${ctx.replace('levelup_', '')}`;
         }
-        if (nome === 'Resiliente') {
-          const atributo = char.talentos_parametros?.resiliente?.atributo;
-          if (atributo) {
-            infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Salvaguarda:</strong> ${escHtml(ATRIBUTOS_NOMES[atributo] || atributo)}</div>`;
-          }
-        }
-        if (nome === 'Especialista em Perícia') {
-          const parametros = char.talentos_parametros?.especialista_pericia;
-          if (parametros) {
-            infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Proficiência:</strong> ${escHtml(parametros.proficiencia)} | <strong>Especialização:</strong> ${escHtml(parametros.expertise)}</div>`;
-          }
-        }
-        if (nome === 'Envenenador' || nome === 'Telecinético') {
-          const chave = nome === 'Envenenador' ? 'envenenador' : 'telecinetico';
-          const atributo = char.talentos_parametros?.[chave]?.atributo;
-          const cd = passivosTalentosCache?.cdTalentos?.[chave];
-          if (atributo) {
-            infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Atributo:</strong> ${escHtml(ATRIBUTOS_NOMES[atributo] || atributo)}${cd ? ` | <strong>CD:</strong> ${cd}` : ''}</div>`;
-          }
-        }
-        if (nome === 'Dádiva da Resistência à Energia') {
-          const energias = char.talentos_parametros?.dadiva_resistencia_energia || [];
-          if (energias.length > 0) {
-            infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Resistências:</strong> ${escHtml(energias.join(', '))}</div>`;
-          }
-        }
-        if (nome === 'Conjurador Ritualista' && char.recursos?.talentos?.conjurador_ritualista) {
-          const usado = char.recursos.talentos.conjurador_ritualista.ritual_rapido_usado;
-          infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Ritual Rápido:</strong> ${usado ? 'usado' : 'disponível'} <button class="btn btn-sm btn-secondary no-print" data-talento-recurso="ritual-rapido">${usado ? 'Restaurar' : 'Marcar uso'}</button></div>`;
-        }
-        if (nome === 'Dádiva da Recuperação' && char.recursos?.talentos?.dadiva_recuperacao) {
-          const recurso = char.recursos.talentos.dadiva_recuperacao;
-          infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Até a Morte:</strong> ${recurso.ate_a_morte_usado ? 'usado' : 'disponível'} <button class="btn btn-sm btn-secondary no-print" data-talento-recurso="recuperacao-ate-morte">${recurso.ate_a_morte_usado ? 'Restaurar' : 'Marcar uso'}</button><br><strong>Dados de Vitalidade:</strong> ${10 - (recurso.dados_vitalidade_gastos || 0)}/10 <button class="btn btn-sm btn-secondary no-print" data-talento-recurso="recuperacao-dado" ${(recurso.dados_vitalidade_gastos || 0) >= 10 ? 'disabled' : ''}>Gastar 1d10</button></div>`;
-        }
-        if (nome === 'Dádiva do Destino' && char.recursos?.talentos?.dadiva_destino) {
-          const usado = char.recursos.talentos.dadiva_destino.usado;
-          infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Aprimorar Destino:</strong> ${usado ? 'usado' : 'disponível'} <button class="btn btn-sm btn-secondary no-print" data-talento-recurso="dadiva-destino">${usado ? 'Restaurar' : 'Marcar uso'}</button></div>`;
-        }
-        if (nome === 'Dádiva da Proeza em Combate' && char.recursos?.talentos?.dadiva_proeza_combate) {
-          const usado = char.recursos.talentos.dadiva_proeza_combate.usado_no_turno;
-          infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Pontaria Inigualável:</strong> ${usado ? 'usada neste turno' : 'disponível'} <button class="btn btn-sm btn-secondary no-print" data-talento-recurso="dadiva-proeza">${usado ? 'Novo turno' : 'Marcar uso'}</button></div>`;
-        }
-        // Talentos com escolhas de proficiencias/ferramentas/instrumentos
-        if (['Habilidoso', 'Artifista', 'Músico'].includes(nome) && char.escolhas_talento) {
-          const entradas = [];
-          const ctxLabels = { antecedente: 'Antecedente', versatil: 'Versátil' };
-          for (const [ctx, escolhas] of Object.entries(char.escolhas_talento)) {
-            if (!Array.isArray(escolhas) || escolhas.length === 0) continue;
-            // Filtrar: contexto versatil pertence ao talento_versatil
-            if (ctx === 'versatil' && char.talento_versatil !== nome) continue;
-            // Contexto antecedente: sem como saber qual talento, mostra se o nome atual esta nos talentos
-            // e o talento_versatil nao e o mesmo (evita duplicar)
-            if (ctx === 'antecedente' && char.talento_versatil === nome) {
-              // So mostrar se Habilidoso aparece mais de 1 vez nos talentos
-              const count = char.talentos.filter(t => (typeof t === 'string' ? t : t.nome) === nome).length;
-              if (count <= 1) continue;
-            }
-            let label = ctxLabels[ctx] || ctx;
-            if (ctx.startsWith('levelup_')) {
-              label = `Nível ${ctx.replace('levelup_', '')}`;
-            }
-            entradas.push({ label, escolhas });
-          }
-          if (entradas.length > 0) {
-            const rotulo = nome === 'Artifista' ? 'Ferramentas' : nome === 'Músico' ? 'Instrumentos' : 'Proficiências';
-            infoEscolhas += entradas.map(e =>
-              `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>${escHtml(e.label)} — ${rotulo}:</strong> ${escHtml(e.escolhas.join(', '))}</div>`
-            ).join('');
-          }
-        }
-        
-        return `
-          <details style="margin-bottom:6px">
-            <summary style="font-weight:600;cursor:pointer;font-size:0.9rem;padding:6px 0;border-bottom:1px solid var(--border-light)">
-              ${escHtml(nome)}
-              ${talentoData?.categoria ? `<span class="badge badge-secondary" style="font-size:0.65rem;margin-left:4px">${talentoData.categoria}</span>` : ''}
-            </summary>
-            <div style="padding:6px 0 6px 16px;font-size:0.85rem">
-              ${descricao ? `<div class="md-content">${mdParaHtml(descricao)}</div>` : ''}
-              ${beneficios.length > 0 ? `
-                <div style="margin-top:6px">
-                  ${beneficios.map(b => `
-                    <div style="margin-bottom:4px">
-                      <strong>${b.nome}:</strong> ${mdParaHtml(b.descricao)}
-                    </div>
-                  `).join('')}
+        entradas.push({ label, escolhas });
+      }
+      if (entradas.length > 0) {
+        const rotulo = nome === 'Artifista' ? 'Ferramentas' : nome === 'Músico' ? 'Instrumentos' : 'Proficiências';
+        infoEscolhas += entradas.map(e =>
+          `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>${escHtml(e.label)} — ${rotulo}:</strong> ${escHtml(e.escolhas.join(', '))}</div>`
+        ).join('');
+      }
+    }
+    
+    return `
+      <details data-details-id="${escHtml(`traco-talento-${nome}-${vezes[nome]}`)}" style="margin-bottom:6px">
+        <summary style="font-weight:600;cursor:pointer;font-size:0.9rem;padding:6px 0;border-bottom:1px solid var(--border-light)">
+          ${escHtml(nome)}
+          ${talentoData?.categoria ? `<span class="badge badge-secondary" style="font-size:0.65rem;margin-left:4px">${talentoData.categoria}</span>` : ''}
+        </summary>
+        <div style="padding:6px 0 6px 16px;font-size:0.85rem">
+          ${descricao ? `<div class="md-content">${mdParaHtml(descricao)}</div>` : ''}
+          ${beneficios.length > 0 ? `
+            <div style="margin-top:6px">
+              ${beneficios.map(b => `
+                <div style="margin-bottom:4px">
+                  <strong>${b.nome}:</strong> ${mdParaHtml(b.descricao)}
                 </div>
-              ` : ''}
-              ${infoEscolhas}
-              ${typeof t === 'object' && t?.origem ? '' : `<div class="no-print" style="margin-top:6px">
-                <button class="btn btn-sm btn-danger" data-talento-acao="remover" data-talento-idx="${tIdx}" data-talento-nome="${escHtml(nome)}">Remover talento</button>
-              </div>`}
+              `).join('')}
             </div>
-          </details>
-        `;
-      }).join('')}
-    </div>
-  `;
+          ` : ''}
+          ${infoEscolhas}
+          ${typeof t === 'object' && t?.origem ? '' : `<div class="no-print" style="margin-top:6px">
+            <button class="btn btn-sm btn-danger" data-talento-acao="remover" data-talento-idx="${tIdx}" data-talento-nome="${escHtml(nome)}">Remover talento</button>
+          </div>`}
+        </div>
+      </details>
+    `;
+  });
+  return [{ id: 'tracos-talentos', titulo: 'Talentos', linhas }];
 }
 
 /**

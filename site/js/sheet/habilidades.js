@@ -5377,7 +5377,7 @@ export function renderFeatureItem(f, source, ctx) {
   // fique de fora (varios deles sao emitidos de dentro de strings com aspas
   // simples, onde `${...}` nao interpola). Ver carimbarClasse abaixo.
   return carimbarClasse(`
-    <details style="margin-bottom:6px">
+    <details data-details-id="${escHtml(`traco-${source}-${ctx.classe}-${f.nivel}-${f.nome}`)}" style="margin-bottom:6px">
       <summary style="font-weight:600;cursor:pointer;font-size:0.9rem;display:flex;align-items:center;flex-wrap:wrap;gap:2px">
         <span class="badge badge-secondary" style="margin-right:4px">Nv.${f.nivel}</span>
         ${f.nome}

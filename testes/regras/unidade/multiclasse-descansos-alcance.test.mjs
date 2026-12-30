@@ -256,9 +256,18 @@ const ALVOS = [
     // arquivo inteiro -- vai do recálculo de PV ao fim de renderFichaCompleta.
     ancoraInicio: '  // Recalcular PV max se necessário.',
     ancoraFimApos: 'setupEventosTruquesColapso();',
-    minimoLinhas: 200,
+    minimoLinhas: 100,
     ancorasCodigo: ['calcPVMulticlasse'],
     pisoPorClasse: 1,
+    excecoes: [],
+  },
+  {
+    nome: 'card Traços e talentos: Sortudo',
+    rel: 'site/js/sheet/card-tracos.js',
+    identificadores: ['char'],
+    minimoLinhas: 50,
+    ancorasCodigo: ['gruposDeCaracteristicas()'],
+    pisoPorClasse: 0,
     excecoes: [
       {
         linha: 'const total = bonusProficiencia(char.nivel);',

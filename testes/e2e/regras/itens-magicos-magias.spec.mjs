@@ -5,7 +5,7 @@
 // conjuração, CD "sua" e detalhe da magia.
 // ============================================================
 import { test, expect } from '@playwright/test';
-import { abrirFicha as abrirFichaBase, abrirMagiasDeItensSozinho, personagemSalvo, clicarBotaoFicha, marcarCondicao, assentar, ATRIBUTOS_REGRAS } from './helpers-regras.mjs';
+import { abrirFicha as abrirFichaBase, abrirMagiasDeItensSozinho, personagemSalvo, clicarBotaoFicha, marcarCondicao, assentar, ATRIBUTOS_REGRAS, removerItemPeloPopup } from './helpers-regras.mjs';
 
 /** Abre a ficha e deixa o bloco "Magias de Itens" (nasce fechado) abrir ao primeiro clique. */
 const abrirFicha = async (...args) => abrirMagiasDeItensSozinho(await abrirFichaBase(...args));
@@ -423,8 +423,7 @@ test('remover o item tira o bloco "Magias de Itens" sem recarregar a página', a
   const { page, erros } = await abrirFicha(context, GUERREIRO, 'regras-magias-itens-10');
   await adicionarItemMagico(page, 'Bolas de Fogo', 'Varinha de Bolas de Fogo');
   await expect(page.locator('.magias-de-itens')).toBeVisible();
-  await linhaDe(page, 'Varinha de Bolas de Fogo').locator('[data-sheet-rem-inv]').click();
-  await page.click('#btn-confirmar-rem-inv-sheet');
+  await removerItemPeloPopup(page, 'Varinha de Bolas de Fogo');
   await expect(page.locator('.magias-de-itens')).toHaveCount(0);
   expect((await personagemSalvo(page)).inventario.find((i) => i.nome.includes('Varinha de Bolas de Fogo'))).toBeUndefined();
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);

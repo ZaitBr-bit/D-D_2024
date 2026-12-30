@@ -5,24 +5,21 @@
 // dos demais modulos, e restaura o estado aberto/fechado dos <details>.
 // Extraido de site/js/pages/sheet.js sem alteracao de comportamento.
 // ============================================================
-import { ATRIBUTOS_KEYS, ATRIBUTOS_NOMES, ATRIBUTO_NOME_PARA_KEY, CLASSES_INFO, PERICIAS } from '../dados-classes.js';
 import { ligarSelosFonte } from '../fontes.js';
 import { _renderSyncIndicadorHtml } from '../pages/sheet.js';
-import { atributoDefinidoPorItem, atributoEfetivo, textosAtributoPorItem } from '../regras-atributos.js';
 import { magiasDeItens } from '../regras-magias-itens.js';
 import { conjuraPorAlgumaClasse } from '../regras-multiclasse-conjuracao.js';
 import { ordemDosBlocos, perfilDaFicha } from '../regras-ordem-ficha.js';
 import { possuiAlgumaMagia } from '../regras-origens-magia.js';
-import { ehProficienteEmSalvaguarda } from '../regras-salvaguardas.js';
-import { MODOS_ORDEM_PERICIAS, ORDEM_PERICIAS_PADRAO, ordenarPericias } from '../regras-ordem-pericias.js';
-import { bonusCancao, cancaoAtiva } from '../regras-lamina-cantante.js';
 import { resolverPassivosTalentos } from '../talentos-effects.js';
-import { bonusProficiencia, calcBonusPericia, calcCA, calcMod, calcPVMulticlasse, calcSalvaguarda, coletarCAsAlternativas, conjuracoesPorClasse, equipamentoDeCA, escHtml, escolherCAAlternativa, fmtMod, getDeslocamento, getTamanho } from '../utils.js';
+import { bonusProficiencia, calcCA, calcMod, calcPVMulticlasse, coletarCAsAlternativas, equipamentoDeCA, escHtml, escolherCAAlternativa, getDeslocamento, getTamanho } from '../utils.js';
 import { atualizarBarraFicha } from './barra-ficha.js';
+import { renderCardAtributos } from './card-atributos.js';
 import { renderCardCombate, setupEventosCardCombate } from './card-combate.js';
-import { renderCardProficiencias } from './card-proficiencias.js';
-import { renderSecaoCaracteristicas, renderSecaoSubclasse, renderSecaoTracosEspecie } from './caracteristicas.js';
-import { getEstadoFuria, setupEventosSubclasseBarbaro } from './classes/barbaro.js';
+import { renderCardPericias } from './card-pericias.js';
+import { renderCardTracos } from './card-tracos.js';
+import { acompanharLateral } from './colunas-ficha.js';
+import { setupEventosSubclasseBarbaro } from './classes/barbaro.js';
 import { setupEventosArtifice } from './classes/artifice.js';
 import { setupEventosCompanheirosArtifice } from './companheiros-artifice.js';
 import { renderSecaoEmCampo } from './em-campo.js';
@@ -32,23 +29,21 @@ import { renderSecaoLaminaCantante, setupEventosLaminaCantante } from './lamina-
 import { renderSecaoLaminaMaldita, setupEventosLaminaMaldita } from './lamina-maldita.js';
 import { renderSecaoFormaSelvagem, setupEventosFormaSelvagem } from './forma-selvagem.js';
 import { getEstadoRecursosGuardiao } from './classes/guardiao.js';
-import { getEstadoRecursosPaladino } from './classes/paladino.js';
 import { setupEventosDetalhesColapso, setupEventosTruquesColapso } from './colapso.js';
-import { calcVantagemDesvantagemPericia, calcVantagemDesvantagemSalvaguarda, forcaPrimordialAtiva, getAtaquesPorAcao, getDeslocamentoFinal, getModIniciativa, getTruquesExtraEstiloLuta, setupEventosVantagemDesvantagem } from './combate.js';
-import { renderBotoesEstados, renderSecaoCondicoes, renderSecaoDefesas, renderSecaoSentidos, setupEventosCondicoes, setupEventosDefesas } from './condicoes.js';
+import { getAtaquesPorAcao, getDeslocamentoFinal, getModIniciativa, getTruquesExtraEstiloLuta, setupEventosVantagemDesvantagem } from './combate.js';
+import { renderBotoesEstados, renderSecaoCondicoes, renderSecaoDefesas, setupEventosCondicoes, setupEventosDefesas } from './condicoes.js';
 import { renderSecaoDetalhes } from './detalhes.js';
 import { renderCartaoHistorico, setupEventosMesa } from './mesa.js';
 import { setupEventosEdicao } from './edicao.js';
-import { ATRIBUTO_ESTILO, char, containerRef, definirPassivosTalentos, especiesCache, marcaAjusteManual, passivosTalentosCache, salvar, seloEdicao } from './estado.js';
+import { char, containerRef, definirPassivosTalentos, especiesCache, passivosTalentosCache, salvar } from './estado.js';
 import { setupEventosHabilidades } from './habilidades.js';
 import { setupEventosDescanso, setupEventosHP, sincronizarBonusPvNiveis } from './hp-descanso.js';
-import { defesasDeItens } from '../regras-passivos-itens.js';
 import { getEstadoCarga, renderSecaoInventario, setupEventosInventarioSheet } from './inventario.js';
 import { renderSecaoMagias, setupEventosEspacosMagia } from './magias.js';
 import { renderSecaoAtaques, setupEventosAtaques } from './ataques.js';
 import { migrarMulticlasse } from './migracoes.js';
 import { montarRecursosClasse, renderCardRecursosClasse, renderFaixaRecursosMagias, setupEventosRecursosClasse } from './recursos-classe.js';
-import { abrirModalRecuperarDadivaEpica, precisaRecuperarDadivaEpica, renderSecaoTalentos } from './talentos.js';
+import { abrirModalRecuperarDadivaEpica, precisaRecuperarDadivaEpica } from './talentos.js';
 
 /** Salva o estado open/closed de todos os <details> no container */
 function salvarEstadoDetails() {
@@ -129,17 +124,6 @@ export function renderFichaCompleta() {
   definirPassivosTalentos(resolverPassivosTalentos(char));
 
   const estadoDetails = salvarEstadoDetails();
-  // `info` ainda alimenta o destaque do atributo primário/de conjuração
-  // na grade de atributos e o gate
-  // que decide se a seção de Magias aparece (`info.conjurador`). A caixa
-  // "Dados de Vida" parou de lê-la na Tarefa 3 (sub-projeto 3e); o
-  // recálculo de PV (fallback quando pv_max <= 0, logo abaixo) parou de
-  // lê-la na Tarefa 4, que passou a usar calcPVMulticlasse (soma o dado
-  // de vida de CADA classe) em vez do dado da classe INICIAL sozinho --
-  // Ruling 2 da Tarefa 3: não remova esta declaração só porque um
-  // consumidor saiu dela; só a Tarefa 11, que vê o arquivo inteiro já
-  // convertido, decide entre remover e declarar exceção.
-  const info = CLASSES_INFO[char.classe] || {};
   const prof = bonusProficiencia(char.nivel);
   const ca = calcCA(char, passivosTalentosCache);
   // CA alternativa: as candidatas e a ativa, para o seletor da caixa de CA.
@@ -226,6 +210,8 @@ export function renderFichaCompleta() {
 
   const container = containerRef;
   container.innerHTML = `
+    <div class="ficha-colunas">
+    <div class="ficha-turno">
     ${renderSecaoFormaSelvagem()}
 
     ${precisaRecuperarDadivaEpica() ? `
@@ -253,220 +239,19 @@ export function renderFichaCompleta() {
 
     <!-- Blocos do turno, na ordem do perfil -->
     ${ordemDosBlocos(perfilDaFicha(char)).map((chave) => blocosDoTurno[chave]).join('')}
-
-    <!-- Atributos -->
-    <div class="card">
-      <div class="card-header"><h2>Atributos</h2></div>
-      <div class="atributos-grid">
-        ${ATRIBUTOS_KEYS.map(key => {
-          const nome = ATRIBUTOS_NOMES[key];
-          const val = atributoEfetivo(char, key);
-          const mod = calcMod(val);
-          // Marca o valor-base quando um item sintonizado define o atributo.
-          const porItem = atributoDefinidoPorItem(char, key);
-          const textosItem = porItem ? textosAtributoPorItem(porItem) : null;
-          const marcaItem = porItem
-            ? `<div class="atributo-por-item" data-atributo-item="${key}" title="${escHtml(textosItem.titulo)}" style="font-size:0.6rem;color:var(--text-muted)">${escHtml(textosItem.rotulo)}</div>`
-            : '';
-          const isPrimario = info.atributo_primario?.includes(nome);
-          // O selo 🔮 vale para o atributo de conjuração de QUALQUER classe
-          // do personagem (livro:2075), não só o da inicial: num Clérigo/Mago
-          // Sabedoria e Inteligência recebem o selo. Antes lia `info`, o
-          // espelho, e um Bárbaro/Mago não marcava atributo nenhum.
-          // A chamada por atributo (6 por render, cada uma varrendo no
-          // máximo 3 classes) sai mais barata que carregar a lista por fora
-          // do map e é a mudança de menor superfície.
-          const isConjuracao = conjuracoesPorClasse(char).some(c => c.atributo === nome);
-          const attrStyle = ATRIBUTO_ESTILO[key] || {};
-          return `
-            <div class="atributo-box ${isPrimario ? 'destaque' : ''}" style="border-color:${attrStyle.cor || 'var(--border)'}">
-              <div class="atributo-nome" style="color:${attrStyle.cor || 'var(--text-muted)'}">${attrStyle.emoji || ''} ${nome}${seloEdicao(`atributos.${key}`)}</div>
-              <div class="atributo-mod" style="color:${attrStyle.cor || 'var(--primary)'}">${fmtMod(mod)}</div>
-              <div class="atributo-valor">${val}</div>
-              ${marcaItem}
-              ${marcaAjusteManual(key)}
-              ${isConjuracao ? '<div style="font-size:0.6rem;font-weight:700;color:var(--accent);margin-top:2px">🔮 Conjuração</div>' : ''}
-            </div>`;
-        }).join('')}
-      </div>
     </div>
 
-    <!-- Salvaguardas -->
-    <div class="card">
-      <div class="card-header"><h2>Salvaguardas</h2></div>
-      ${char.especie === 'Pequenino' ? '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px"><span class="badge" style="font-size:0.7rem;padding:3px 8px;background:var(--success);color:#fff" title="Ao tirar 1 natural em qualquer d20, re-jogue e use o novo resultado.">Sorte: Re-roll nat 1</span></div>' : ''}
-      ${(() => {
-        // Calcular imunidades a condições para exibir na seção
-        const _imunidades = [];
-        const _ef = getEstadoFuria();
-        if (_ef?.ativa && _ef?.furiaIrracional) {
-          _imunidades.push({ condicao: 'Amedrontado', fonte: 'Furia Irracional' });
-          _imunidades.push({ condicao: 'Enfeitiçado', fonte: 'Furia Irracional' });
-        }
-        const _ep = getEstadoRecursosPaladino();
-        if (_ep?.auraCoragemAtiva) {
-          if (!_imunidades.find(i => i.condicao === 'Amedrontado')) {
-            _imunidades.push({ condicao: 'Amedrontado', fonte: 'Aura de Coragem' });
-          }
-        }
-        if (_ep?.auraDevocaoAtiva) {
-          if (!_imunidades.find(i => i.condicao === 'Enfeitiçado')) {
-            _imunidades.push({ condicao: 'Enfeitiçado', fonte: 'Aura de Devoção' });
-          }
-        }
-        // Imunidades a condição de itens mágicos ativos (4C).
-        for (const i of defesasDeItens(char).imunidadesCondicao) {
-          if (!_imunidades.find(x => x.condicao === i.condicao)) _imunidades.push({ condicao: i.condicao, fonte: i.origem });
-        }
-        return _imunidades.length > 0 ? `
-          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">
-            ${_imunidades.map(i => `<span class="badge" style="font-size:0.65rem;padding:2px 6px;background:var(--success);color:#fff" title="${escHtml(i.fonte)}">Imune: ${escHtml(i.condicao)} (${escHtml(i.fonte)})</span>`).join('')}
-          </div>` : '';
-      })()}
-      <div class="salvaguardas-grid">
-        ${ATRIBUTOS_KEYS.map(key => {
-          const nome = ATRIBUTOS_NOMES[key];
-          // Quem é proficiente em salvaguarda mora em regras-salvaguardas.js.
-          // Aqui se lia "char.salvaguardas_proficientes" direto, e por isso a
-          // proficiência que Sobrevivente Disciplinado concede no nível 14 --
-          // exibida como texto 250 linhas acima, em ficha.js:480 -- nunca
-          // marcava salvaguarda nenhuma (issue #21).
-          const proficiente = ehProficienteEmSalvaguarda(char, nome);
-          const bonus = calcSalvaguarda(char, key);
+    <div class="ficha-lateral">
+    <!-- Atributos e salvaguardas -->
+    ${renderCardAtributos()}
 
-          const vd = calcVantagemDesvantagemSalvaguarda(nome);
-          const temVant = vd.vantagens.length > 0;
-          const temDesv = vd.desvantagens.length > 0;
-          let indicadorSalv = '';
-          if (vd.falhaAutomatica) {
-            indicadorSalv = `<span class="pericia-vd-badge falha-automatica" data-vd-info="Falha automática: ${vd.fontesFalha.map(escHtml).join(', ')}">F</span>`;
-          } else if (temVant && temDesv) {
-            indicadorSalv = `<span class="pericia-vd-badge neutro" data-vd-info="Vantagem (${vd.vantagens.map(escHtml).join(', ')}) e Desvantagem (${vd.desvantagens.map(escHtml).join(', ')}) se anulam">—</span>`;
-          } else if (temVant) {
-            indicadorSalv = `<span class="pericia-vd-badge vantagem" data-vd-info="Vantagem: ${vd.vantagens.map(escHtml).join(', ')}">V</span>`;
-          } else if (temDesv) {
-            indicadorSalv = `<span class="pericia-vd-badge desvantagem" data-vd-info="Desvantagem: ${vd.desvantagens.map(escHtml).join(', ')}">D</span>`;
-          }
-          // Vantagem condicional de item (4C): selo informativo, fora do cálculo de V/D.
-          if (vd.notas?.length) {
-            indicadorSalv += `<span class="pericia-vd-badge vantagem-nota" data-vd-info="${vd.notas.map(escHtml).join('; ')}">V*</span>`;
-          }
-          // Canção da Lâmina: + Int nas salvaguardas de Constituição para manter Concentração.
-          // Magia Persistente numa magia de Concentração: Vantagem para manter a Concentração (#157).
-          const persistente = key === 'constituicao'
-            && (char.efeitos_magicos || []).find(e => e?.metamagia_persistente && e.concentracao);
-          if (persistente) {
-            indicadorSalv += `<span class="pericia-vd-badge vantagem-nota" data-vd-info="Magia Persistente (${escHtml(persistente.nome)}): Vantagem para manter a Concentração">V*</span>`;
-          }
-          if (key === 'constituicao' && cancaoAtiva(char)) {
-            indicadorSalv += `<span class="pericia-vd-badge vantagem-nota" data-vd-info="Canção da Lâmina: +${bonusCancao(char)} para manter a Concentração">+${bonusCancao(char)}C</span>`;
-          }
-          return `
-            <div class="salva-item ${proficiente ? 'proficiente' : ''}">
-              <div class="pericia-prof ${proficiente ? 'ativo' : ''}"></div>
-              <span class="pericia-bonus">${fmtMod(bonus)}</span>
-              <span class="pericia-nome" style="flex:1">${nome}</span>
-              ${indicadorSalv}
-            </div>`;
-        }).join('')}
-      </div>
+    <!-- Perícias, com a linha de Passivas -->
+    ${renderCardPericias()}
     </div>
 
-    <!-- Sentidos Passivos -->
-    ${renderSecaoSentidos()}
-
-    <!-- Pericias em ordem customizada: quadro recolhível, nasce aberto (pedido do dono) -->
-    <div class="card" id="card-pericias">
-      <details class="card-recolhivel" data-details-id="pericias" open>
-      <summary class="card-header card-recolhivel-titulo"><h2>Perícias</h2><span class="card-recolhivel-chevron no-print">&#9660;</span></summary>
-      <div class="no-print" style="display:flex;justify-content:flex-end;margin-bottom:6px">
-        <label>Ordem
-          <select id="sel-ordem-pericias" class="form-input" data-ordem-pericias style="width:auto;padding:2px 4px;font-size:0.75rem">
-            ${(() => {
-              const efetivo = MODOS_ORDEM_PERICIAS.some(m => m.valor === char.ordem_pericias) ? char.ordem_pericias : 'padrao';
-              return MODOS_ORDEM_PERICIAS.map(m => `<option value="${m.valor}"${m.valor === efetivo ? ' selected' : ''}>${m.rotulo}</option>`).join('');
-            })()}
-          </select>
-        </label>
-      </div>
-      <div class="pericias-lista-custom">
-        ${(() => {
-          // Bônus calculado uma vez por perícia; o mesmo valor ordena e é exibido
-          const lista = ORDEM_PERICIAS_PADRAO.map(nome => {
-            const p = PERICIAS.find(x => x.nome === nome);
-            if (!p) return null;
-            const bonus = calcBonusPericia(char, p.nome, {
-              emFuria: !!getEstadoFuria()?.ativa,
-              forcaPrimordialAtiva: forcaPrimordialAtiva()
-            });
-            return { nome: p.nome, atributo: p.atributo, bonus };
-          }).filter(Boolean);
-          return ordenarPericias(lista, char.ordem_pericias).map(({ nome, bonus }) => {
-            const p = PERICIAS.find(x => x.nome === nome);
-            const key = ATRIBUTO_NOME_PARA_KEY[p.atributo];
-            const estilo = ATRIBUTO_ESTILO[key] || {};
-            const proficiente = (char.pericias_proficientes || []).includes(p.nome);
-            const expertise = (char.pericias_expertise || []).includes(p.nome);
-            const vd = calcVantagemDesvantagemPericia(p.nome);
-            const temVant = vd.vantagens.length > 0;
-            const temDesv = vd.desvantagens.length > 0;
-            let indicador = '';
-            if (temVant && temDesv) {
-              indicador = `<span class="pericia-vd-badge neutro" data-vd-info="Vantagem (${vd.vantagens.map(escHtml).join(', ')}) e Desvantagem (${vd.desvantagens.map(escHtml).join(', ')}) se anulam">—</span>`;
-            } else if (temVant) {
-              indicador = `<span class="pericia-vd-badge vantagem" data-vd-info="Vantagem: ${vd.vantagens.map(escHtml).join(', ')}">V</span>`;
-            } else if (temDesv) {
-              indicador = `<span class="pericia-vd-badge desvantagem" data-vd-info="Desvantagem: ${vd.desvantagens.map(escHtml).join(', ')}">D</span>`;
-            }
-            // Vantagem condicional de item (4C): selo informativo, fora do cálculo de V/D.
-            if (vd.notas?.length) {
-              indicador += `<span class="pericia-vd-badge vantagem-nota" data-vd-info="${vd.notas.map(escHtml).join('; ')}">V*</span>`;
-            }
-            return `
-            <div class="pericia-item" style="border-left:3px solid ${estilo.cor || 'var(--border)'}">
-              <div class="pericia-prof ${proficiente ? (expertise ? 'expertise' : 'ativo') : ''}"></div>
-              <span class="pericia-bonus">${fmtMod(bonus)}</span>
-              <span class="pericia-nome">${p.nome}</span>
-              <span class="pericia-atributo-tag" style="color:${estilo.cor || 'var(--text-muted)'}">${p.atributo.substring(0,3).toUpperCase()}</span>
-              ${indicador}
-            </div>`;
-          }).join('');
-        })()}
-      </div>
-      </details>
-    </div>
-
-    <!-- Talentos -->
-    ${renderSecaoTalentos()}
-
-    <!-- Sortudo: Pontos de Sorte -->
-    ${passivosTalentosCache?.flags?.sortudo ? (() => {
-      if (!char.recursos) char.recursos = {};
-      if (!char.recursos.sortudo) char.recursos.sortudo = { pontos_gastos: 0 };
-      const total = bonusProficiencia(char.nivel);
-      const disponiveis = Math.max(0, total - (char.recursos.sortudo.pontos_gastos || 0));
-      return `
-    <div class="card" style="border-left:3px solid var(--accent)">
-      <div class="card-header" style="padding-bottom:4px"><h2 style="font-size:0.95rem">Sortudo — Pontos de Sorte</h2></div>
-      <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:6px">${disponiveis}/${total} disponível(is) · Recarrega no Descanso Longo</div>
-      <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn btn-sm btn-primary" data-sortudo-acao="vantagem" ${disponiveis <= 0 ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Gastar: Vantagem</button>
-        <button class="btn btn-sm btn-secondary" data-sortudo-acao="desvantagem" ${disponiveis <= 0 ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Gastar: Desvantagem (reação)</button>
-      </div>
-    </div>`;
-    })() : ''}
-
-    <!-- Características de Classe -->
-    ${renderSecaoCaracteristicas()}
-
-    <!-- Características de Subclasse -->
-    ${renderSecaoSubclasse()}
-
-    <!-- Traços da Espécie/Raça -->
-    ${renderSecaoTracosEspecie()}
-
-    <!-- Proficiências de armas e armaduras -->
-    ${renderCardProficiencias()}
+    <div class="ficha-resto">
+    <!-- Traços e talentos -->
+    ${renderCardTracos()}
 
     <!-- Inventário -->
     ${renderSecaoInventario()}
@@ -481,6 +266,8 @@ export function renderFichaCompleta() {
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <button class="btn btn-danger btn-sm" id="btn-excluir-char">Excluir Personagem</button>
       </div>
+    </div>
+    </div>
     </div>
   `;
 
@@ -521,6 +308,8 @@ export function renderFichaCompleta() {
     id: char.id, nome: char.nome, ca, pvAtual: char.pv_atual,
     pvMax: char.pv_max_override || char.pv_max, pvTemp: char.pv_temporario,
   });
+  // Depois da barra: a medida usa a faixa de atalhos.
+  acompanharLateral();
 }
 
 // Grava a ordem escolhida no select de Perícias e redesenha a ficha.

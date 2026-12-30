@@ -14,7 +14,7 @@ const GUERREIRO_5 = {
 };
 
 function salvaItemForca(page) {
-  return page.locator('.salva-item', { hasText: 'Força' });
+  return page.locator('[data-atributo="forca"] .salva-item');
 }
 
 test('Paralisado marcado no gerenciador de condições mostra "Falha automática" na salvaguarda de Força', async ({ context }) => {

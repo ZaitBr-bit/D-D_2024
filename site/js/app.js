@@ -8,6 +8,7 @@ import { sincronizarAoVoltar, redesenharTelaAtual } from './conta.js';
 import { renderCreator } from './pages/creator.js';
 import { renderSheet } from './pages/sheet.js';
 import { limparBarraFicha } from './sheet/barra-ficha.js';
+import { soltarLateral } from './sheet/colunas-ficha.js';
 import { renderCompartilhada, encerrarCompartilhada } from './pages/compartilhada.js';
 import { inicializarSync } from './sync.js';
 import { onAuthChange } from './auth.js';
@@ -171,6 +172,7 @@ function processarRota() {
   encerrarEscutas();
   encerrarCompartilhada();
   limparBarraFicha(); // também esvazia #header-acoes
+  soltarLateral();
   btnVoltar.style.display = pagina === 'home' ? 'none' : 'block';
 
   // Botão de notas de versão: só na tela inicial. #header-acoes é

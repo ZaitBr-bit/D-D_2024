@@ -41,6 +41,14 @@ export const NOTAS_VERSAO = [
           'CD e ataque mágico de cada classe ficam no topo do card Magias.',
           'Espaços de magia em duas colunas, do menor círculo para o maior, com o '
             + 'Pacto logo abaixo do seu círculo.',
+          'No computador, a ficha usa duas colunas, com atributos e perícias sempre à '
+            + 'direita.',
+          'Salvaguardas dentro da caixa de cada atributo, e sentidos passivos no título '
+            + 'de Perícias.',
+          'Traços e talentos em um card só: o que tem uso para gastar fica à vista, e o '
+            + 'resto em grupos por origem.',
+          'Inventário em linhas compactas. Toque no item para remover ou mover para '
+            + 'outro espaço.',
           'O seletor de dano, cura, PV Temporário e PV Máximo rola até 1000.',
         ],
       },

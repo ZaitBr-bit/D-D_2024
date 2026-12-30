@@ -3,7 +3,7 @@
 // passo de espécie e escolhas de perícia e ferramenta de Projeto Especializado.
 // ============================================================
 import { test, expect } from '@playwright/test';
-import { ATRIBUTOS_REGRAS, abrirSite, abrirFicha, abrirIdentidade, marcarCondicao, assentar, confirmarModal, satisfazerPasso, personagemEmCriacao, textoDefesas } from './helpers-regras.mjs';
+import { ATRIBUTOS_REGRAS, abrirSite, abrirFicha, abrirIdentidade, abrirGruposTracos, marcarCondicao, assentar, confirmarModal, satisfazerPasso, personagemEmCriacao, textoDefesas } from './helpers-regras.mjs';
 
 /** Leva o criador até o passo de Espécie escolhendo Guerreiro (mesma semente de renascido.spec.mjs). */
 async function irAtePassoEspecie(page) {
@@ -87,6 +87,7 @@ test('ficha: Warforged mostra chip, escolhas, CA +1, resistência a Venenoso e V
 
   await expect(page.locator('#app-content .selo-fonte[data-fonte="eberron"]').first()).toBeVisible();
 
+  await abrirGruposTracos(page);
   await page.locator('summary', { hasText: 'Projeto Especializado' }).click();
   await expect(page.locator('text=Perícia escolhida: História')).toBeVisible();
   await expect(page.locator('text=Ferramenta escolhida: Ferramentas de Ladrão')).toBeVisible();
@@ -95,7 +96,7 @@ test('ficha: Warforged mostra chip, escolhas, CA +1, resistência a Venenoso e V
   await expect.poll(() => textoDefesas(page)).toMatch(/Resistencias:\s*Venenoso/);
 
   await marcarCondicao(page, 'Envenenado');
-  const selo = page.locator('.salva-item', { hasText: 'Constituição' }).locator('.pericia-vd-badge.vantagem');
+  const selo = page.locator('[data-atributo="constituicao"] .salva-item').locator('.pericia-vd-badge.vantagem');
   await expect(selo).toHaveText('V');
   await expect(selo).toHaveAttribute('data-vd-info', /Resiliência de Construto/);
   expect(erros, erros.join('; ')).toEqual([]);

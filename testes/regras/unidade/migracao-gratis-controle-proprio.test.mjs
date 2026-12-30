@@ -47,7 +47,7 @@ async function renderizarCaracteristica(classe, nivel, nomeFeature, subclasse = 
   // Ilusionista (mesmo nome, entradas diferentes) -- buscar na classe
   // primeiro pegaria a errada (sem o `ctx.subclasse` que a flag `ehXxx`
   // exige) sempre que houver essa duplicata, mascarando o botão dedicado
-  // real. `renderSecaoCaracteristicas` (sheet/caracteristicas.js) resolve
+  // real. `gruposDeCaracteristicas` (sheet/caracteristicas.js) resolve
   // essa mesma ambiguidade priorizando a subclasse; este helper replica.
   const classeData = await db.getClasse(classe);
   let feat, source;

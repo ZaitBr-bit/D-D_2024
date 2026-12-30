@@ -8,7 +8,7 @@
 // Um gatilho de tela novo so esta entregue com um spec que clica nele.
 // ============================================================
 import { test, expect } from '@playwright/test';
-import { abrirFicha, assentar, ATRIBUTOS_REGRAS } from './helpers-regras.mjs';
+import { abrirFicha, assentar, ATRIBUTOS_REGRAS, removerItemPeloPopup } from './helpers-regras.mjs';
 
 /** Personagem com quatro itens que pedem sintonizacao, `marcados` ja ligados. */
 function comQuatroItens(marcados) {
@@ -89,8 +89,8 @@ test('remover um item sintonizado atualiza o contador do cabecalho', async ({ co
   await expect(page.getByText('Sintonizados:')).toContainText('3');
 
   // Remover o primeiro item (sintonizado) do inventario.
-  await page.locator('[data-sheet-rem-inv]').first().click();
-  await page.locator('#btn-confirmar-rem-inv-sheet').click();
+  const primeiro = (await page.locator('.inv-item[data-idx] .inv-item-nome').first().innerText()).trim();
+  await removerItemPeloPopup(page, primeiro);
   await assentar(page).catch(() => {});
 
   await expect(page.getByText('Sintonizados:')).toContainText('2');

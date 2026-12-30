@@ -48,7 +48,7 @@ test('calcSalvaguarda sem item: modificador + proficiência quando proficiente',
 });
 
 test('ficha, impressão e PDF calculam a salvaguarda pela mesma função', () => {
-  for (const arq of ['site/js/sheet/ficha.js', 'site/js/sheet/impressao.js', 'site/js/sheet/pdf.js']) {
+  for (const arq of ['site/js/sheet/card-atributos.js', 'site/js/sheet/impressao.js', 'site/js/sheet/pdf.js']) {
     const fonte = readFileSync(resolve(RAIZ, arq), 'utf-8');
     assert.ok(fonte.includes('calcSalvaguarda('), `${arq} não usa calcSalvaguarda`);
   }

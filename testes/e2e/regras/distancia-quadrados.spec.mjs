@@ -14,11 +14,11 @@ test('Deslocamento da ficha mostra os quadrados e mantém os metros', async ({ c
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
 
-test('Visão no Escuro de 18 m aparece como 18 m (12 q) em Sentidos Passivos', async ({ context }) => {
+test('Visão no Escuro de 18 m aparece como 18 m (12 q) nas Passivas', async ({ context }) => {
   const { page, erros } = await abrirFicha(context,
     { classe: 'Guerreiro', especie: 'Elfo', nivel: 1, atributos: { ...ATRIBUTOS_REGRAS } }, 'quadrados-visao');
   await assentar(page).catch(() => {});
-  const item = page.locator('.salva-item', { hasText: 'Visão no Escuro' });
+  const item = page.locator('.sentido-item', { hasText: 'Visão no Escuro' });
   await expect(item).toContainText('18 m (12 q)');
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });

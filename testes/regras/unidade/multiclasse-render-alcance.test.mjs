@@ -95,13 +95,10 @@
 // `renderFeatureItem` e chamado direto, sobre o SUPERCONJUNTO de
 // caracteristicas da classe ate `ctx.nivelClasse` (as de classe com
 // source='classe' e as da subclasse escolhida com source='subclasse'), e
-// nao pela casca `renderSecaoCaracteristicas()`. Duas razoes: (1) o titulo
-// do card muda de "Caracteristicas de Classe" para "... -- C N" conforme o
-// personagem tenha uma ou duas classes, o que poluiria o eixo 2 com uma
-// diferenca que nao e defeito; (2) o superconjunto renderiza tambem as
-// caracteristicas que a casca filtra por pertencerem a outra subclasse, o
-// que aumenta o numero de ramos de `renderFeatureItem` exercitados sem
-// mudar a propriedade medida (o conjunto e o mesmo em A e em B).
+// nao pela casca `gruposDeCaracteristicas()`: o superconjunto renderiza
+// tambem as caracteristicas que a casca filtra por pertencerem a outra
+// subclasse, o que aumenta o numero de ramos de `renderFeatureItem`
+// exercitados sem mudar a propriedade medida (o conjunto e o mesmo em A e B).
 // ============================================================
 import test from 'node:test';
 import assert from 'node:assert/strict';

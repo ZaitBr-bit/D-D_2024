@@ -131,7 +131,7 @@ async function renderizarFicha(p) {
 // também aparece como CARACTERÍSTICA na lista de habilidades de qualquer
 // Bárbaro 2+, independentemente desta condição -- o nome curto ficaria
 // verde nos dois lados do par e não mediria nada. O `data-vd-info` do badge
-// de vantagem (ficha.js, bloco `salvaguardas-grid`) só é escrito quando a
+// de vantagem (sheet/card-atributos.js, na salvaguarda) só é escrito quando a
 // condição sob teste passa.
 const MARCA_SENTIDO_DE_PERIGO = 'data-vd-info="Vantagem: Sentido de Perigo"';
 

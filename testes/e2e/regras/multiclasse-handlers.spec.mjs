@@ -357,7 +357,7 @@ test('Oraculo 2 -- Paladino 5/Clerigo 5: o clique do Clerigo nao toca no Canaliz
   await exigirNoDom(page, 'details [data-paladino-acao="canalizar"]',
     'o widget de Canalizar Divindade do Paladino precisa estar no DOM');
 
-  const paladinoAntes = await contadorDoWidget(page, '[data-paladino-acao="canalizar"]');
+  const paladinoAntes = await contadorDoWidget(page, '#card-talentos [data-paladino-acao="canalizar"]');
   expect(paladinoAntes, 'Paladino 5 comeca com 1 de 2 (um uso semeado como gasto)')
     .toEqual({ disponiveis: 1, max: 2 });
 
@@ -373,7 +373,7 @@ test('Oraculo 2 -- Paladino 5/Clerigo 5: o clique do Clerigo nao toca no Canaliz
   expect(recursos.paladino?.canalizar_divindade_usos_gastos,
     'o pool do Paladino tem de continuar exatamente onde estava (1 gasto)').toBe(1);
 
-  const paladinoDepois = await contadorDoWidget(page, '[data-paladino-acao="canalizar"]');
+  const paladinoDepois = await contadorDoWidget(page, '#card-talentos [data-paladino-acao="canalizar"]');
   expect(paladinoDepois, 'a tela do Paladino nao pode mudar por causa de um clique do Clerigo')
     .toEqual({ disponiveis: 1, max: 2 });
 

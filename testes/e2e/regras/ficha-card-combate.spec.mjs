@@ -411,16 +411,16 @@ test('quem não conjura não tem card Magias', async ({ context }) => {
   semErros(erros);
 });
 
-test('Proficiências: card recolhido depois de Traços de Espécie, que continua aberto após o redesenho', async ({ context }) => {
+test('Proficiências: último grupo de Traços e talentos, recolhido, que continua aberto após o redesenho', async ({ context }) => {
   const { page, erros } = await ficha(context, { ...GUERREIRO, especie: 'Humano' }, 'card-proficiencias');
   const bloco = page.locator('details[data-details-id="proficiencias-equipamento"]');
   await expect(bloco).toHaveCount(1);
   await expect(bloco).not.toHaveAttribute('open', '');
-  const titulos = (await page.locator('.card-header h2').allTextContents()).map((t) => t.trim());
+  const titulos = (await page.locator('.card-header h2, .tracos-grupo h3').allTextContents()).map((t) => t.trim());
   const posicao = (inicio) => titulos.findIndex((t) => inicio.test(t));
-  expect(posicao(/^Traços de Espécie/)).toBeGreaterThanOrEqual(0);
-  expect(posicao(/^Proficiências de armas e armaduras/)).toBeGreaterThan(posicao(/^Traços de Espécie/));
-  expect(posicao(/^Invent[aá]rio/)).toBeGreaterThan(posicao(/^Proficiências de armas e armaduras/));
+  expect(posicao(/^Humano \(/)).toBeGreaterThanOrEqual(0);
+  expect(posicao(/^Proficiências$/)).toBeGreaterThan(posicao(/^Humano \(/));
+  expect(posicao(/^Invent[aá]rio/)).toBeGreaterThan(posicao(/^Proficiências$/));
   await bloco.locator('summary').click();
   await expect(bloco.locator('.prof-equip-armadura', { hasText: 'Pesada' })).toBeVisible();
   await page.locator('#hp-minus').click();

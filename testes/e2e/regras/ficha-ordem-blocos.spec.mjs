@@ -50,20 +50,20 @@ function semErros(erros) {
 
 test('Guerreiro 8: Ataques e Recursos vêm antes dos Atributos, sem Magias', async ({ context }) => {
   const { page, erros } = await ficha(context, MESTRE_BATALHA, 'ordem-guerreiro');
-  await esperarOrdem(page, 'Ataques', 'Recursos de Classe', 'Atributos');
+  await esperarOrdem(page, 'Ataques', 'Recursos de Classe', 'Atributos e salvaguardas');
   expect(await titulos(page)).not.toContain('Magias');
   semErros(erros);
 });
 
 test('Mago 5: Magias antes de Ataques', async ({ context }) => {
   const { page, erros } = await ficha(context, MAGO, 'ordem-mago');
-  await esperarOrdem(page, 'Magias', 'Ataques', 'Atributos');
+  await esperarOrdem(page, 'Magias', 'Ataques', 'Atributos e salvaguardas');
   semErros(erros);
 });
 
 test('Paladino 5: Ataques antes de Magias', async ({ context }) => {
   const { page, erros } = await ficha(context, { ...BASE, classe: 'Paladino', nivel: 5 }, 'ordem-paladino');
-  await esperarOrdem(page, 'Ataques', 'Magias', 'Atributos');
+  await esperarOrdem(page, 'Ataques', 'Magias', 'Atributos e salvaguardas');
   semErros(erros);
 });
 
@@ -74,13 +74,13 @@ const GUERREIRO_MAGO = {
 
 test('Guerreiro 8 / Mago 1: Ataques, Magias, Recursos', async ({ context }) => {
   const { page, erros } = await ficha(context, GUERREIRO_MAGO, 'ordem-multiclasse');
-  await esperarOrdem(page, 'Ataques', 'Magias', 'Recursos de Classe', 'Atributos');
+  await esperarOrdem(page, 'Ataques', 'Magias', 'Recursos de Classe', 'Atributos e salvaguardas');
   semErros(erros);
 });
 
 test('Lâmina Cantante: Canção da Lâmina depois de Magias e logo acima de Ataques', async ({ context }) => {
   const { page, erros } = await ficha(context, { ...MAGO, nivel: 6, subclasse: 'Lâmina Cantante' }, 'ordem-lamina');
-  await esperarOrdem(page, 'Magias', 'Canção da Lâmina', 'Ataques', 'Atributos');
+  await esperarOrdem(page, 'Magias', 'Canção da Lâmina', 'Ataques', 'Atributos e salvaguardas');
   const lista = await titulos(page);
   expect(lista.indexOf('Ataques'), lista.join(' | ')).toBe(lista.indexOf('Canção da Lâmina') + 1);
   semErros(erros);
@@ -259,7 +259,7 @@ test.describe('Condições e Defesas (390 x 844)', () => {
 
   test('vazias: botões no card de combate, sem cards próprios', async ({ context }) => {
     const { page, erros } = await ficha(context, { ...GUERREIRO, nivel: 5 }, 'vazias-linha');
-    await esperarOrdem(page, 'Ataques', 'Atributos');
+    await esperarOrdem(page, 'Ataques', 'Atributos e salvaguardas');
     await expect(page.locator(BOTAO_CONDICOES)).toHaveText('Condições: nenhuma');
     await expect(page.locator(BOTAO_DEFESAS)).toHaveText('Defesas: nenhuma');
     await semCards(page, 'Condições', 'Defesas');
@@ -271,7 +271,7 @@ test.describe('Condições e Defesas (390 x 844)', () => {
   test('marcar Envenenado sobe o card Condições; desmarcar devolve o botão', async ({ context }) => {
     const { page, erros } = await ficha(context, { ...GUERREIRO, nivel: 5 }, 'vazias-condicao');
     await marcarCondicao(page, 'Envenenado');
-    await esperarOrdem(page, 'Condições (1)', 'Ataques', 'Atributos');
+    await esperarOrdem(page, 'Condições (1)', 'Ataques', 'Atributos e salvaguardas');
     await marcarCondicao(page, 'Envenenado');
     await expect(page.locator(BOTAO_CONDICOES)).toHaveText('Condições: nenhuma');
     await semCards(page, 'Condições');
@@ -318,7 +318,7 @@ test.describe('Condições e Defesas em tela estreita', () => {
 
 test('Petrificado: Condições e Defesas com conteúdo ficam acima de Ataques', async ({ context }) => {
   const { page, erros } = await ficha(context, { ...GUERREIRO, nivel: 5, condicoes: ['Petrificado'] }, 'ordem-defesas-cheias');
-  await esperarOrdem(page, 'Condições (1)', 'Defesas', 'Ataques', 'Atributos');
+  await esperarOrdem(page, 'Condições (1)', 'Defesas', 'Ataques', 'Atributos e salvaguardas');
   semErros(erros);
 });
 

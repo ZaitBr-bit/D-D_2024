@@ -10,18 +10,14 @@ import { contextosDeClasse } from './contexto-classe.js';
 import { detectarUsosMaximos, lerUsoHabilidade, renderFeatureItem } from './habilidades.js';
 
 /**
- * Bloco de caracteristicas de UMA classe, filtrado pelo nivel NAQUELA
- * classe. `mostrarNomeClasse` so entra com duas ou mais classes: com uma
- * so, a saida tem de ficar identica a de antes da multiclasse.
+ * Grupo de caracteristicas de UMA classe, filtrado pelo nivel NAQUELA classe.
  * @param {{classe, subclasse, nivelClasse, dados}} ctx
- * @param {boolean} mostrarNomeClasse
- * @returns {string} HTML, ou string vazia.
+ * @returns {Array<{id, titulo, linhas}>} um grupo, ou lista vazia.
  */
-function renderCaracteristicasDeUmaClasse(ctx, mostrarNomeClasse) {
+function grupoDeUmaClasse(ctx) {
   const dados = ctx.dados;
-  if (!dados?.caracteristicas?.length) return '';
+  if (!dados?.caracteristicas?.length) return [];
   let feats = dados.caracteristicas.filter(c => c.nivel <= ctx.nivelClasse);
-  if (!feats.length) return '';
 
   // Filtrar features de subclasses não selecionadas (evitar duplicatas)
   if (dados.subclasses?.length) {
@@ -54,56 +50,45 @@ function renderCaracteristicasDeUmaClasse(ctx, mostrarNomeClasse) {
   // seção deixou de ser a única forma de transmitir essa informação --
   // agora é só ordenação por nível, na ordem em que o livro apresenta.
   const featsOrdenados = [...feats].sort((a, b) => (a.nivel || 0) - (b.nivel || 0));
-  const titulo = mostrarNomeClasse
-    ? `Características de Classe — ${escHtml(ctx.classe)} ${ctx.nivelClasse}`
-    : 'Características de Classe';
-
-  return `
-    <div class="card print-break-before">
-      <div class="card-header"><h2>${titulo}</h2></div>
-      ${featsOrdenados.map(f => renderFeatureItem(f, 'classe', ctx)).join('')}
-    </div>
-  `;
+  return [{
+    id: `tracos-classe-${ctx.classe}`,
+    titulo: escHtml(ctx.classe),
+    linhas: featsOrdenados.map(f => renderFeatureItem(f, 'classe', ctx)),
+  }];
 }
 
-/** Um bloco de caracteristicas por classe do personagem. */
-export function renderSecaoCaracteristicas() {
-  const ctxs = contextosDeClasse();
-  const mostrarNome = ctxs.length > 1;
-  return ctxs.map(ctx => renderCaracteristicasDeUmaClasse(ctx, mostrarNome)).join('');
+/** Um grupo de caracteristicas por classe do personagem. */
+export function gruposDeCaracteristicas() {
+  return contextosDeClasse().flatMap(grupoDeUmaClasse);
 }
 
 // --- Subclasse ---
 
 /**
- * Secao da subclasse de UMA classe, filtrada pelo nivel NAQUELA classe.
- * O HTML e identico ao de antes da multiclasse: com uma classe so, a
- * saida tem de ficar byte a byte igual.
+ * Grupo da subclasse de UMA classe, filtrado pelo nivel NAQUELA classe.
  * @param {{classe, subclasse, nivelClasse, dados}} ctx
- * @returns {string} HTML, ou string vazia.
+ * @returns {Array<{id, titulo, linhas}>} um grupo, ou lista vazia.
  */
-function renderSubclasseDeUmaClasse(ctx) {
-  if (!ctx.subclasse || !ctx.dados?.subclasses?.length) return '';
+function grupoDaSubclasse(ctx) {
+  if (!ctx.subclasse || !ctx.dados?.subclasses?.length) return [];
   const sc = ctx.dados.subclasses.find(s => s.nome === ctx.subclasse);
-  if (!sc?.caracteristicas?.length) return '';
+  if (!sc?.caracteristicas?.length) return [];
   const feats = sc.caracteristicas.filter(c => c.nivel <= ctx.nivelClasse);
-  if (!feats.length) return '';
 
   // Mesmo motivo do bloco de classe, acima (issue #60): lista única,
   // ordenada por nível -- o selo por card já diz Ativa/Passiva.
   const featsOrdenados = [...feats].sort((a, b) => (a.nivel || 0) - (b.nivel || 0));
 
-  return `
-    <div class="card print-break-before">
-      <div class="card-header"><h2>Subclasse — ${escHtml(ctx.subclasse)}${seloFonte(sc.fonte)}</h2></div>
-      ${featsOrdenados.map(f => renderFeatureItem(f, 'subclasse', ctx)).join('')}
-    </div>
-  `;
+  return [{
+    id: `tracos-subclasse-${ctx.subclasse}`,
+    titulo: `${escHtml(ctx.subclasse)}${seloFonte(sc.fonte)}`,
+    linhas: featsOrdenados.map(f => renderFeatureItem(f, 'subclasse', ctx)),
+  }];
 }
 
-/** Uma secao de subclasse por classe do personagem que tenha uma. */
-export function renderSecaoSubclasse() {
-  return contextosDeClasse().map(renderSubclasseDeUmaClasse).join('');
+/** Um grupo de subclasse por classe do personagem que tenha uma. */
+export function gruposDeSubclasse() {
+  return contextosDeClasse().flatMap(grupoDaSubclasse);
 }
 
 // Descrições mecânicas dos sub-traços de espécies com opcoes
@@ -199,10 +184,11 @@ export function gerarTracoSinteticoEspecie(especie, tracosEscolhidos, nivel) {
 
 // --- Traços da Espécie/Raça ---
 
-export function renderSecaoTracosEspecie() {
-  if (!char.especie || !especiesCache?.especies) return '';
+/** Grupo com os traços da espécie, filtrados pela escolha e pelo nível do personagem. */
+export function gruposDeTracosEspecie() {
+  if (!char.especie || !especiesCache?.especies) return [];
   const esp = especiesCache.especies.find(e => e.nome === char.especie);
-  if (!esp?.tracos?.length) return '';
+  if (!esp?.tracos?.length) return [];
 
   // Filtrar traços escolhidos (se a espécie tem opções selecionáveis)
   const tracosEscolhidos = char.tracos_escolhidos || [];
@@ -236,8 +222,6 @@ export function renderSecaoTracosEspecie() {
     return true;
   });
 
-  if (!tracosMostrar.length) return '';
-
   // Traços que herdam recarga do pai "Ancestralidade Gigante" (bônus prof, descanso longo)
   const TRACOS_HERDAM_ANCESTRALIDADE = ['Arrepio do Gelo (Gigante do Gelo)', 'Queimadura de Fogo (Gigante de Fogo)', 'Resistência da Pedra (Gigante da Pedra)', 'Salto da Nuvem (Gigante das Nuvens)', 'Tombo da Colina (Gigante da Colina)', 'Trovão da Tempestade (Gigante da Tempestade)'];
 
@@ -263,13 +247,12 @@ export function renderSecaoTracosEspecie() {
   const subtracosRevelacao = tracosOrdenados.filter(t => TRACOS_REVELACAO_CELESTIAL.includes(t.nome));
   const tracosCards = tracosOrdenados.filter(t => !TRACOS_REVELACAO_CELESTIAL.includes(t.nome));
 
-  return `
-    <div class="card print-break-before">
-      <div class="card-header"><h2>Traços de Espécie — ${escHtml(char.especie)}${seloFonte(esp.fonte)}</h2></div>
-      ${tracosCards.map(t => renderTracoEspecie(t,
-        TRACOS_HERDAM_ANCESTRALIDADE.includes(t.nome), false, subtracosRevelacao)).join('')}
-    </div>
-  `;
+  return [{
+    id: 'tracos-especie',
+    titulo: `${escHtml(char.especie)}${seloFonte(esp.fonte)}`,
+    linhas: tracosCards.map(t => renderTracoEspecie(t,
+      TRACOS_HERDAM_ANCESTRALIDADE.includes(t.nome), false, subtracosRevelacao)),
+  }];
 }
 
 /**
@@ -282,7 +265,7 @@ export function renderSecaoTracosEspecie() {
  * gerarTracoSinteticoEspecie) ou menção na prosa do livro ("a partir do
  * nível N"/"no nível N", ex.: Voo Dracônico do Draconato) -- a MESMA regex
  * que já filtra esses traços por nível, logo acima em
- * renderSecaoTracosEspecie.
+ * gruposDeTracosEspecie.
  */
 function nivelDoTraco(t) {
   if (typeof t.nivel_minimo === 'number') return t.nivel_minimo;
@@ -317,7 +300,7 @@ function renderTracoEspecie(traco, herdaAncestralidade = false, ehSubRevelacao =
   // Issue #91: Revelação Celestial concede UMA transformação por Descanso
   // Longo, à ESCOLHA entre 3 formas (Asas Celestiais/Manto Necrótico/
   // Transfiguração Radiante) -- cada forma é um traço PRÓPRIO no catálogo
-  // (renderSecaoTracosEspecie marca as 3 como `ehSubRevelacao`, "ativas,
+  // (gruposDeTracosEspecie marca as 3 como `ehSubRevelacao`, "ativas,
   // uso controlado pelo pai"), mas o PAI nunca teve o seletor de verdade:
   // caía no toggle genérico (`data-toggle-uso`), um booleano sem onde
   // guardar QUAL forma foi escolhida -- o efeito mecânico de nenhuma das
@@ -500,7 +483,7 @@ function renderTracoEspecie(traco, herdaAncestralidade = false, ehSubRevelacao =
     : '';
 
   return `
-    <details style="margin-bottom:6px">
+    <details data-details-id="traco-especie-${escHtml(traco.nome)}" style="margin-bottom:6px">
       <summary style="font-weight:600;cursor:pointer;font-size:0.9rem;display:flex;align-items:center;flex-wrap:wrap;gap:2px">
         <span class="badge badge-secondary" style="margin-right:4px">Nv.${nivelDoTraco(traco)}</span>
         ${traco.nome}

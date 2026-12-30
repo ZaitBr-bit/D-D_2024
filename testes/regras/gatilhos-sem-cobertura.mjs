@@ -118,7 +118,6 @@ export const GATILHOS_SEM_COBERTURA = [
   'btn-resetar-taxas',
   'btn-revelacao-carne',
   'btn-rolar-todos',
-  'btn-salvar-afinidade',
   // 'btn-salvar-condicoes' saiu daqui na Fase 1 da issue #94: o mesmo spec
   // clica nele para confirmar a condição marcada.
   'btn-salvar-detalhes',
@@ -153,7 +152,6 @@ export const GATILHOS_SEM_COBERTURA = [
   'druida-subclasse-acao=pressagio_usar',
   'druida-subclasse-acao=recuperacao_magia',
   'druida-subclasse-acao=recuperacao_slots',
-  'feiticeiro-acao=afinidade-elemental',
   'feiticeiro-acao=ativar-asas-dragao',
   'feiticeiro-acao=ativar-feiticaria-inata',
   'feiticeiro-acao=ativar-transe-ordem',

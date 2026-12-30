@@ -347,8 +347,11 @@ export function visaoNoEscuroDaEspecie(personagem, cacheEspecies) {
   return metros;
 }
 
-/** Renderiza secao de sentidos passivos */
-export function renderSecaoSentidos() {
+/**
+ * Sentidos passivos e de visão do personagem, na ordem de exibição; `origem` vem de item.
+ * @returns {Array<{rotulo: string, valor: string, origem?: string}>}
+ */
+export function listaDeSentidos() {
   const percepcao = calcPercepcaoPassiva(char);
   const intuicao = calcIntuicaoPassiva(char);
   const investigacao = calcInvestigacaoPassiva(char);
@@ -373,43 +376,14 @@ export function renderSecaoSentidos() {
   const sentidosItemExtras = sentidosItem.filter(s => s.sentido !== 'visao_no_escuro'
     && !(s.sentido === 'visao_as_cegas' && sentidoExtra && s.metros <= 9));
 
-  return `
-    <div class="card">
-      <div class="card-header"><h2>Sentidos Passivos</h2></div>
-      <div class="salvaguardas-grid" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr))">
-        <div class="salva-item" style="justify-content:center;gap:8px">
-          <span class="pericia-bonus">${percepcao}</span>
-          <span class="pericia-nome">Percepção</span>
-        </div>
-        <div class="salva-item" style="justify-content:center;gap:8px">
-          <span class="pericia-bonus">${intuicao}</span>
-          <span class="pericia-nome">Intuição</span>
-        </div>
-        <div class="salva-item" style="justify-content:center;gap:8px">
-          <span class="pericia-bonus">${investigacao}</span>
-          <span class="pericia-nome">Investigação</span>
-        </div>
-        ${visaoEscuro ? `
-        <div class="salva-item" style="justify-content:center;gap:8px"${origemVE ? ` title="${escHtml(origemVE)}"` : ''}>
-          <span class="pericia-bonus">${comQuadrados(visaoEscuro)}</span>
-          <span class="pericia-nome">Visão no Escuro</span>
-        </div>
-        ` : ''}
-        ${sentidoExtra ? `
-        <div class="salva-item" style="justify-content:center;gap:8px">
-          <span class="pericia-bonus">${comQuadrados(sentidoExtra)}</span>
-          <span class="pericia-nome">Visão às Cegas</span>
-        </div>
-        ` : ''}
-        ${sentidosItemExtras.map(s => `
-        <div class="salva-item" style="justify-content:center;gap:8px" title="${escHtml(s.origem)}">
-          <span class="pericia-bonus">${comQuadrados(`${escHtml(String(s.metros))} m`)}</span>
-          <span class="pericia-nome">${ROTULO_SENTIDO[s.sentido]}</span>
-        </div>
-        `).join('')}
-      </div>
-    </div>
-  `;
+  return [
+    { rotulo: 'Percepção', valor: String(percepcao) },
+    { rotulo: 'Intuição', valor: String(intuicao) },
+    { rotulo: 'Investigação', valor: String(investigacao) },
+    ...(visaoEscuro ? [{ rotulo: 'Visão no Escuro', valor: comQuadrados(visaoEscuro), origem: origemVE }] : []),
+    ...(sentidoExtra ? [{ rotulo: 'Visão às Cegas', valor: comQuadrados(sentidoExtra) }] : []),
+    ...sentidosItemExtras.map(s => ({ rotulo: ROTULO_SENTIDO[s.sentido], valor: comQuadrados(`${s.metros} m`), origem: s.origem })),
+  ];
 }
 
 /**

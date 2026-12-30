@@ -36,9 +36,11 @@ test('ficha: chip no cabeçalho e no título da subclasse', async ({ context }) 
   await assentar(page).catch(() => {});
   await abrirIdentidade(page);
   const chips = page.locator('#app-content .selo-fonte[data-fonte="tasha"]');
-  await expect(chips).toHaveCount(2);
+  // Identidade, rótulo da subclasse à vista e título do grupo dela.
+  await expect(chips).toHaveCount(3);
   await conferirChip(page, chips.nth(0));
   await conferirChip(page, chips.nth(1));
+  await conferirChip(page, chips.nth(2));
   expect(erros, erros.join('; ')).toEqual([]);
 });
 

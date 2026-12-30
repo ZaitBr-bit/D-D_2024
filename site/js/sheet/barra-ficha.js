@@ -18,6 +18,8 @@ function marcar() {
   const faixa = document.getElementById('ficha-atalhos');
   if (!faixa) return;
   const blocos = Object.entries(DESTINOS).flatMap(([chave, seletor]) => {
+    // Atalho escondido (Perícias em duas colunas) não entra na marcação.
+    if (faixa.querySelector(`[data-atalho-ficha="${chave}"]`)?.getClientRects().length === 0) return [];
     const el = document.querySelector(seletor);
     return el ? [{ chave, topo: el.getBoundingClientRect().top }] : [];
   });
@@ -70,6 +72,7 @@ function criarFaixa() {
     if (!_quadro) _quadro = requestAnimationFrame(() => { _quadro = 0; marcar(); });
   };
   window.addEventListener('scroll', _aoRolar, { passive: true });
+  window.addEventListener('resize', _aoRolar);
   return faixa;
 }
 
@@ -102,6 +105,7 @@ export function limparBarraFicha() {
   document.documentElement.classList.remove('ficha-aberta');
   document.getElementById('ficha-atalhos')?.remove();
   window.removeEventListener('scroll', _aoRolar);
+  window.removeEventListener('resize', _aoRolar);
   cancelAnimationFrame(_quadro);
   _aoRolar = null;
   _quadro = 0;

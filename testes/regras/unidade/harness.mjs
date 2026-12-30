@@ -161,8 +161,8 @@ export async function modulosApp() {
     // montarContextos + um filtro reimplementado dentro do proprio teste,
     // nunca o RENDER de verdade -- nao pegava, por exemplo, `ctx.subclasse`
     // trocado por `char.subclasse` dentro de caracteristicas.js. Este
-    // import permite chamar renderSecaoCaracteristicas()/
-    // renderSecaoSubclasse() de verdade, via sheetEstado.definirChar() e
+    // import permite chamar gruposDeCaracteristicas()/
+    // gruposDeSubclasse() de verdade, via sheetEstado.definirChar() e
     // sheetEstado.definirClassesData().
     importar('site/js/sheet/caracteristicas.js'),
     // Correcao final do sub-projeto 3a: renderFichaCompleta() de verdade, para

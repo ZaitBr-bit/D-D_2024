@@ -125,7 +125,7 @@ for (const e of ESPECIES) {
 // DOIS caminhos para entregar um traço com nível:
 //   1. `obterCaracteristicasEspecieNivel` (site/js/levelup.js:728) -- anuncia o
 //      traço na tela de subida de nível. Ramos hard-coded por NOME DE ESPÉCIE.
-//   2. o filtro por nível de `renderSecaoTracosEspecie`
+//   2. o filtro por nível de `gruposDeTracosEspecie`
 //      (site/js/sheet/caracteristicas.js:199-203) -- regex sobre a descrição
 //      ("A partir do nível N" / "No nível N"), que esconde o traço antes do
 //      nível e o mostra a partir dele.

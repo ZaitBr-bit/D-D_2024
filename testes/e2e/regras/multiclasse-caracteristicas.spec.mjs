@@ -43,8 +43,8 @@ test('Clerigo 5/Paladino 5: cada classe filtrada pelo seu proprio nivel', async 
   // GUARDA CONTRA VACUIDADE: a secao tem de existir antes de qualquer
   // afirmacao sobre o que ela contem.
   await expect.poll(texto, {
-    message: 'a secao de Caracteristicas de Classe precisa aparecer',
-  }).toContain('Características de Classe');
+    message: 'o card Traços e talentos precisa aparecer',
+  }).toContain('Traços e talentos');
 
   const conteudo = await texto();
 
@@ -64,11 +64,11 @@ test('Clerigo 5/Paladino 5: cada classe filtrada pelo seu proprio nivel', async 
   // silencio, sem nenhum teste acusar. Duas classes, duas secoes: as duas
   // sao afirmadas para nao deixar ambiguo qual delas sumiu.
   expect(conteudo, 'a secao de Subclasse do Paladino (cabecalho) tem de aparecer')
-    .toContain('Subclasse — Juramento da Devoção');
+    .toMatch(/Juramento da Devoção \(\d+\)/);
   expect(conteudo, 'a caracteristica da subclasse do Paladino tem de aparecer')
     .toContain('Arma Sagrada');
   expect(conteudo, 'a secao de Subclasse do Clerigo (cabecalho) tem de aparecer')
-    .toContain('Subclasse — Domínio da Vida');
+    .toMatch(/Domínio da Vida \(\d+\)/);
   expect(conteudo, 'a caracteristica da subclasse do Clerigo tem de aparecer')
     .toContain('Discípulo da Vida');
 

@@ -47,7 +47,8 @@ async function equipar(page, trecho) {
 
 /** Abre o detalhe do item e espera o modal ficar visível (o detalhe é assíncrono). */
 async function abrirDetalhe(page, trecho) {
-  await linhaDe(page, trecho).locator('[data-info-inv-sheet]').first().click();
+  // Clica no nome: o centro da linha pode cair num selo de uso, que tem ação própria.
+  await linhaDe(page, trecho).locator('[data-info-inv-sheet] .inv-item-nome').first().click();
   await expect(page.locator('#modal-overlay')).toBeVisible();
 }
 

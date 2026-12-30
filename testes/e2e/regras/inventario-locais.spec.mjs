@@ -4,7 +4,7 @@
 // em cada controle novo.
 // ============================================================
 import { test, expect } from '@playwright/test';
-import { ATRIBUTOS_REGRAS, abrirFicha, assentar, clicarSeletorFicha, personagemSalvo } from './helpers-regras.mjs';
+import { ATRIBUTOS_REGRAS, abrirFicha, assentar, clicarSeletorFicha, personagemSalvo, abrirPopupItem, moverItemPeloPopup } from './helpers-regras.mjs';
 
 const GUERREIRO = {
   classe: 'Guerreiro', nivel: 3, xp: 900, atributos: { ...ATRIBUTOS_REGRAS, forca: 18 },
@@ -32,7 +32,10 @@ async function criarLocal(page, nome, contaPeso) {
 test('sem locais não há seletor de mover (layout antigo intacto) e o peso é o de sempre', async ({ context }) => {
   const { page } = await abrirFicha(context, GUERREIRO, 'regras-issue-80-a');
   await assentar(page).catch(() => {});
-  await expect(page.locator('[data-mover-inv]')).toHaveCount(0);
+  await abrirPopupItem(page, 'Corda de Seda');
+  await expect(page.locator('#modal-acoes [data-sheet-rem-inv]')).toBeVisible();
+  await expect(page.locator('#modal-acoes [data-mover-inv]')).toHaveCount(0);
+  await page.locator('#modal-overlay .modal-fechar').first().click();
   // A barra de peso pode chegar depois do primeiro desenho: espera o valor em vez de ler uma vez.
   await expect.poll(() => pesoExibido(page)).toBe('7,3');
 });
@@ -51,15 +54,15 @@ test('local "sem peso": a seção aparece, mover o item tira o peso, voltar devo
   await expect(secao).toContainText('Dentro da Bolsa (0)');
   await expect(secao).toContainText('não conta no peso');
 
-  await page.selectOption('[data-mover-inv="1"]', idLocal);
+  await moverItemPeloPopup(page, 'Corda de Seda', idLocal);
   await assentar(page).catch(() => {});
   await expect(page.locator(`[data-inv-secao="local_${idLocal}"]`)).toContainText('Dentro da Bolsa (1)');
   expect(await pesoExibido(page), 'a Corda (5 kg) saiu da conta; a Bolsa (2,3 kg) continua').toBe('2,3');
   expect((await personagemSalvo(page)).inventario[1].local).toBe(idLocal);
 
-  // O item está num espaço recolhido: expande para alcançar o seletor dele.
+  // O item está num espaço recolhido: expande para abrir o popup dele.
   await page.locator(`[data-inv-secao="local_${idLocal}"]`).click();
-  await page.selectOption('[data-mover-inv="1"]', '');
+  await moverItemPeloPopup(page, 'Corda de Seda', '');
   await assentar(page).catch(() => {});
   expect(await pesoExibido(page)).toBe('7,3');
   expect((await personagemSalvo(page)).inventario[1].local).toBeUndefined();
@@ -77,9 +80,9 @@ test('editar o local para "conta no peso" devolve o peso; mover equipado desequi
   await criarLocal(page, 'Bolsa', false);
   const idLocal = (await personagemSalvo(page)).inventario_locais[0].id;
 
-  await page.selectOption('[data-mover-inv="1"]', idLocal);
+  await moverItemPeloPopup(page, 'Corda de Seda', idLocal);
   await assentar(page).catch(() => {});
-  await page.selectOption('[data-mover-inv="2"]', idLocal);
+  await moverItemPeloPopup(page, 'Adaga Reserva', idLocal);
   await assentar(page).catch(() => {});
   const salvo = await personagemSalvo(page);
   expect(salvo.inventario[2].local).toBe(idLocal);
@@ -99,7 +102,7 @@ test('remover o local devolve os itens à Mochila sem apagar nenhum', async ({ c
   await assentar(page).catch(() => {});
   await criarLocal(page, 'Bolsa', false);
   const idLocal = (await personagemSalvo(page)).inventario_locais[0].id;
-  await page.selectOption('[data-mover-inv="1"]', idLocal);
+  await moverItemPeloPopup(page, 'Corda de Seda', idLocal);
   await assentar(page).catch(() => {});
 
   await page.click(`[data-inv-local-remover="${idLocal}"]`);

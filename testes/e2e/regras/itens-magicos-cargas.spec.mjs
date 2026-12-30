@@ -5,7 +5,7 @@
 // contador manual, item legado e pendência após fechar o modal.
 // ============================================================
 import { test, expect } from '@playwright/test';
-import { abrirFicha, personagemSalvo, clicarBotaoFicha, assentar, ATRIBUTOS_REGRAS, NOVO } from './helpers-regras.mjs';
+import { abrirFicha, personagemSalvo, clicarBotaoFicha, assentar, ATRIBUTOS_REGRAS, NOVO, removerItemPeloPopup } from './helpers-regras.mjs';
 
 const GUERREIRO = { classe: 'Guerreiro', nivel: 1, atributos: ATRIBUTOS_REGRAS };
 
@@ -437,8 +437,7 @@ test('reRenderSheetInv: gasto, quantidade e remoção atualizam botão e contado
   await dispensarModaisDoDescanso(page);
   await expect(page.locator('#btn-recuperar-itens')).toContainText('(2)');
   // Remover um dos itens derruba o contador do botão.
-  await linhaDe(page, 'Cajado do Poder').locator('[data-sheet-rem-inv]').click();
-  await page.click('#btn-confirmar-rem-inv-sheet');
+  await removerItemPeloPopup(page, 'Cajado do Poder');
   await assentar(page).catch(() => {});
   await expect(page.locator('#btn-recuperar-itens')).toContainText('(1)');
   await page.click('#btn-recuperar-itens');

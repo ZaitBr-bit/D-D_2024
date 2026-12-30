@@ -104,7 +104,7 @@ export function renderSecaoInventario() {
   return `
     <div class="card" id="secao-inventario">
       <div class="card-header">
-        <h2>Inventario</h2>
+        <h2>Inventário</h2>
         <div class="no-print" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
           <span style="font-weight:700;color:var(--secondary);font-size:0.9rem;cursor:pointer" id="btn-edit-po" title="Editar Carteira">${htmlCarteira(char.moedas)}</span>
           <button class="btn btn-sm btn-accent" id="btn-add-inv">Loja</button>
@@ -112,7 +112,7 @@ export function renderSecaoInventario() {
           <button class="btn btn-sm btn-secondary" id="btn-add-inv-local" title="Criar um local para guardar itens (ex.: Bolsa de Armazenamento)">Novo Espaço</button>
         </div>
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-light);margin-bottom:6px">
+      <div class="inv-carga">
         <span id="sheet-peso-valor" style="font-size:0.8rem;cursor:pointer;color:${_corCarga}" onclick="window.mostrarCalculoCarga()" title="Ver cálculo da capacidade de carga">
           Peso: <strong>${fmtPeso(_carga.pesoAtual)}</strong> / ${fmtPeso(_carga.capacidade)} kg
           ${_mostrarSobrecarga ? '<span style="font-weight:700;margin-left:4px">&#9888; Sobrecarregado</span>' : ''}
@@ -126,7 +126,7 @@ export function renderSecaoInventario() {
       <div id="sheet-recuperar-itens" class="no-print">${htmlBotaoRecuperarItens()}</div>
       <div id="sheet-inventario">
         ${inv.length === 0
-          ? '<div style="color:var(--text-muted);text-align:center;padding:12px;font-size:0.85rem">Inventario vazio</div>'
+          ? '<div style="color:var(--text-muted);text-align:center;padding:12px;font-size:0.85rem">Inventário vazio</div>'
           : renderSheetInvLista(equipados, naoEquipados, zerados, porLocal)
         }
       </div>
@@ -336,12 +336,6 @@ function renderSheetInvItem(item, idx) {
     }
   }
 
-  // Descrição curta do item
-  const descCurta = item.dados?.descricao || item.descricao || '';
-  const descPreview = descCurta && item.tipo === 'equipamento'
-    ? `<div class="inv-item-detalhe" style="font-size:0.7rem;color:var(--text-muted);margin-top:1px">${escHtml(descCurta.length > 80 ? descCurta.substring(0, 80) + '…' : descCurta)}</div>`
-    : '';
-
   // Badge e info extra para itens customizados
   let customBadges = '';
   if (item.tipo === 'customizado') {
@@ -426,16 +420,15 @@ function renderSheetInvItem(item, idx) {
   // Requisito de sintonização não atendido, calculado uma vez por linha.
   const requisitoFaltando = item.dados?.requer_sintonizacao && !item.destruido ? requisitoNaoAtendido(item) : '';
 
-  // Mover para um local customizado (só aparece quando existe ao menos um).
-  const locaisInv = char.inventario_locais || [];
-  const seletorMover = locaisInv.length === 0 ? '' : `
-        <select class="form-input no-print" data-mover-inv="${idx}" title="Mover para (mover para um local desequipa o item)" style="width:auto;padding:1px 2px;font-size:0.7rem">
-          ${ordemDosEspacos(locaisInv, char.inventario_ordem_espacos).map(chave => {
-            if (chave === CHAVE_MOCHILA) return '<option value="">Mochila</option>';
-            const l = locaisInv.find(x => x.id === chave);
-            return `<option value="${escHtml(l.id)}"${item.local === l.id ? ' selected' : ''}>${escHtml(l.nome)}</option>`;
-          }).join('')}
-        </select>`;
+  // Linha de baixo sem separador sobrando e sem descrição (fica no popup); dano de arma só sem o selo "Dano".
+  const juntar = (...partes) => partes.filter(Boolean).join(' | ');
+  const d = item.dados || {};
+  let detalhe = '';
+  if (item.tipo === 'arma' || ehArmaCustom) detalhe = juntar(danoAutoInfo ? '' : danoExibicao, d.propriedades);
+  else if (item.tipo === 'armadura') detalhe = juntar(`CA: ${textoCADaArmadura(item)}`, d.categoria);
+  else if (item.tipo === 'escudo') detalhe = juntar(`CA: ${d.ca || ''}`, 'Escudo');
+  else if (item.tipo === 'equipamento') detalhe = juntar(d.custo, d.peso);
+  else if (item.tipo === 'magico') detalhe = d.linha_tipo || '';
 
   return `
     <div class="inv-item ${item.equipado ? 'inv-item-equipado' : ''} ${isZeroQtd ? 'inv-item-zerado' : ''}${item.destruido ? ' inv-item-destruido' : ''}" data-idx="${idx}">
@@ -448,38 +441,29 @@ function renderSheetInvItem(item, idx) {
           ? `<div class="inv-item-badges" style="display:flex;flex-wrap:wrap;gap:3px;margin-top:2px">${ataqueInfo}${danoAutoInfo}${vantagemInfo}${estiloLutaInfo}${maestriaBadge}${tipoBadge}${customBadges}${magicoBadges}${recursosHtml}</div>`
           : ''
         }
-        <div class="inv-item-detalhe">
-          ${item.tipo === 'arma' ? `${escHtml(danoExibicao)} | ${escHtml(item.dados?.propriedades || '')}` : ''}
-          ${item.tipo === 'armadura' ? `CA: ${escHtml(textoCADaArmadura(item))} | ${escHtml(item.dados?.categoria || '')}` : ''}
-          ${item.tipo === 'escudo' ? `CA: ${escHtml(item.dados?.ca || '')} | Escudo` : ''}
-          ${item.tipo === 'equipamento' ? `${escHtml(item.dados?.custo || '')} ${item.dados?.peso ? '| ' + escHtml(item.dados.peso) : ''}` : ''}
-          ${item.tipo === 'magico' ? escHtml(item.dados?.linha_tipo || '') : ''}
-          ${ehArmaCustom ? `${escHtml(danoExibicao)} | ${escHtml(item.dados?.propriedades || '')}` : (item.tipo === 'customizado' ? escHtml(item.descricao ? (item.descricao.length > 60 ? item.descricao.substring(0, 60) + '...' : item.descricao) : '') : '')}
-          ${item.tipo === 'generico' ? escHtml(item.descricao || '') : ''}
-        </div>
-        ${descPreview}
+        ${detalhe ? `<div class="inv-item-detalhe">${escHtml(detalhe)}</div>` : ''}
+        ${requisitoFaltando
+          ? `<div class="inv-sintonia-requisito" title="${escHtml('Requer sintonização ' + requisitoFaltando)}" style="font-size:0.65rem;color:var(--danger)">requer: ${escHtml(requisitoFaltando)}</div>`
+          : ''}
       </div>
-      <div class="inv-item-acoes no-print" style="align-items:center">
+      <div class="inv-item-acoes no-print">
         ${item.destruido ? `<button class="btn btn-sm" data-restaurar-item="${idx}">Restaurar</button>` : ''}
-        ${item.dados?.requer_sintonizacao && !item.destruido ? `
+        <div class="inv-marcas">
+          ${item.dados?.requer_sintonizacao && !item.destruido ? `
           <label class="inv-sintonia" title="${podeSintonizar(char, idx) ? 'Sintonizar com este item' : `Limite de ${tetoSintonizacao(char)} itens sintonizados atingido`}"
-                 style="display:flex;align-items:center;gap:3px;font-size:0.65rem;${podeSintonizar(char, idx) ? '' : 'opacity:0.45;cursor:not-allowed'}">
+                 style="${podeSintonizar(char, idx) ? '' : 'opacity:0.45;cursor:not-allowed'}">
             <input type="checkbox" data-sintonizar="${idx}" ${item.sintonizado ? 'checked' : ''} ${podeSintonizar(char, idx) ? '' : 'disabled'}>
             Sint.
           </label>` : ''}
-        ${requisitoFaltando
-          ? `<span class="inv-sintonia-requisito" title="${escHtml('Requer sintonização ' + requisitoFaltando)}" style="font-size:0.6rem;color:var(--danger)">requer: ${escHtml(requisitoFaltando)}</span>`
-          : ''}
-        ${item.origem?.tipo === 'replicado' ? '' : `        <div class="inv-qty-control" style="display:flex;align-items:center;gap:2px">
-          <button class="btn btn-sm btn-icon" data-qty-minus="${idx}" style="font-size:0.7rem;padding:1px 5px">−</button>
-          <span style="min-width:20px;text-align:center;font-size:0.8rem;font-weight:700" data-qty-display="${idx}">${item.quantidade ?? 1}</span>
-          <button class="btn btn-sm btn-icon" data-qty-plus="${idx}" style="font-size:0.7rem;padding:1px 5px">+</button>
+          ${item.destruido ? '' : `<label class="form-check inv-equip-label" title="Equipar/Desequipar">
+            <input type="checkbox" data-sheet-equip="${idx}" ${item.equipado ? 'checked' : ''}> Eq.
+          </label>`}
+        </div>
+        ${item.origem?.tipo === 'replicado' ? '' : `<div class="inv-qty-control">
+          <button class="btn btn-sm btn-icon" data-qty-minus="${idx}">−</button>
+          <span data-qty-display="${idx}">${item.quantidade ?? 1}</span>
+          <button class="btn btn-sm btn-icon" data-qty-plus="${idx}">+</button>
         </div>`}
-        ${seletorMover}
-        ${item.destruido ? '' : `<label class="form-check inv-equip-label" title="Equipar/Desequipar">
-          <input type="checkbox" data-sheet-equip="${idx}" ${item.equipado ? 'checked' : ''}> Eq.
-        </label>`}
-        <button class="btn btn-sm btn-danger btn-icon" data-sheet-rem-inv="${idx}">&times;</button>
       </div>
     </div>
   `;
@@ -521,8 +505,8 @@ function abrirModalLocalInventario(local = null) {
 }
 
 /**
- * Liga os controles dos locais customizados: botão "+ Local", editar,
- * remover (os itens voltam à Mochila) e o seletor "mover para" de cada item.
+ * Liga os controles dos locais customizados: botão "+ Local", editar e
+ * remover (os itens voltam à Mochila).
  */
 function ligarEventosLocaisInventario() {
   const btnNovo = document.getElementById('btn-add-inv-local');
@@ -552,23 +536,6 @@ function ligarEventosLocaisInventario() {
         window.fecharModal();
         renderFichaCompleta();
       });
-    });
-  });
-
-  document.querySelectorAll('[data-mover-inv]').forEach(sel => {
-    sel.addEventListener('change', () => {
-      const item = char.inventario[parseInt(sel.dataset.moverInv)];
-      if (!item) return;
-      if (sel.value) {
-        item.local = sel.value;
-        // Item guardado não fica equipado nem sintonizado.
-        item.equipado = false;
-        item.sintonizado = false;
-      } else {
-        delete item.local;
-      }
-      salvar();
-      renderFichaCompleta();
     });
   });
 }
@@ -827,31 +794,6 @@ export function setupEventosInventarioSheet() {
         if (ajustadas.length) toast(`${ajustadas.join(', ')} passou a ser empunhada com uma mão.`);
         if (avisoMaos) toast(avisoMaos, 'info');
       }
-    });
-  });
-
-  // Remover item (com confirmação)
-  document.querySelectorAll('[data-sheet-rem-inv]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const idx = parseInt(btn.dataset.sheetRemInv);
-      const item = char.inventario[idx];
-      if (!item) return;
-      abrirModal('Remover Item', `
-        <p>Deseja realmente remover <strong>${escHtml(item.nome)}</strong>${item.quantidade > 1 ? ` (x${item.quantidade})` : ''} do inventário?</p>
-      `, `
-        <button class="btn btn-danger" id="btn-confirmar-rem-inv-sheet">Remover</button>
-        <button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
-      `);
-      document.getElementById('btn-confirmar-rem-inv-sheet')?.addEventListener('click', () => {
-        // Item com magias ou equipado altera blocos fora de #sheet-inventario
-        // (Magias de Itens, CA e demais stats): exige a ficha inteira.
-        const afetaFora = !!item.equipado || !!item.dados?.magias?.length;
-        char.inventario.splice(idx, 1);
-        salvar();
-        fecharModal();
-        if (afetaFora) renderFichaCompleta();
-        else reRenderSheetInv();
-      });
     });
   });
 
@@ -1207,7 +1149,7 @@ function reRenderSheetInv() {
   const { equipados, naoEquipados, zerados, porLocal } = dividirInventario(inv, char.inventario_locais || []);
 
   invEl.innerHTML = inv.length === 0
-    ? '<div style="color:var(--text-muted);text-align:center;padding:12px;font-size:0.85rem">Inventario vazio</div>'
+    ? '<div style="color:var(--text-muted);text-align:center;padding:12px;font-size:0.85rem">Inventário vazio</div>'
     : renderSheetInvLista(equipados, naoEquipados, zerados, porLocal);
 
   // Atualizar barra de peso atual (fica fora de #sheet-inventario)
@@ -1317,7 +1259,8 @@ function setupSheetDragDrop() {
         border-radius: var(--radius-sm);
         box-shadow: 0 4px 16px rgba(0,0,0,0.25);
       `;
-      document.body.appendChild(touchClone);
+      // Dentro da seção, para a cópia receber o estilo compacto da linha.
+      document.getElementById('secao-inventario').appendChild(touchClone);
       el.classList.add('inv-item-dragging');
     }, { passive: true });
 
@@ -1789,6 +1732,66 @@ export function htmlDetalheItem(item, propsDescs = [], { somenteLeitura = false 
   return corpo;
 }
 
+/** Rodapé do popup do item do inventário: "Mover para" (havendo espaços) e "Remover". */
+function htmlAcoesDoItem(item) {
+  const idx = char.inventario.indexOf(item);
+  if (idx < 0) return '';
+  const locais = char.inventario_locais || [];
+  const mover = locais.length === 0 ? '' : `
+    <label class="inv-popup-mover">Mover para
+      <select class="form-input" data-mover-inv="${idx}" title="Mover para (mover para um local desequipa o item)">
+        ${ordemDosEspacos(locais, char.inventario_ordem_espacos).map(chave => {
+          if (chave === CHAVE_MOCHILA) return '<option value="">Mochila</option>';
+          const l = locais.find(x => x.id === chave);
+          return `<option value="${escHtml(l.id)}"${item.local === l.id ? ' selected' : ''}>${escHtml(l.nome)}</option>`;
+        }).join('')}
+      </select>
+    </label>`;
+  return `${mover}<button class="btn btn-danger inv-popup-remover" data-sheet-rem-inv="${idx}">Remover</button>`;
+}
+
+/** Fecha as janelas e avisa quando o item do popup não é mais da ficha atual (a nuvem trocou `char`). */
+function itemForaDaFicha(item) {
+  if (char.inventario.includes(item)) return false;
+  window.fecharModalTodos();
+  toast('A ficha foi atualizada. Abra o item de novo.', 'info');
+  return true;
+}
+
+/** Liga "Remover" (com confirmação) e "Mover para" do popup aberto do item. */
+function ligarAcoesDoItem(item) {
+  document.querySelector('#modal-acoes [data-sheet-rem-inv]')?.addEventListener('click', () => {
+    abrirModal('Remover Item', `
+      <p>Deseja realmente remover <strong>${escHtml(item.nome)}</strong>${item.quantidade > 1 ? ` (x${item.quantidade})` : ''} do inventário?</p>
+    `, `
+      <button class="btn btn-danger" id="btn-confirmar-rem-inv-sheet">Remover</button>
+      <button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
+    `);
+    document.getElementById('btn-confirmar-rem-inv-sheet')?.addEventListener('click', () => {
+      if (itemForaDaFicha(item)) return;
+      // Índice resolvido na hora: a lista pode ter mudado desde a abertura do popup.
+      char.inventario.splice(char.inventario.indexOf(item), 1);
+      salvar();
+      window.fecharModalTodos();
+      renderFichaCompleta();
+    });
+  });
+  document.querySelector('#modal-acoes [data-mover-inv]')?.addEventListener('change', (e) => {
+    if (itemForaDaFicha(item)) return;
+    if (e.target.value) {
+      item.local = e.target.value;
+      // Item guardado não fica equipado nem sintonizado.
+      item.equipado = false;
+      item.sintonizado = false;
+    } else {
+      delete item.local;
+    }
+    salvar();
+    window.fecharModalTodos();
+    renderFichaCompleta();
+  });
+}
+
 /** Mostra popup com detalhes completos de um item do inventário */
 export async function mostrarDetalheItemSheet(item) {
   if (!item) return;
@@ -1812,19 +1815,17 @@ export async function mostrarDetalheItemSheet(item) {
     });
   };
 
-  if (item.tipo === 'customizado') {
-    const _idxItem = char.inventario.indexOf(item);
-    abrirModal(item.nome, corpo,
-      `<button class="btn btn-secondary" onclick="fecharModal()">Fechar</button>
-       <button class="btn btn-primary" id="btn-editar-item-custom">Editar</button>`
-    );
-    document.getElementById('btn-editar-item-custom')?.addEventListener('click', () => {
-      window.fecharModal();
-      abrirModalEditarItemCustomizado(item, _idxItem);
-    });
-  } else {
-    abrirModal(item.nome, corpo);
-  }
+  const ehCustom = item.tipo === 'customizado';
+  const _idxItem = char.inventario.indexOf(item);
+  abrirModal(item.nome, corpo,
+    `${htmlAcoesDoItem(item)}<button class="btn btn-secondary" onclick="fecharModal()">Fechar</button>
+     ${ehCustom ? '<button class="btn btn-primary" id="btn-editar-item-custom">Editar</button>' : ''}`
+  );
+  document.getElementById('btn-editar-item-custom')?.addEventListener('click', () => {
+    window.fecharModal();
+    abrirModalEditarItemCustomizado(item, _idxItem);
+  });
+  ligarAcoesDoItem(item);
   ligarContador();
   ligarAumentoPermanente(item);
   // Pergaminho Mágico: abre a grade com a magia atual marcada e grava a troca.

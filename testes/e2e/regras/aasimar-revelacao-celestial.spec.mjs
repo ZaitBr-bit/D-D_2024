@@ -34,8 +34,7 @@ test('Revelação Celestial: clicar em Transformar escolhe Asas Celestiais, grav
   expect(salvoTransformado?.recursos?.aasimar_revelacao_ativa, 'a forma escolhida precisa persistir no personagem salvo')
     .toBe('asas');
 
-  // A troca de estado re-renderiza a ficha, o que fecha o <details> de novo.
-  await page.locator('summary', { hasText: 'Revelação Celestial' }).click();
+  // A troca de estado redesenha a ficha e a linha continua aberta.
   await expect(page.locator('text=Transformado: Asas Celestiais')).toBeVisible();
 
   const conteudoComVoo = await page.evaluate(() => document.body.innerText);

@@ -20,7 +20,7 @@ test('Mago 20: Acadêmico (nível 2) aparece ANTES de Assinatura Mágica (nível
   sheetEstado.definirChar(p);
   sheetEstado.definirClassesData(new Map([['Mago', dadosMago]]));
 
-  const html = sheetCaracteristicas.renderSecaoCaracteristicas();
+  const html = sheetCaracteristicas.gruposDeCaracteristicas().flatMap((g) => g.linhas).join('');
   const idxAcademico = html.indexOf('Acadêmico');
   const idxAssinatura = html.indexOf('Assinatura Mágica');
 
@@ -37,7 +37,7 @@ test('a ficha não separa mais características em seções "Habilidades Ativas"
   sheetEstado.definirChar(p);
   sheetEstado.definirClassesData(new Map([['Mago', dadosMago]]));
 
-  const html = sheetCaracteristicas.renderSecaoCaracteristicas();
+  const html = sheetCaracteristicas.gruposDeCaracteristicas().flatMap((g) => g.linhas).join('');
   assert.ok(!html.includes('Habilidades Ativas'), 'a seção "Habilidades Ativas" não pode mais existir');
   assert.ok(!html.includes('Habilidades Passivas'), 'a seção "Habilidades Passivas" não pode mais existir');
 });

@@ -752,7 +752,7 @@ test('data-classe desambigua dois botoes data-config-maestrias de classes difere
   const mGuerreiro = dadosGuerreiro.caracteristicas.find(f => f.nome === 'Maestria em Arma');
   const ctxBarbaro = { classe: 'Bárbaro', subclasse: 'Trilha do Berserker', nivelClasse: 5 };
   const ctxGuerreiro = { classe: 'Guerreiro', subclasse: 'Campeão', nivelClasse: 5 };
-  // Simula o que renderSecaoCaracteristicas faz de verdade: uma chamada
+  // Simula o que gruposDeCaracteristicas faz de verdade: uma chamada
   // por classe, no MESMO DOM (aqui, concatenadas na mesma string) -- e o
   // ponto exato onde os dois botoes identicos colidem.
   const html = sheetHabilidades.renderFeatureItem(mBarbaro, 'classe', ctxBarbaro) +

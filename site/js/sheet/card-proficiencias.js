@@ -1,11 +1,11 @@
 // ============================================================
-// Card recolhido das proficiências de armas e armaduras da ficha.
+// Grupo recolhido das proficiências de armas e armaduras, no card Traços e talentos.
 // ============================================================
 import { armadurasDoPersonagem, armasDoPersonagem } from '../regras-multiclasse-proficiencias.js';
 import { escHtml } from '../utils.js';
 import { char } from './estado.js';
 
-/** HTML do card de Proficiências, que nasce fechado. */
+/** HTML do grupo Proficiências, que nasce fechado. */
 export function renderCardProficiencias() {
   // Mesclar proficiencias base da classe com extras (subclasse, talentos, etc.)
   const extras = (char.proficiencias_extra || []).map(p => p.toLowerCase());
@@ -24,9 +24,8 @@ export function renderCardProficiencias() {
     else if (extra === 'armas simples' && !armasProf.includes('Simples')) { armasProf.push('Simples'); armasExtras.push('Simples'); }
   }
   return `
-    <div class="card">
-      <details class="card-recolhivel" data-details-id="proficiencias-equipamento">
-      <summary class="card-header card-recolhivel-titulo"><h2>Proficiências de armas e armaduras</h2><span class="card-recolhivel-chevron no-print">&#9660;</span></summary>
+      <details class="card-recolhivel tracos-grupo" data-details-id="proficiencias-equipamento">
+      <summary class="card-recolhivel-titulo"><h3>Proficiências</h3><span class="card-recolhivel-chevron no-print">&#9660;</span></summary>
       <div class="prof-equip-row">
         <div class="prof-equip-group">
           <span class="prof-equip-label">Armaduras:</span>
@@ -41,6 +40,5 @@ export function renderCardProficiencias() {
         </div>
         ${armadurasExtras.length > 0 || armasExtras.length > 0 ? '<div style="width:100%;font-size:0.6rem;color:var(--text-muted);text-align:center;margin-top:2px">* Concedida por subclasse/talento</div>' : ''}
       </div>
-      </details>
-    </div>`;
+      </details>`;
 }

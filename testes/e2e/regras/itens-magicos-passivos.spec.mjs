@@ -119,20 +119,20 @@ test('Óculos da Noite: 18 m para quem não tem Visão no Escuro e soma 18 m par
   const humano = await abrirFicha(context, { ...GUERREIRO, especie: 'Humano' }, 'regras-passivos-4a');
   await adicionarItemMagico(humano.page, 'Óculos da Noite', 'Óculos da Noite');
   await equipar(humano.page, 'Óculos da Noite');
-  await expect(cardDe(humano.page, 'Sentidos Passivos')).toContainText('Visão no Escuro');
-  await expect(cardDe(humano.page, 'Sentidos Passivos')).toContainText('18 m');
+  await expect(humano.page.locator('.pericias-passivas')).toContainText('Visão no Escuro');
+  await expect(humano.page.locator('.pericias-passivas')).toContainText('18 m');
   expect(humano.erros, `erros de console/página: ${humano.erros.join('; ')}`).toEqual([]);
 
   const anao = await abrirFicha(context, { ...GUERREIRO, especie: 'Anão' }, 'regras-passivos-4b');
-  const base = await anao.page.locator('.salva-item', { hasText: 'Visão no Escuro' }).locator('.pericia-bonus').innerText();
+  const base = await anao.page.locator('.sentido-item', { hasText: 'Visão no Escuro' }).locator('.pericia-bonus').innerText();
   const metrosBase = parseInt(base, 10);
   expect(metrosBase).toBeGreaterThan(0);
   await adicionarItemMagico(anao.page, 'Óculos da Noite', 'Óculos da Noite');
   await equipar(anao.page, 'Óculos da Noite');
-  await expect(cardDe(anao.page, 'Sentidos Passivos')).toContainText(`${metrosBase + 18} m`);
+  await expect(anao.page.locator('.pericias-passivas')).toContainText(`${metrosBase + 18} m`);
   await linhaDe(anao.page, 'Óculos da Noite').locator('[data-sheet-equip]').uncheck();
   await assentar(anao.page).catch(() => {});
-  await expect(cardDe(anao.page, 'Sentidos Passivos')).toContainText(`${metrosBase} m`);
+  await expect(anao.page.locator('.pericias-passivas')).toContainText(`${metrosBase} m`);
   expect(anao.erros, `erros de console/página: ${anao.erros.join('; ')}`).toEqual([]);
 });
 
@@ -141,7 +141,7 @@ test('Livro dos Feitos Exaltados: imunidade a Amedrontado na seção Condições
   await adicionarItemMagico(page, 'Livro dos Feitos', 'Livro dos Feitos Exaltados');
   await equiparESintonizar(page, 'Livro dos Feitos Exaltados');
   await expect(cardDe(page, 'Condições')).toContainText('Imune: Amedrontado (Livro dos Feitos Exaltados)');
-  await expect(cardDe(page, 'Salvaguardas')).toContainText('Imune: Amedrontado (Livro dos Feitos Exaltados)');
+  await expect(page.locator('#card-atributos')).toContainText('Imune: Amedrontado (Livro dos Feitos Exaltados)');
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
 
@@ -172,12 +172,12 @@ test('Manto de Resistência a Magias: nota V* sem anular Desvantagem real', asyn
   const { page, erros } = await abrirFicha(context, GUERREIRO, 'regras-passivos-9');
   await adicionarItemMagico(page, 'Manto de Resistência a Magias', 'Manto de Resistência a Magias');
   await equiparESintonizar(page, 'Manto de Resistência a Magias');
-  const sabedoria = page.locator('.salva-item', { hasText: 'Sabedoria' });
+  const sabedoria = page.locator('[data-atributo="sabedoria"] .salva-item');
   await expect(sabedoria.locator('.vantagem-nota')).toHaveAttribute('data-vd-info', /contra magias/);
   await expect(sabedoria.locator('.pericia-vd-badge.vantagem')).toHaveCount(0);
 
   await marcarCondicao(page, 'Contido');
-  const destreza = page.locator('.salva-item', { hasText: 'Destreza' });
+  const destreza = page.locator('[data-atributo="destreza"] .salva-item');
   await expect(destreza.locator('.pericia-vd-badge.desvantagem')).toHaveCount(1);
   await expect(destreza.locator('.pericia-vd-badge.neutro')).toHaveCount(0);
   await expect(destreza.locator('.vantagem-nota')).toHaveCount(1);
@@ -234,13 +234,13 @@ test('nome hostil de item equipado não vira HTML nem quebra atributo nos passiv
   const seloPericia = page.locator('.pericia-item', { hasText: 'Furtividade' }).locator('.pericia-vd-badge.vantagem');
   await expect(seloPericia).toHaveAttribute('data-vd-info', `Vantagem: ${NOME}`);
   expect(await seloPericia.evaluate((el) => [...el.attributes].map((a) => a.name).sort())).toEqual(['class', 'data-vd-info']);
-  const notaSab = page.locator('.salva-item', { hasText: 'Sabedoria' }).locator('.vantagem-nota');
+  const notaSab = page.locator('[data-atributo="sabedoria"] .salva-item').locator('.vantagem-nota');
   await expect(notaSab).toHaveAttribute('data-vd-info', `${NOME}: Vantagem contra "magias"`);
   await expect(statDe(page, 'Iniciativa').locator('div[title]')).toHaveAttribute('title', NOME);
   await expect(page.locator('#card-defesas span[title]').first()).toHaveAttribute('title', NOME);
   await expect(cardDe(page, 'Condições')).toContainText(`Imune: Amedrontado (${NOME})`);
-  await expect(cardDe(page, 'Salvaguardas')).toContainText(`Imune: Amedrontado (${NOME})`);
-  const badgeSalv = cardDe(page, 'Salvaguardas').locator('.badge[title]').first();
+  await expect(page.locator('#card-atributos')).toContainText(`Imune: Amedrontado (${NOME})`);
+  const badgeSalv = page.locator('#card-atributos').locator('.badge[title]').first();
   await expect(badgeSalv).toHaveAttribute('title', NOME);
 
   // Detalhe do item e impressão também escapam o nome.
@@ -289,7 +289,7 @@ test('3.1 Guardião 6 + Manto da Arraia-Jamanta: uma só Natação (a maior) e n
 
 test('3.3 selos de Visão no Escuro: Óculos da Noite somam à base e o Cinturão dos Anões fica sem efeito com base maior', async ({ context }) => {
   const { page, erros } = await abrirFicha(context, { ...classeUnica('Guerreiro', 1), especie: 'Anão' }, 'regras-passivos-p8-33');
-  const base = parseInt(await page.locator('.salva-item', { hasText: 'Visão no Escuro' }).locator('.pericia-bonus').innerText(), 10);
+  const base = parseInt(await page.locator('.sentido-item', { hasText: 'Visão no Escuro' }).locator('.pericia-bonus').innerText(), 10);
   expect(base).toBeGreaterThan(18);
   await adicionarItemMagico(page, 'Óculos da Noite', 'Óculos da Noite');
   await equipar(page, 'Óculos da Noite');
@@ -344,7 +344,7 @@ test('3.5 Iniciativa: o título da Vantagem lista Bárbaro 7 e o item', async ({
 test('3.6 Guardião 18 (Sentidos Selvagens) + Navalha Negra: empate em 9 m fica a do Guardião; item maior prevalece', async ({ context }) => {
   const guardiao = classeUnica('Guardião', 18);
   const { page, erros } = await abrirFicha(context, guardiao, 'regras-passivos-p8-36a');
-  const cegas = () => page.locator('.salva-item', { hasText: /Vis(ã|a)o (à|a)s Cegas/ });
+  const cegas = () => page.locator('.sentido-item', { hasText: /Vis(ã|a)o (à|a)s Cegas/ });
   await expect(cegas()).toHaveCount(1);
   await expect(cegas().locator('.pericia-bonus')).toHaveText('9 m (6 q)');
   await adicionarItemMagico(page, 'Navalha Negra', 'Navalha Negra', 'Espada Grande');
@@ -356,7 +356,7 @@ test('3.6 Guardião 18 (Sentidos Selvagens) + Navalha Negra: empate em 9 m fica 
 
   // Item com alcance maior que o do Guardião: aparece só a maior, com a origem do item.
   const maior = await abrirFicha(context, { ...guardiao, inventario: [itemSintetico('Lente Longa', [{ alvo: 'sentido', sentido: 'visao_as_cegas', metros: 18 }])] }, 'regras-passivos-p8-36b');
-  const cegasMaior = maior.page.locator('.salva-item', { hasText: /Vis(ã|a)o (à|a)s Cegas/ });
+  const cegasMaior = maior.page.locator('.sentido-item', { hasText: /Vis(ã|a)o (à|a)s Cegas/ });
   await expect(cegasMaior).toHaveCount(1);
   await expect(cegasMaior.locator('.pericia-bonus')).toHaveText('18 m (12 q)');
   await expect(cegasMaior).toHaveAttribute('title', 'Lente Longa');

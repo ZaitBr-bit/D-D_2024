@@ -2,6 +2,7 @@
 // Helpers da suíte de regras: versões de um site só dos helpers de
 // paridade, que sempre operam em pares. Reusa o que dá de ../helpers.mjs.
 // ============================================================
+import { expect } from '@playwright/test';
 import {
   assentar, semearPersonagem, satisfazerPasso, passoAtual,
   confirmarModal, lerToastErro, resolverModalAberto,
@@ -410,4 +411,36 @@ export async function abrirIdentidade(page) {
 /** Linha "espécie, classes e nível" do cabeçalho (dentro do bloco de detalhes). */
 export function linhaClassesDaFicha(page) {
   return page.locator('#card-identidade details > div > div:not(.no-print)').first();
+}
+
+/**
+ * Abre os grupos recolhidos do card "Traços e talentos". Specs que clicam em
+ * característica passiva, talento ou Proficiências chamam isto depois de abrir a ficha.
+ */
+export async function abrirGruposTracos(page) {
+  await page.waitForSelector('#card-talentos .tracos-grupo', { state: 'attached', timeout: 20_000 });
+  await page.evaluate(() => {
+    document.querySelectorAll('#card-talentos .tracos-grupo').forEach((d) => { d.open = true; });
+  });
+}
+
+/** Abre o popup do item pela linha do inventário (o espaço dele precisa estar aberto). */
+export async function abrirPopupItem(page, nome) {
+  await page.locator('.inv-item[data-idx]', { hasText: nome }).first().locator('[data-info-inv-sheet]').click();
+  await expect(page.locator('#modal-overlay')).toBeVisible();
+}
+
+/** Remove o item pelo popup dele, confirmando. */
+export async function removerItemPeloPopup(page, nome) {
+  await abrirPopupItem(page, nome);
+  await page.locator('#modal-acoes [data-sheet-rem-inv]').click();
+  await page.locator('#btn-confirmar-rem-inv-sheet').click();
+  await expect(page.locator('.modal-overlay:visible')).toHaveCount(0);
+}
+
+/** Leva o item ao espaço `idLocal` ('' = Mochila) pelo "Mover para" do popup. */
+export async function moverItemPeloPopup(page, nome, idLocal) {
+  await abrirPopupItem(page, nome);
+  await page.locator('#modal-acoes [data-mover-inv]').selectOption(idLocal);
+  await expect(page.locator('.modal-overlay:visible')).toHaveCount(0);
 }

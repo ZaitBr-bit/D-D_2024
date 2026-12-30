@@ -34,10 +34,9 @@ function monge(nivel) {
   };
 }
 
-/** A linha de salvaguarda cujo nome é exatamente `nome` */
-function salvaguarda(page, nome) {
-  return page.locator('.salva-item')
-    .filter({ has: page.locator('.pericia-nome', { hasText: new RegExp(`^${nome}$`) }) });
+/** A linha de salvaguarda do atributo `chave` */
+function salvaguarda(page, chave) {
+  return page.locator(`[data-atributo="${chave}"] .salva-item`);
 }
 
 test('ficha: Monge nv14 é proficiente nas seis salvaguardas', async ({ context }) => {
@@ -49,7 +48,7 @@ test('ficha: Monge nv14 é proficiente nas seis salvaguardas', async ({ context 
   // Constituição é a prova do delta: não está na base do Monge, então só
   // pode ter vindo da característica de nível 14.
   // CON 14 (+2) + proficiência de nível 14 (+5) = +7.
-  await expect(salvaguarda(page, 'Constituição').locator('.pericia-bonus'),
+  await expect(salvaguarda(page, 'constituicao').locator('.pericia-bonus'),
     'o bônus não somou o de proficiência').toHaveText('+7');
 });
 
@@ -62,7 +61,7 @@ test('ficha: Monge nv13 ainda tem só as duas salvaguardas da classe',
     await expect(page.locator('.salva-item.proficiente'),
       'Monge nv13 ganhou salvaguarda que o livro só dá no 14').toHaveCount(2);
     // CON 14 (+2), sem proficiência.
-    await expect(salvaguarda(page, 'Constituição').locator('.pericia-bonus'))
+    await expect(salvaguarda(page, 'constituicao').locator('.pericia-bonus'))
       .toHaveText('+2');
   });
 

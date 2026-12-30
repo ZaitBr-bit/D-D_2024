@@ -73,7 +73,7 @@ test('1.3 ficha: Exaustão 2 com Anel de Natação (12 m) mostra Deslocamento 6 
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
 
-test('1.4 ficha: Ladino 1 / Guardião 18 mostra Visão às Cegas 9 m em Sentidos Passivos', async ({ context }) => {
+test('1.4 ficha: Ladino 1 / Guardião 18 mostra Visão às Cegas 9 m nas Passivas', async ({ context }) => {
   const { page, erros } = await abrirFicha(context, {
     nome: 'LG', especie: 'Humano', classe: 'Ladino', subclasse: '', nivel: 19, xp: 305000, atributos: ATRIBUTOS_REGRAS,
     classes: [
@@ -83,7 +83,7 @@ test('1.4 ficha: Ladino 1 / Guardião 18 mostra Visão às Cegas 9 m em Sentidos
     schema_versao: 2,
   }, 'regras-plano9-guardiao-multi-cegas');
   await assentar(page).catch(() => {});
-  const card = page.locator('.card', { has: page.locator('h2', { hasText: 'Sentidos Passivos' }) });
-  await expect(card.locator('.salva-item', { hasText: 'Visão às Cegas' })).toContainText('9 m');
+  const card = page.locator('.pericias-passivas');
+  await expect(card.locator('.sentido-item', { hasText: 'Visão às Cegas' })).toContainText('9 m');
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });

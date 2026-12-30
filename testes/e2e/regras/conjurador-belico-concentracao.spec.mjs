@@ -7,7 +7,7 @@ const BASE = {
   classe: 'Clérigo', nivel: 3, xp: 900, especie: 'Humano', atributos: ATRIBUTOS_REGRAS,
   talentos: ['Conjurador Bélico'],
 };
-const SELO = (page) => page.locator('.salva-item', { hasText: 'Constituição' })
+const SELO = (page) => page.locator('[data-atributo="constituicao"] .salva-item')
   .locator('[data-vd-info*="Conjurador Bélico"]');
 
 test('Conjurador Bélico concentrando: Constituição mostra V* de Vantagem na Concentração', async ({ context }) => {
@@ -29,7 +29,7 @@ test('Conjurador Bélico sem Concentração ativa: Constituição não mostra o 
   const { page, erros } = await abrirFicha(context, BASE, 'regras-belico-sem-concentracao');
   await assentar(page).catch(() => {});
 
-  await expect(page.locator('.salva-item', { hasText: 'Constituição' })).toHaveCount(1);
+  await expect(page.locator('[data-atributo="constituicao"] .salva-item')).toHaveCount(1);
   await expect(SELO(page)).toHaveCount(0);
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });

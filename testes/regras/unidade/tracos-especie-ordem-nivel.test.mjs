@@ -31,7 +31,7 @@ test('Draconato nível 5: Visão no Escuro (Nv.1) aparece ANTES de Voo Dracônic
   const p = await draconato(5);
   sheetEstado.definirChar(p);
 
-  const html = sheetCaracteristicas.renderSecaoTracosEspecie();
+  const html = sheetCaracteristicas.gruposDeTracosEspecie().flatMap((g) => g.linhas).join('');
   const idxVisao = html.indexOf('Visão no Escuro');
   const idxVoo = html.indexOf('Voo Dracônico');
 
@@ -45,7 +45,7 @@ test('a ficha não separa mais traços de espécie em "Habilidades Ativas"/"Habi
   const p = await draconato(5);
   sheetEstado.definirChar(p);
 
-  const html = sheetCaracteristicas.renderSecaoTracosEspecie();
+  const html = sheetCaracteristicas.gruposDeTracosEspecie().flatMap((g) => g.linhas).join('');
   assert.ok(!html.includes('Habilidades Ativas'), 'a seção "Habilidades Ativas" não pode mais existir');
   assert.ok(!html.includes('Habilidades Passivas'), 'a seção "Habilidades Passivas" não pode mais existir');
 });
@@ -54,7 +54,7 @@ test('cada traço mostra o selo de nível em que foi concedido', async () => {
   const p = await draconato(5);
   sheetEstado.definirChar(p);
 
-  const html = sheetCaracteristicas.renderSecaoTracosEspecie();
+  const html = sheetCaracteristicas.gruposDeTracosEspecie().flatMap((g) => g.linhas).join('');
   assert.match(html, />Nv\.1<[\s\S]*?Visão no Escuro/, 'Visão no Escuro (concedido na criação) tem de mostrar Nv.1');
   assert.match(html, />Nv\.5<[\s\S]*?Voo Dracônico/, 'Voo Dracônico (livro: "no nível 5") tem de mostrar Nv.5');
 });
@@ -63,7 +63,7 @@ test('Draconato nível 1: Voo Dracônico ainda não aparece (nem o selo precisa 
   const p = await draconato(1);
   sheetEstado.definirChar(p);
 
-  const html = sheetCaracteristicas.renderSecaoTracosEspecie();
+  const html = sheetCaracteristicas.gruposDeTracosEspecie().flatMap((g) => g.linhas).join('');
   assert.ok(!html.includes('Voo Dracônico'), 'nível 1 não tem Voo Dracônico -- ele é do nível 5');
   assert.ok(html.includes('Visão no Escuro'), 'traços de nível 1 continuam presentes');
 });

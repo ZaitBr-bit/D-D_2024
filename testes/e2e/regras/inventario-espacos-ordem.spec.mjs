@@ -4,7 +4,7 @@
 // categoria "Componente de Magia" no item personalizado.
 // ============================================================
 import { test, expect } from '@playwright/test';
-import { ATRIBUTOS_REGRAS, abrirFicha, assentar, clicarBotaoFicha, clicarSeletorFicha, personagemSalvo } from './helpers-regras.mjs';
+import { ATRIBUTOS_REGRAS, abrirFicha, assentar, clicarBotaoFicha, clicarSeletorFicha, personagemSalvo, abrirPopupItem } from './helpers-regras.mjs';
 
 const LOCAIS = [{ id: 'l1', nome: 'Bolsa', conta_peso: true }, { id: 'l2', nome: 'Cofre', conta_peso: false }];
 const GUERREIRO = {
@@ -50,7 +50,8 @@ test('ordem dos espaços: arrastar pela alça muda a ordem, Equipados fica em pr
   await page.waitForSelector('#card-identidade', { state: 'attached', timeout: 20_000 });
   expect(await ordemNaTela(page)).toEqual(['equipados', 'local_l2', 'mochila', 'local_l1']);
   // O seletor "mover para" de cada item segue a mesma ordem.
-  const opcoes = await page.locator('[data-mover-inv]').first().locator('option').allTextContents();
+  await abrirPopupItem(page, 'Adaga');
+  const opcoes = await page.locator('#modal-acoes [data-mover-inv] option').allTextContents();
   expect(opcoes.map((o) => o.trim())).toEqual(['Cofre', 'Mochila', 'Bolsa']);
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });

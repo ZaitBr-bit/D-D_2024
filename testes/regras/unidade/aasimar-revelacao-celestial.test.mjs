@@ -27,7 +27,7 @@ test('Revelação Celestial: card mostra o seletor de forma (não o toggle gené
   sheetEstado.definirChar(p);
   sheetEstado.definirEspecies(await db.getEspecies());
 
-  const html = sheetCaracteristicas.renderSecaoTracosEspecie();
+  const html = sheetCaracteristicas.gruposDeTracosEspecie().flatMap((g) => g.linhas).join('');
   assert.ok(html.includes('Revelação Celestial'), 'sanity: o card precisa existir na seção renderizada');
   assert.ok(html.includes('revelacao-celestial-escolha') && html.includes('data-revelacao-transformar'),
     'o card de Revelação Celestial precisa mostrar o seletor de forma, não o toggle genérico');

@@ -128,19 +128,14 @@ test('a filtragem devolve as caracteristicas daquela classe ate aquele nivel', a
 
 // ============================================================
 // Rodada 1 de correcao da Tarefa 2: oraculos que chamam o RENDER de
-// verdade (renderSecaoCaracteristicas/renderSecaoSubclasse), via
+// verdade (gruposDeCaracteristicas/gruposDeSubclasse), via
 // sheetEstado.definirChar()/definirClassesData() -- nao uma reimplementacao
 // da regra dentro do teste. Duas asercoes em direcoes opostas, porque uma
 // sozinha nao fecha o buraco: uma implementacao que SEMPRE mostrasse (ou
 // SEMPRE escondesse) o nome da classe passaria numa das duas isolada.
 // ============================================================
 
-/** Extrai o texto de cada <h2> de card-header do HTML de uma secao. */
-function titulosDeCard(html) {
-  return [...html.matchAll(/<h2>(.*?)<\/h2>/g)].map((m) => m[1]);
-}
-
-test('render: personagem de UMA classe -- titulo identico ao de antes da multiclasse', async () => {
+test('render: personagem de UMA classe -- um grupo com o nome da classe', async () => {
   const { sheetEstado, sheetCaracteristicas, db } = await modulosApp();
   const dadosClerigo = await db.getClasse('Clérigo');
   const p = await personagemMulticlasse([
@@ -149,15 +144,13 @@ test('render: personagem de UMA classe -- titulo identico ao de antes da multicl
   sheetEstado.definirChar(p);
   sheetEstado.definirClassesData(new Map([['Clérigo', dadosClerigo]]));
 
-  const html = sheetCaracteristicas.renderSecaoCaracteristicas();
-  const titulos = titulosDeCard(html);
+  const titulos = sheetCaracteristicas.gruposDeCaracteristicas().map((g) => g.titulo);
 
   assert.equal(titulos.length, 1, 'uma classe, um bloco de caracteristicas');
-  assert.equal(titulos[0], 'Características de Classe',
-    'com uma classe so, o titulo tem de ficar EXATAMENTE como antes da multiclasse -- sem nome nem nivel de classe');
+  assert.equal(titulos[0], 'Clérigo', 'o grupo leva o nome da classe');
 });
 
-test('render: personagem de DUAS classes -- um bloco por classe, cada um com nome e nivel', async () => {
+test('render: personagem de DUAS classes -- um grupo por classe, cada um com o nome', async () => {
   const { sheetEstado, sheetCaracteristicas, db } = await modulosApp();
   const [dadosClerigo, dadosPaladino] = await Promise.all([
     db.getClasse('Clérigo'), db.getClasse('Paladino'),
@@ -171,14 +164,13 @@ test('render: personagem de DUAS classes -- um bloco por classe, cada um com nom
     ['Clérigo', dadosClerigo], ['Paladino', dadosPaladino],
   ]));
 
-  const html = sheetCaracteristicas.renderSecaoCaracteristicas();
-  const titulos = titulosDeCard(html);
+  const titulos = sheetCaracteristicas.gruposDeCaracteristicas().map((g) => g.titulo);
 
   assert.equal(titulos.length, 2, 'duas classes, dois blocos de caracteristicas');
-  assert.ok(titulos.some((t) => t === 'Características de Classe — Clérigo 5'),
-    'o bloco do Clerigo tem de levar o nome e o nivel DAQUELA classe');
-  assert.ok(titulos.some((t) => t === 'Características de Classe — Paladino 5'),
-    'o bloco do Paladino tem de levar o nome e o nivel DAQUELA classe');
+  assert.ok(titulos.some((t) => t === 'Clérigo'),
+    'o grupo do Clerigo tem de levar o nome DAQUELA classe');
+  assert.ok(titulos.some((t) => t === 'Paladino'),
+    'o grupo do Paladino tem de levar o nome DAQUELA classe');
 });
 
 // ============================================================
@@ -187,13 +179,13 @@ test('render: personagem de DUAS classes -- um bloco por classe, cada um com nom
 //
 // A cadeia do defeito: subirDeNivel (levelup.js:1411/:1429) escreve SO nos
 // espelhos (char.nivel, char.subclasse) -- classes[] nunca e tocado ali.
-// renderSecaoCaracteristicas le classes[] (via contextosDeClasse), entao
+// gruposDeCaracteristicas le classes[] (via contextosDeClasse), entao
 // uma ficha que ja migrou uma vez (classes[] existe) fica mostrando o
 // NIVEL ANTERIOR ate reconciliar de novo. O conserto foi renderFichaCompleta
 // chamar migrarMulticlasse() a cada render -- mas renderFichaCompleta exige
 // DOM completo (container.innerHTML, dezenas de estadoXxx de classe) fora
 // do escopo deste harness de unidade. Este oraculo mede o MESMO par de
-// chamadas que o conserto encadeia (migrarMulticlasse -> renderSecao...),
+// chamadas que o conserto encadeia (migrarMulticlasse -> gruposDe...),
 // na ordem em que o app real as executa, com um personagem que JA MIGROU
 // uma vez -- exatamente a situacao em que o defeito aparecia.
 // ============================================================
@@ -214,7 +206,7 @@ test('reconciliar apos a subida (migrarMulticlasse + render) mostra a caracteris
 
   // PAR NA DIRECAO OPOSTA: sem subida nenhuma, Fulminar Mortos-Vivos (que e
   // do Clerigo NIVEL 5) nao pode aparecer num Clerigo 4.
-  const htmlAntes = sheetCaracteristicas.renderSecaoCaracteristicas();
+  const htmlAntes = sheetCaracteristicas.gruposDeCaracteristicas().flatMap((g) => g.linhas).join('');
   assert.ok(!htmlAntes.includes('Fulminar Mortos-Vivos'),
     'Clerigo 4 nao tem Fulminar Mortos-Vivos (e do nivel 5)');
 
@@ -226,7 +218,7 @@ test('reconciliar apos a subida (migrarMulticlasse + render) mostra a caracteris
   // de montar a secao de caracteristicas -- reconcilia classes[0].nivel a
   // partir do espelho que acabou de mudar.
   sheetMigracoes.migrarMulticlasse();
-  const htmlDepois = sheetCaracteristicas.renderSecaoCaracteristicas();
+  const htmlDepois = sheetCaracteristicas.gruposDeCaracteristicas().flatMap((g) => g.linhas).join('');
   assert.ok(htmlDepois.includes('Fulminar Mortos-Vivos'),
     'apos reconciliar, um Clerigo que acabou de subir para 5 tem de ver Fulminar Mortos-Vivos -- ' +
     'sem a reconciliacao (o defeito relatado), classes[0].nivel ficaria parado em 4 e a caracteristica ' +
@@ -235,7 +227,7 @@ test('reconciliar apos a subida (migrarMulticlasse + render) mostra a caracteris
 
 test('render: personagem de DUAS classes -- uma secao de Subclasse por classe, cada uma com a sua', async () => {
   // Este oraculo e o que pega a mutacao "ctx.subclasse trocado por
-  // char.subclasse dentro de renderSubclasseDeUmaClasse": char.subclasse e
+  // char.subclasse dentro de grupoDaSubclasse": char.subclasse e
   // o espelho da classe INICIAL (aqui, Clerigo/Dominio da Vida) -- se o
   // render usasse esse espelho em vez de ctx.subclasse, a secao de
   // Subclasse do Paladino sumiria inteira, e as duas caixas cairiam para
@@ -253,19 +245,18 @@ test('render: personagem de DUAS classes -- uma secao de Subclasse por classe, c
     ['Clérigo', dadosClerigo], ['Paladino', dadosPaladino],
   ]));
 
-  const html = sheetCaracteristicas.renderSecaoSubclasse();
-  const titulos = titulosDeCard(html);
+  const titulos = sheetCaracteristicas.gruposDeSubclasse().map((g) => g.titulo);
 
   assert.equal(titulos.length, 2, 'duas classes com subclasse, duas secoes de Subclasse');
-  assert.ok(titulos.includes('Subclasse — Domínio da Vida'),
+  assert.ok(titulos.includes('Domínio da Vida'),
     'a secao de subclasse do Clerigo tem de aparecer');
-  assert.ok(titulos.includes('Subclasse — Juramento da Devoção'),
+  assert.ok(titulos.includes('Juramento da Devoção'),
     'a secao de subclasse do Paladino tem de aparecer -- nao a mesma do Clerigo duas vezes');
 });
 
 // ============================================================
 // Correcao final do sub-projeto 3a, re-revisao: o oraculo acima
-// ("reconciliar apos a subida") mede migrarMulticlasse() + renderSecao...
+// ("reconciliar apos a subida") mede migrarMulticlasse() + gruposDe...
 // chamadas NA MAO, na mesma ordem do app -- mas nunca importa nem chama
 // renderFichaCompleta() (sheet/ficha.js), que e o PONTO DE CHAMADA onde o
 // conserto de verdade foi aplicado (ficha.js:157). Uma implementacao que

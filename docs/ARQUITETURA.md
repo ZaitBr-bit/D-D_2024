@@ -104,7 +104,11 @@ no Bárbaro, `classes/barbaro.js`.
 | `reservas-espacos.js` | Reservas de espaço de magia por fonte (`conjuracao` e `pacto`); `gastarEspaco` e `recuperarUmEspaco` são os únicos escritores de `char.espacos_magia` em runtime |
 | `ficha.js` | `renderFichaCompleta`: monta a página chamando os `renderSecao*`, na ordem descrita em [Ordem da ficha](#ordem-da-ficha) |
 | `card-combate.js` | Card de combate: identidade (com o bloco Detalhes, `#card-identidade`), PV, os cinco números, botões e menu Descansar |
-| `card-proficiencias.js` | Card recolhido Proficiências de armas e armaduras |
+| `card-atributos.js` | Card **Atributos e salvaguardas**: cada caixa traz o atributo e a salvaguarda dele |
+| `card-pericias.js` | Card **Perícias**, com a linha de Passivas (sentidos) no título |
+| `card-tracos.js` | Card **Traços e talentos**: o que tem uso à vista e um grupo recolhido por origem |
+| `card-proficiencias.js` | Grupo recolhido Proficiências de armas e armaduras, dentro de Traços e talentos |
+| `colunas-ficha.js` | Liga a coluna direita fixa quando ela cabe na janela — ver [Ordem da ficha](#ordem-da-ficha) |
 | `barra-ficha.js` | PV e CA no cabeçalho do app e faixa de atalhos (`#ficha-atalhos`) — ver [Barra da ficha](#barra-da-ficha) |
 | `recursos-classe.js` | Recursos de classe em chips (faixa do card Magias e card Recursos de Classe) e o popup de descrição — ver [Recursos de classe na ficha](#recursos-de-classe-na-ficha) |
 | `ataques.js` / `ataque-calculo.js` | Seção Ataques (armas equipadas, Atq, dano, mãos) e o cálculo de ataque e dano de uma arma |
@@ -125,12 +129,12 @@ no Bárbaro, `classes/barbaro.js`.
 | `ladino-especializacao.js` | Modal das 2 Especializações de quem entrou em Ladino por multiclasse (botão no card Especialista). Regra pura em `regras-especializacao-ladino.js` |
 | `maestrias.js` | Modais de maestria em arma (Bárbaro, Guerreiro, Guardião, Paladino, Ladino) |
 | `edicao.js` | Modal de edição da ficha e subida de nível |
-| `talentos.js` | Seção de talentos, Iniciado em Magia, Dádiva Épica |
-| `caracteristicas.js` | Características de classe, subclasse e traços de espécie |
+| `talentos.js` | Grupos de talentos para o card Traços e talentos, Iniciado em Magia, Dádiva Épica |
+| `caracteristicas.js` | Grupos de características de classe, subclasse e traços de espécie |
 | `magias.js` | Seção de magias, espaços, concentração, metamagia, magias personalizadas |
 | `grimorio.js` | Buscas e trocas de magia, grimório do Mago |
 | `condicoes.js` | Condições, defesas, sentidos e proficiências. Os cards Condições e Defesas só aparecem com conteúdo; vazios, `renderBotoesEstados` desenha o botão de cada um no card de combate |
-| `inventario.js` | Inventário, arrasta-e-solta, seletores, itens personalizados |
+| `inventario.js` | Inventário em linhas compactas (Remover e Mover ficam no popup do item), arrasta-e-solta, seletores, itens personalizados |
 | `detalhes.js` | Detalhes pessoais |
 | `impressao.js` | Versão formatada para impressão |
 | `pdf.js` | Geração do PDF |
@@ -177,6 +181,7 @@ sem navegador. A tela chama essas funções e só desenha o resultado.
 | Cobertura de testes | `regras-cobertura.js` (mapa de cobertura usado pelos testes de gatilho) |
 | Ordem da ficha | `regras-ordem-ficha.js` (classe principal, perfil e ordem dos blocos do turno) |
 | Resumo da ficha | `regras-resumo-ficha.js` (faixa e percentual de PV, atalho marcado) |
+| Traços da ficha | `regras-tracos-ficha.js` (linha com uso fica à vista; as demais vão para o grupo da origem) |
 
 ## Ordem da ficha
 
@@ -186,9 +191,15 @@ De cima para baixo:
 2. Combate, com a identidade. Com PV 0, a Salvaguarda Contra Morte fica abaixo da barra de PV.
 3. Condições e Defesas, cada uma só com conteúdo. Vazias, são botões do card de combate.
 4. Blocos do turno, na ordem do perfil (`regras-ordem-ficha.js`).
-5. Atributos, Salvaguardas, Sentidos, Perícias.
-6. Talentos, Sortudo, Características, Subclasse, Traços de Espécie, Proficiências.
+5. Atributos e salvaguardas; Perícias, com as Passivas.
+6. Traços e talentos.
 7. Inventário, Detalhes, Histórico, Excluir.
+
+A partir de 1.100 px são duas colunas, só com estilo: o HTML mantém essa ordem em
+três blocos dentro de `.ficha-colunas`. `.ficha-turno` (itens 1 a 4) e `.ficha-resto`
+(6 e 7) ficam à esquerda; `.ficha-lateral` (item 5), à direita, com 400 px.
+`colunas-ficha.js` aplica `.lateral-fixa` enquanto a coluna direita cabe abaixo da
+faixa de atalhos; se não couber, ela rola com a página.
 
 A linha de CD e ataque mágico de cada classe fica no topo do card Magias.
 
@@ -208,6 +219,7 @@ A linha de CD e ataque mágico de cada classe fica no topo do card Magias.
 PV e CA ficam em `#header-acoes`, e a faixa de atalhos logo abaixo do cabeçalho.
 
 - A faixa mora fora de `#app-content`: os redesenhos da ficha não a recriam.
+- Em duas colunas o atalho Perícias fica escondido e a marcação ignora o bloco.
 - Quem criar cabeçalho de ficha usa `atualizarBarraFicha` e `limparBarraFicha`
   (`sheet/barra-ficha.js`), sem escrever direto em `#header-acoes`.
   `processarRota` (`app.js`) chama a limpeza a cada troca de rota.

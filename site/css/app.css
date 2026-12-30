@@ -800,17 +800,23 @@ tr:hover td { background: #faf8f4; }
   font-size: 0.65rem;
 }
 
-/* --- Salvaguardas --- */
-.salvaguardas-grid {
-  display: grid; grid-template-columns: repeat(2, 1fr);
-  gap: 4px;
+/* Card "Atributos e salvaguardas": a salvaguarda fica dentro da caixa do atributo. */
+#card-atributos .atributo-box { min-width: 0; display: flex; flex-direction: column; align-items: center; }
+#card-atributos .atributo-nome { max-width: 100%; overflow-wrap: anywhere; }
+#card-atributos .salva-item {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px;
+  align-self: stretch; margin-top: auto; padding: 4px 2px 0;
+  border-top: 1px solid var(--border-light); font-size: 0.75rem;
 }
-.salva-item {
-  display: flex; align-items: center; gap: 6px;
-  padding: 6px 8px; font-size: 0.85rem;
-  border-radius: var(--radius-sm);
+#card-atributos .salva-item .pericia-prof { width: 10px; height: 10px; }
+#card-atributos .salva-item .pericia-bonus { min-width: 0; }
+#card-atributos .salva-item .pericia-nome { flex: none; }
+#card-atributos .salva-item .vantagem-nota { margin-left: 0; width: auto; min-width: 18px; padding: 0 2px; }
+#card-atributos .salva-item.proficiente .pericia-nome { font-weight: 700; }
+@media (max-width: 360px) {
+  #card-atributos .atributos-grid { gap: 6px; }
+  #card-atributos .atributo-nome { font-size: 0.55rem; letter-spacing: 0; }
 }
-.salva-item.proficiente { background: #f0faf4; }
 
 /* --- Inventário --- */
 .inv-item {
@@ -822,6 +828,32 @@ tr:hover td { background: #faf8f4; }
 .inv-item-nome { font-weight: 600; font-size: 0.9rem; }
 .inv-item-detalhe { font-size: 0.8rem; color: var(--text-muted); }
 .inv-item-acoes { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+
+/* Linha compacta, só no inventário da ficha: o criador e a Loja usam as classes comuns.
+   Os !important vencem os das regras comuns de até 480 px. */
+#secao-inventario .inv-item { padding: 6px 10px; }
+#secao-inventario .inv-item-nome { overflow-wrap: anywhere; }
+#secao-inventario .inv-item-detalhe { display: block; overflow: visible; }
+#secao-inventario .inv-item-acoes { flex-direction: row; gap: 6px; align-items: center !important; }
+#secao-inventario .inv-secao-titulo { padding: 6px 10px 4px; }
+/* Linha de peso, sobrecarga e sintonizados. */
+#secao-inventario .inv-carga { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 2px 8px; padding: 2px 0; border-bottom: 1px solid var(--border-light); margin-bottom: 2px; }
+#secao-inventario .inv-item-badges .badge { padding-block: 1px; }
+/* "Sint." e "Eq." empilhados ao lado da quantidade. */
+#secao-inventario .inv-marcas { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+#secao-inventario .inv-marcas label { display: flex; align-items: center; gap: 3px; margin: 0; padding: 0 !important; white-space: nowrap; }
+#secao-inventario .inv-sintonia { font-size: 0.65rem; }
+#secao-inventario .inv-qty-control { display: flex; align-items: center; gap: 2px; }
+#secao-inventario .inv-qty-control .btn-icon { width: 32px; height: 36px; padding: 0; font-size: 0.9rem; }
+#secao-inventario .inv-qty-control span { min-width: 20px; text-align: center; font-size: 0.8rem; font-weight: 700; }
+@media (max-width: 480px) {
+  #secao-inventario .inv-item { padding: 6px; }
+}
+
+/* Popup do item: "Mover para" ocupa uma linha própria do rodapé. */
+.inv-popup-mover { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; font-size: 0.85rem; white-space: nowrap; }
+.inv-popup-mover select { flex: 1; min-width: 0; }
+.inv-popup-remover { margin-right: auto; }
 
 /* Inventário: item equipado */
 .inv-item-equipado {
@@ -860,6 +892,17 @@ tr:hover td { background: #faf8f4; }
 .card-recolhivel-chevron { font-size: 0.75rem; color: var(--text-muted); transition: transform 0.2s; }
 .card-recolhivel:not([open]) .card-recolhivel-chevron { transform: rotate(-90deg); }
 .card-recolhivel:not([open]) > .card-recolhivel-titulo { margin-bottom: 0; border-bottom: none; padding-bottom: 0; }
+
+/* Card Traços e talentos: linhas com uso no alto e um grupo recolhido por origem. */
+#card-talentos .tracos-origem-titulo { font-size: 0.72rem; font-weight: 600; line-height: 18px; color: var(--text-muted); }
+.tracos-origem-titulo .selo-fonte { padding-block: 0; font-size: 0.62rem; line-height: 14px; vertical-align: baseline; }
+.tracos-grupo { border-top: 1px solid var(--border-light); }
+.tracos-grupo > .card-recolhivel-titulo { gap: 8px; min-height: 40px; }
+.tracos-grupo h3 { flex: 1; min-width: 0; font-size: 0.9rem; color: var(--primary); overflow-wrap: anywhere; }
+.tracos-pendentes { flex-shrink: 0; font-size: 0.75rem; font-weight: 600; color: var(--accent); }
+.tracos-sortudo { margin-bottom: 8px; padding-left: 8px; border-left: 3px solid var(--accent); font-size: 0.9rem; }
+.tracos-sortudo-usos { margin: 2px 0 6px; font-size: 0.8rem; color: var(--text-muted); }
+.tracos-sortudo-botoes { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .inv-secao-chevron {
   font-size: 0.8rem;
@@ -1534,9 +1577,6 @@ button.chip-magia-ativa { cursor: pointer; }
   .atributo-mod { font-size: 1.4rem; }
   .atributo-nome { font-size: 0.6rem; }
 
-  /* Salvaguardas */
-  .salva-item { font-size: 0.8rem; padding: 4px 6px; }
-
   /* Slots de magia: compactar */
   .slots-grupo { gap: 6px; }
   .slots-grupo label[data-curto] { font-size: 0; min-width: 20px; }
@@ -1695,7 +1735,7 @@ button.chip-magia-ativa { cursor: pointer; }
 
 /* --- Pericias em lista customizada (ordem de relevancia) --- */
 .pericias-lista-custom {
-  columns: 2;
+  columns: var(--pericias-colunas, 2);
   column-gap: 16px;
 }
 .pericias-lista-custom .pericia-item {
@@ -1805,7 +1845,51 @@ button.chip-magia-ativa { cursor: pointer; }
 
 @media (max-width: 480px) {
   .pericias-por-atributo { columns: 1; }
-  .pericias-lista-custom { columns: 1; }
+}
+
+/* Card Perícias: a linha de Passivas ocupa a largura toda sob o título. */
+#card-pericias .card-recolhivel-titulo { flex-wrap: wrap; }
+.pericias-passivas { flex: 0 0 100%; min-width: 0; font-size: 0.8rem; color: var(--text-muted); }
+.pericias-passivas .sentido-item { display: inline-block; }
+.pericias-passivas .pericia-bonus { min-width: 0; }
+/* Coluna estreita: --pericias-colunas e --pericias-sigla valem também para um contêiner do card. */
+.pericias-lista-custom .pericia-atributo-tag { display: var(--pericias-sigla, inline); }
+.pericias-lista-custom .pericia-nome { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+/* Celular e coluna direita da ficha: linha estreita, sem a sigla do atributo. */
+@media (max-width: 479px), screen and (min-width: 1100px) {
+  .ficha-aberta #card-pericias { --pericias-sigla: none; }
+  .ficha-aberta .pericias-lista-custom { column-gap: 8px; }
+  .ficha-aberta .pericias-lista-custom .pericia-item { gap: 4px; padding-left: 4px; font-size: 0.82rem; }
+  .ficha-aberta .pericias-lista-custom .pericia-prof { width: 10px; height: 10px; }
+  .ficha-aberta .pericias-lista-custom .pericia-bonus { min-width: 20px; }
+}
+@media (max-width: 359px) {
+  #card-pericias { --pericias-colunas: 1; }
+}
+
+/* --- Ficha em duas colunas: turno e resto à esquerda, atributos e perícias à direita --- */
+@media screen and (min-width: 1100px) {
+  .ficha-aberta #app-content,
+  .ficha-aberta .ficha-atalhos-botoes { max-width: 1160px; }
+  .ficha-aberta .ficha-colunas {
+    display: grid; column-gap: 12px;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "turno lateral" "resto lateral";
+  }
+  .ficha-aberta .ficha-turno { grid-area: turno; min-width: 0; }
+  .ficha-aberta .ficha-resto { grid-area: resto; min-width: 0; }
+  .ficha-aberta .ficha-lateral { grid-area: lateral; min-width: 0; align-self: start; }
+  /* A margem negativa deixa a coluna acompanhar até o fim da página, abaixo da grade. */
+  .ficha-aberta .ficha-lateral.lateral-fixa { position: sticky; top: calc(var(--header-h) + var(--safe-top) + 52px); margin-bottom: -100vh; }
+  /* Rodapé só sob a coluna esquerda: 16 px do respiro da página, 400 da coluna e 12 do vão. */
+  .ficha-aberta #rodape-atribuicao { max-width: 1160px; padding-right: 428px; }
+  .ficha-aberta .ficha-lateral .atributos-grid { grid-template-columns: repeat(3, 1fr); }
+  .ficha-aberta .ficha-lateral .atributo-box { padding: 10px 4px; }
+  /* Respiro entre a última marca ("Conjuração") e o traço da salvaguarda. */
+  .ficha-aberta .ficha-lateral .atributo-box > :nth-last-child(2) { margin-bottom: 4px; }
+  .ficha-aberta .ficha-lateral .atributo-nome { font-size: 0.6rem; letter-spacing: 0; }
+  .ficha-aberta #ficha-atalhos [data-atalho-ficha="pericias"] { display: none; }
 }
 
 /* ============================================================

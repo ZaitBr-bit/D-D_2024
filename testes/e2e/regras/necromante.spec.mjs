@@ -26,9 +26,8 @@ test('subclasse Necromante: aparece com selo de origem e suas características n
   const { page, erros } = await abrirFicha(context, MAGO_NECRO(6), 'necro-ficha');
   await assentar(page).catch(() => {});
   await abrirTudo(page);
-  const secao = page.locator('.card', { has: page.locator('h2', { hasText: 'Subclasse — Necromante' }) });
-  await expect(secao).toBeVisible();
-  await expect(secao.locator('.selo-fonte')).toHaveText('Sup. 3');
+  const secao = page.locator('#card-talentos');
+  await expect(secao.locator('details[data-details-id="tracos-subclasse-Necromante"] > summary .selo-fonte')).toHaveText('Sup. 3');
   for (const nome of ['Versado em Necromancia', 'Livro de Magias Necromântico', 'Poder Sepulcral', 'Servos Mortos-Vivos', 'Servos Fortalecidos']) {
     await expect(secao.locator('summary', { hasText: nome })).toBeVisible();
   }

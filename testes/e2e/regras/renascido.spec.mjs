@@ -5,7 +5,7 @@
 // escolhas e o lembrete de Vantagem nas Salvaguardas Contra a Morte.
 // ============================================================
 import { test, expect } from '@playwright/test';
-import { ATRIBUTOS_REGRAS, abrirSite, abrirFicha, assentar, confirmarModal, satisfazerPasso, personagemEmCriacao, personagemSalvo, abrirIdentidade } from './helpers-regras.mjs';
+import { ATRIBUTOS_REGRAS, abrirSite, abrirFicha, assentar, confirmarModal, satisfazerPasso, personagemEmCriacao, personagemSalvo, abrirIdentidade, abrirGruposTracos } from './helpers-regras.mjs';
 
 const NOME_LIVRO = 'Suplemento 2';
 const CHAVE_VIDA_PASSADA = 'especie_Conhecimento de uma Vida Passada';
@@ -80,12 +80,15 @@ test('ficha: chips, escolhas, contador do 1d6 e lembrete de Vantagem contra a mo
   await abrirIdentidade(page);
 
   const chips = page.locator('#app-content .selo-fonte[data-fonte="ravenloft"]');
-  await expect(chips).toHaveCount(2);
+  // Identidade, rótulo da espécie à vista e título do grupo dela.
+  await expect(chips).toHaveCount(3);
   await conferirChip(page, chips.nth(0));
   await conferirChip(page, chips.nth(1));
+  await conferirChip(page, chips.nth(2));
 
   await expect(page.locator('[data-lembrete-morte]')).toContainText('Vantagem (Renascido)');
 
+  await abrirGruposTracos(page);
   await page.locator('summary', { hasText: 'Resistência Estranha' }).click();
   await expect(page.locator('text=Resistência escolhida: Necrótico')).toBeVisible();
 

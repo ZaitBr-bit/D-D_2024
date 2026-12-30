@@ -42,7 +42,7 @@ test('Magia Persistente numa magia de Concentração mantém a Concentração e 
   }, { message: 'a conjuração tem de registrar a Persistente no efeito da magia' })
     .toMatchObject({ concentracao: true });
   await page.evaluate(() => window.fecharModal?.());
-  await expect(page.locator('.salva-item', { hasText: 'Constituição' }).locator('[data-vd-info*="Magia Persistente"]'),
+  await expect(page.locator('[data-atributo="constituicao"] .salva-item').locator('[data-vd-info*="Magia Persistente"]'),
     'salvaguarda de Constituição mostra a Vantagem para manter a Concentração').toHaveCount(1);
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });

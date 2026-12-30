@@ -40,7 +40,7 @@ async function equiparESintonizar(page, nome) {
 
 /** Bônus de salvaguarda de Força exibido no card, como número. */
 async function salvaguardaForca(page) {
-  const txt = await page.locator('.salva-item', { hasText: 'Força' }).locator('.pericia-bonus').innerText();
+  const txt = await page.locator('[data-atributo="forca"] .salva-item').locator('.pericia-bonus').innerText();
   return Number(txt.replace('−', '-'));
 }
 

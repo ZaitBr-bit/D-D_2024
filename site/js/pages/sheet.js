@@ -23,6 +23,7 @@ import { char, classeData, salvar, iniciarAberturaFicha, concluirAberturaFicha, 
 // nunca o espelho `char.nivel` (o TOTAL).
 import { nivelNa } from '../regras-multiclasse.js';
 import { limparBarraFicha } from '../sheet/barra-ficha.js';
+import { soltarLateral } from '../sheet/colunas-ficha.js';
 import { renderFichaCompleta } from '../sheet/ficha.js';
 import { carregarCriaturasArtifice } from '../sheet/companheiros-artifice.js';
 import { carregarCriaturasFamiliar } from '../sheet/familiar.js';
@@ -344,6 +345,7 @@ export async function renderSheet(container, charId, { personagem, somenteLeitur
   if (!char) {
     // Redesenho na mesma rota (ficha excluída na nuvem) não passa por processarRota.
     limparBarraFicha();
+    soltarLateral();
     window.definirTituloHeader?.('Ficha');
     container.innerHTML = '<div class="empty-state"><h2>Personagem não encontrado</h2><button class="btn btn-primary" onclick="navegar(\'personagens\')">Voltar</button></div>';
     return;

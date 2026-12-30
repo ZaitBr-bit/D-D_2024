@@ -56,20 +56,16 @@ async function classificacaoDeHabilidade(page) {
   // o spec lia o DOM antes de renderFichaCompleta terminar e devolvia duas
   // listas vazias -- flake real, que so aparecia com a suite inteira
   // rodando em paralelo.
-  await page.waitForSelector('.card-header:has-text("Características de Classe")', { state: 'attached', timeout: 15_000 });
+  await page.waitForSelector('#card-talentos [data-details-id^="traco-classe-"]', { state: 'attached', timeout: 15_000 });
   return page.evaluate(() => {
     const saida = { ativas: [], passivas: [] };
-    for (const card of document.querySelectorAll('.card')) {
-      const titulo = card.querySelector('.card-header')?.textContent || '';
-      if (!titulo.includes('Características de Classe') && !titulo.includes('Subclasse')) continue;
-      for (const item of card.querySelectorAll('details')) {
-        const resumo = item.querySelector(':scope > summary');
-        if (!resumo) continue;
-        const nome = resumo.textContent.replace(/\s+/g, ' ').trim();
-        const badges = [...resumo.querySelectorAll('.badge')].map(b => b.textContent.trim());
-        if (badges.includes('Ativa')) saida.ativas.push(nome);
-        else if (badges.includes('Passiva')) saida.passivas.push(nome);
-      }
+    for (const item of document.querySelectorAll('[data-details-id^="traco-classe-"], [data-details-id^="traco-subclasse-"]')) {
+      const resumo = item.querySelector(':scope > summary');
+      if (!resumo) continue;
+      const nome = resumo.textContent.replace(/\s+/g, ' ').trim();
+      const badges = [...resumo.querySelectorAll('.badge')].map(b => b.textContent.trim());
+      if (badges.includes('Ativa')) saida.ativas.push(nome);
+      else if (badges.includes('Passiva')) saida.passivas.push(nome);
     }
     return saida;
   });

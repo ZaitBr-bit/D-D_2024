@@ -25,7 +25,7 @@
 // funções que classes-passivas.test.mjs já confrontou contra as 174
 // características de CLASSE BASE -- elas não sabem se o texto que recebem
 // veio de uma classe ou de uma subclasse, e de fato rodam sobre subclasse
-// de verdade via renderSecaoSubclasse (site/js/sheet/caracteristicas.js:
+// de verdade via gruposDeSubclasse (site/js/sheet/caracteristicas.js:
 // 57-80, chamando as duas em :64-65). CONSEQUÊNCIA: qualquer divergência
 // encontrada aqui que seja o MESMO padrão textual já registrado como uma
 // das 7 causas abertas em lacunas-conhecidas.mjs
