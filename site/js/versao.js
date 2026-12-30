@@ -13,13 +13,49 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.6.5';
+export const VERSAO_ATUAL = '3.6.6';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.6.6',
+    data: '2026-12-30',
+    rotulo: 'Forma Selvagem',
+    resumo: 'Em Forma Selvagem, a ficha inteira passa a mostrar os números da Fera.',
+    melhorias: [
+      {
+        grupo: '✨ Forma Selvagem',
+        itens: [
+          'Combate, atributos, salvaguardas, perícias, sentidos e defesas mostram os '
+            + 'valores da Fera, com o selo "Fera". PV e Dados de Vida continuam os seus.',
+          'Ataques da Fera no lugar das armas, com bônus e dano. Toque na linha para ler '
+            + 'a descrição.',
+          'Ao transformar, escolha entre fundir o equipamento ou continuar usando.',
+          'A forma termina sozinha com 0 PV ou ao ficar incapacitado. O aviso permite '
+            + 'cancelar e continuar em forma, sem gastar outro uso.',
+        ],
+      },
+    ],
+    correcoes: [
+      {
+        grupo: '🔧 Correções',
+        itens: [
+          'Magias em forma seguem o livro: o Círculo da Lua conjura as magias do círculo, '
+            + 'e o Druida 18 conjura todas, exceto as com material caro ou consumido.',
+          'Itens fundidos à forma não conjuram nem gastam cargas ou usos.',
+          'Bardo, Taumaturgo e Xamã recebem o bônus de perícia também como segunda classe.',
+          'A CA mínima da Pele-Casca não varia mais com a ordem dos efeitos.',
+          'Equipar armadura pesada encerra a Fúria também quando Bárbaro não é a primeira '
+            + 'classe.',
+          'Dados das Feras corrigidos: Gavião, Morcego, Cavalo Marinho Gigante, Elefante '
+            + 'e Polvo.',
+        ],
+      },
+    ],
+  },
   {
     versao: '3.6.5',
     data: '2026-12-29',

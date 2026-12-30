@@ -103,6 +103,7 @@ export function cardForma(c, selecionada) {
  * @param {string} titulo Título do popup.
  * @param {string} corpoHtml Conteúdo.
  * @param {{rotulo: string, aoClicar: Function}|null} [acao] Botão de escolha.
+ * @returns {HTMLElement} A sobreposição criada.
  */
 export function abrirPopupSobreposto(titulo, corpoHtml, acao = null) {
   document.getElementById('familiar-popup-sobreposicao')?.remove();
@@ -113,7 +114,7 @@ export function abrirPopupSobreposto(titulo, corpoHtml, acao = null) {
     <div class="inv-popup" role="dialog" aria-modal="true" aria-label="${escHtml(titulo)}">
       <h3 style="margin:0 0 6px;font-size:1rem">${escHtml(titulo)}</h3>
       <div class="md-content" style="font-size:0.85rem">${corpoHtml}</div>
-      <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:12px">
+      <div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;margin-top:12px">
         <button class="btn btn-secondary" id="btn-fechar-familiar-popup">Fechar</button>
         ${acao ? `<button class="btn btn-primary" id="btn-escolher-familiar-popup">${escHtml(acao.rotulo)}</button>` : ''}
       </div>
@@ -124,6 +125,7 @@ export function abrirPopupSobreposto(titulo, corpoHtml, acao = null) {
   sobreposicao.querySelector('#btn-escolher-familiar-popup')?.addEventListener('click', () => { fechar(); acao.aoClicar(); });
   document.body.appendChild(sobreposicao);
   ligarSelosFonte(sobreposicao);
+  return sobreposicao;
 }
 
 /**

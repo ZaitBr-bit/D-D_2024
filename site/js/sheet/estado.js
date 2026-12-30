@@ -38,6 +38,9 @@ let _somenteLeitura = false;
 /** Liga ou desliga a leitura de ficha alheia: ligada, `salvar()` não grava nada. */
 export function definirSomenteLeitura(valor) { _somenteLeitura = Boolean(valor); }
 
+/** Se a ficha aberta é de leitura (link compartilhado ou visão do mestre). */
+export function emSomenteLeitura() { return _somenteLeitura; }
+
 /** Persiste a ficha aberta (preserva o carimbo enquanto a ficha está abrindo). */
 export function salvar() {
   if (_somenteLeitura) return;

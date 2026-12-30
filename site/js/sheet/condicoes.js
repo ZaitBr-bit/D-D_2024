@@ -4,11 +4,17 @@
 // ============================================================
 import { defesasDeItens, ROTULO_SENTIDO, sentidosDeItens, TIPOS_DANO } from '../regras-passivos-itens.js';
 import { getMagia } from '../db.js';
+import { periciaEmForma } from '../regras-numeros-forma.js';
+import { resistenciasDaEspecie } from '../regras-resistencias-especie.js';
+import { classesDe } from '../regras-multiclasse.js';
+import { linhasDaSubclasseNoNivel } from '../regras-subclasse-escolhas.js';
 import { comQuadrados, textoComQuadrados } from '../regras-distancia.js';
 import { abrirModal, calcIntuicaoPassiva, escHtml, calcInvestigacaoPassiva, calcPercepcaoPassiva, mdParaHtml, toast } from '../utils.js';
 import { getEstadoFuria } from './classes/barbaro.js';
 import { getEstadoRecursosGuardiao } from './classes/guardiao.js';
 import { getEstadoRecursosPaladino } from './classes/paladino.js';
+import { forcaPrimordialAtiva } from './combate.js';
+import { formaEmJogo, personagemDaTela, seloFera } from './forma-numeros.js';
 import { char, especiesCache, salvar } from './estado.js';
 import { renderFichaCompleta } from './ficha.js';
 import { getConcentracaoAtiva } from './magias.js';
@@ -103,7 +109,7 @@ function coletarCondicoes() {
   const efMag = char.efeitos_magicos || [];
   // Uma por condição; ordem de precedência: Fúria/Auras, magia, item (a primeira fonte vale).
   const imunidadesMagia = efMag.filter(e => e.tipo === 'imunidade_condicao').map(e => ({ condicao: e.condicao, fonte: e.nome.replace(/ \(.*\)$/, '') }))
-    .concat(defesasDeItens(char).imunidadesCondicao.map(i => ({ condicao: i.condicao, fonte: i.origem })))
+    .concat(defesasDeItens(personagemDaTela()).imunidadesCondicao.map(i => ({ condicao: i.condicao, fonte: i.origem })))
     .concat((char.imunidades_condicao || []).map(c => ({ condicao: c, fonte: 'Característica de classe' })))
     .filter(im => !condicoesDeFuriaEAuras.has(im.condicao))
     .filter((im, idx, lista) => lista.findIndex(x => x.condicao === im.condicao) === idx);
@@ -201,16 +207,28 @@ export function renderSecaoCondicoes() {
   `;
 }
 
+/** Resistências concedidas pelas subclasses do personagem até o nível em cada classe. */
+function resistenciasDaSubclasse(p) {
+  return classesDe(p).flatMap(c => Array.from({ length: c.nivel }, (_, i) => linhasDaSubclasseNoNivel(c.subclasse, i + 1)).flat())
+    .flatMap(l => l.automatica?.resistencias || []);
+}
+
 /** Reúne as defesas, usadas pelo card Defesas e pelo botão do card de combate. */
 function coletarDefesas() {
-  const resistencias = [...(char.resistencias || [])];
+  // Em forma saem as resistências de espécie e entram as da Fera.
+  const forma = formaEmJogo();
+  const daEspecie = forma
+    ? resistenciasDaEspecie(char.especie, char.tracos_escolhidos).filter(r => !resistenciasDaSubclasse(char).includes(r))
+    : [];
+  const resistencias = (char.resistencias || []).filter(r => !daEspecie.includes(r));
   const vulnerabilidades = char.vulnerabilidades || [];
   const imunidades = [...(char.imunidades || [])];
 
   // Resistencias dinamicas da Furia ativa
   const _efDef = getEstadoFuria();
   const resistenciasFuriaAtivas = (_efDef?.ativa && _efDef?.resistencias) ? _efDef.resistencias : [];
-  const resistenciasTotais = [...resistencias];
+  const resistenciasDaFera = (forma?.bloco.resistencias || []).filter(r => !resistencias.includes(r));
+  const resistenciasTotais = [...resistencias, ...resistenciasDaFera];
   resistenciasFuriaAtivas.forEach(r => {
     if (!resistenciasTotais.includes(r)) resistenciasTotais.push(r);
   });
@@ -248,7 +266,7 @@ function coletarDefesas() {
   }
 
   // Defesas de itens mágicos ativos (4C): tipos já listados por outra fonte não se repetem.
-  const dItens = defesasDeItens(char);
+  const dItens = defesasDeItens(forma?.p ?? char);
   const resistenciasItem = dItens.resistencias.filter(r => !resistenciasTotais.includes(r.tipo));
   resistenciasItem.forEach(r => resistenciasTotais.push(r.tipo));
   const imunidadesItem = dItens.imunidades.filter(i => !imunidades.includes(i.tipo));
@@ -256,13 +274,13 @@ function coletarDefesas() {
   const temDefesa = resistenciasTotais.length > 0 || vulnerabilidades.length > 0 || imunidades.length > 0 || imunidadesMagicas.length > 0
     || dItens.imunidades.length > 0 || dItens.escolhasPendentes.length > 0;
 
-  return { resistencias, vulnerabilidades, imunidades, resistenciasTotais, resistenciasFuriaAtivas, resistenciasPetrificadoAtivas,
+  return { resistencias, resistenciasDaFera, nomeDaFera: forma?.criatura.nome, vulnerabilidades, imunidades, resistenciasTotais, resistenciasFuriaAtivas, resistenciasPetrificadoAtivas,
     resistenciasMagicas, imunidadesMagicas, resistenciasItem, imunidadesItem, dItens, vazia: !temDefesa };
 }
 
 /** Card Defesas, com a origem de cada uma; sem conteúdo devolve '', e o botão fica no card de combate. */
 export function renderSecaoDefesas() {
-  const { resistencias, vulnerabilidades, imunidades, resistenciasTotais, resistenciasFuriaAtivas, resistenciasPetrificadoAtivas,
+  const { resistencias, resistenciasDaFera, nomeDaFera, vulnerabilidades, imunidades, resistenciasTotais, resistenciasFuriaAtivas, resistenciasPetrificadoAtivas,
     resistenciasMagicas, imunidadesMagicas, resistenciasItem, imunidadesItem, dItens, vazia } = coletarDefesas();
   if (vazia) return '';
 
@@ -277,6 +295,9 @@ export function renderSecaoDefesas() {
     const temporariasMagia = resistenciasMagicas.filter(r => !fixas.includes(r) && !temporariasFuria.includes(r) && !temporariasPetrificado.includes(r));
     const partes = [];
     if (fixas.length > 0) partes.push(escHtml(fixas.join(', ')));
+    if (resistenciasDaFera.length > 0) {
+      partes.push(resistenciasDaFera.map(r => `${escHtml(r)} ${seloFera(`Resistência de ${nomeDaFera} a ${r}.`)}`).join(', '));
+    }
     if (temporariasFuria.length > 0) {
       partes.push(temporariasFuria.map(r => `<span style="color:var(--danger);font-weight:600" title="Fúria ativa">${escHtml(r)} (Fúria)</span>`).join(', '));
     }
@@ -352,13 +373,21 @@ export function visaoNoEscuroDaEspecie(personagem, cacheEspecies) {
  * @returns {Array<{rotulo: string, valor: string, origem?: string}>}
  */
 export function listaDeSentidos() {
-  const percepcao = calcPercepcaoPassiva(char);
-  const intuicao = calcIntuicaoPassiva(char);
-  const investigacao = calcInvestigacaoPassiva(char);
+  const forma = formaEmJogo();
+  const p = forma?.p ?? char;
+  // Em forma as passivas usam as perícias da forma.
+  const opcoes = { emFuria: !!getEstadoFuria()?.ativa, forcaPrimordialAtiva: forcaPrimordialAtiva() };
+  const passiva = (nome, calcular) => (forma ? 10 + periciaEmForma(char, forma.bloco, nome, opcoes).bonus : calcular(char));
+  const percepcao = passiva('Percepção', calcPercepcaoPassiva);
+  const intuicao = passiva('Intuição', calcIntuicaoPassiva);
+  const investigacao = passiva('Investigação', calcInvestigacaoPassiva);
 
-  // Visão no Escuro: a de item (4C) quando supera a da espécie.
-  const base = visaoNoEscuroDaEspecie(char, especiesCache);
-  const sentidosItem = sentidosDeItens(char, base);
+  // Visão no Escuro: a de item (4C) quando supera a da espécie (em forma, a da Fera).
+  const daFera = forma?.bloco.sentidos || [];
+  const base = forma
+    ? daFera.find(s => s.rotulo === ROTULO_SENTIDO.visao_no_escuro)?.metros || 0
+    : visaoNoEscuroDaEspecie(char, especiesCache);
+  const sentidosItem = sentidosDeItens(p, base);
   const veItem = sentidosItem.find(s => s.sentido === 'visao_no_escuro');
   const visaoEscuro = veItem ? `${veItem.metros} m` : (base > 0 ? `${base} m` : '');
   const origemVE = veItem ? veItem.origem : '';
@@ -376,7 +405,7 @@ export function listaDeSentidos() {
   const sentidosItemExtras = sentidosItem.filter(s => s.sentido !== 'visao_no_escuro'
     && !(s.sentido === 'visao_as_cegas' && sentidoExtra && s.metros <= 9));
 
-  return [
+  const lista = [
     { rotulo: 'Percepção', valor: String(percepcao) },
     { rotulo: 'Intuição', valor: String(intuicao) },
     { rotulo: 'Investigação', valor: String(investigacao) },
@@ -384,6 +413,14 @@ export function listaDeSentidos() {
     ...(sentidoExtra ? [{ rotulo: 'Visão às Cegas', valor: comQuadrados(sentidoExtra) }] : []),
     ...sentidosItemExtras.map(s => ({ rotulo: ROTULO_SENTIDO[s.sentido], valor: comQuadrados(`${s.metros} m`), origem: s.origem })),
   ];
+  // Demais sentidos da Fera: com o mesmo nome de outra fonte, fica o maior alcance.
+  for (const s of daFera.filter(x => x.rotulo !== ROTULO_SENTIDO.visao_no_escuro)) {
+    const item = { rotulo: s.rotulo, valor: comQuadrados(`${s.metros} m`) };
+    const i = lista.findIndex(x => x.rotulo === s.rotulo);
+    if (i < 0) lista.push(item);
+    else if (parseFloat(lista[i].valor.replace(',', '.')) < s.metros) lista[i] = item;
+  }
+  return lista;
 }
 
 /**

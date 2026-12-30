@@ -35,6 +35,9 @@ const CASOS = [
   ['marcial', 'Druida 5 Terra em forma', emForma('Círculo da Terra')],
   ['marcial', 'Druida 5 Terra / Guerreiro 5 em forma', emForma('Círculo da Terra', c('Guerreiro', 5, 1))],
   ['conjurador', 'Druida 5 Lua em forma', emForma('Círculo da Lua')],
+  ['conjurador', 'Druida 18 Terra em forma', {
+    ...emForma('Círculo da Terra'), ...p(c('Druida', 18, 0, 'Círculo da Terra')),
+  }],
   ['conjurador', 'ficha antiga sem classes[]', { classe: 'Mago', nivel: 5 }],
 ];
 

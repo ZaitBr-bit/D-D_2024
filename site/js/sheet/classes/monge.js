@@ -7,6 +7,7 @@
 import { atributoEfetivo } from '../../regras-atributos.js';
 import { bonusProficiencia, calcMod } from '../../utils.js';
 import { char } from '../estado.js';
+import { personagemDaTela } from '../forma-numeros.js';
 import { temClasse, nivelNa, subclasseDe } from '../../regras-multiclasse.js';
 import { dadosDe } from '../contexto-classe.js';
 
@@ -58,11 +59,11 @@ export function getEstadoRecursosMonge() {
   // TOTAL do personagem (livro:2047), nao o nivel na classe Monge -- por
   // isso le char.nivel direto aqui, em vez da variavel `nivel` (que e
   // nivelNa e alimenta so os degraus de progressao do Monge abaixo).
-  const cdFoco = 8 + bonusProficiencia(char.nivel || 1) + calcMod(atributoEfetivo(char, 'sabedoria'));
+  const cdFoco = 8 + bonusProficiencia(char.nivel || 1) + calcMod(atributoEfetivo(personagemDaTela(), 'sabedoria'));
 
   // Desviar Ataques (nível 3+): 1d10 + mod Des + nível
   const desviarAtivo = nivel >= 3;
-  const desviarReducao = `1d10 + ${calcMod(atributoEfetivo(char, 'destreza'))} + ${nivel}`;
+  const desviarReducao = `1d10 + ${calcMod(atributoEfetivo(personagemDaTela(), 'destreza'))} + ${nivel}`;
 
   // Queda Lenta (nível 4+): reduz 5 × nível
   const quedaLentaAtiva = nivel >= 4;

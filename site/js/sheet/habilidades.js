@@ -16,7 +16,8 @@ import { _abrirEscolhaAnimalFuria, getEstadoFuria } from './classes/barbaro.js';
 import { getEstadoInspiracaoBardo } from './classes/bardo.js';
 import { abrirSelecaoFamiliar, interceptarConvocarFamiliar, registrarFamiliarPendente } from './familiar.js';
 import { aplicarResilienciaSepulcral } from './necromante.js';
-import { abrirGerenciarFormas, encerrarFormaSelvagem, iniciarFormaSelvagem, motivoSemConjuracaoEmForma } from './forma-selvagem.js';
+import { deslocamentoEmForma, formaEmJogo, personagemDaTela } from './forma-numeros.js';
+import { abrirGerenciarFormas, encerrarFormaSelvagem, iniciarFormaSelvagem, motivoEmFormaPorNome, motivoSemConjuracaoEmForma } from './forma-selvagem.js';
 import { dispensarFamiliar } from '../regras-familiar.js';
 import { abrirModalArmaPacto, abrirModalPactoDoTomo, encerrarVinculoArmaPacto, abrirModalProtetores, abrirModalRecursosBruxo, alternarDisparoProtetores, conjurarPorInvocacao, getEstadoRecursosBruxo, recuperarEspacosMagiaBruxo, usarPunicaoMistica, usarSorvedouroVida } from './classes/bruxo.js';
 import { getEstadoRecursosClerigo, getEstadoSubclassesClerigo, getProgressaoClerigo } from './classes/clerigo.js';
@@ -31,7 +32,7 @@ import { controleCaracteristicaArtifice } from './classes/artifice.js';
 import { getEstadoRecursosMonge } from './classes/monge.js';
 import { getEstadoRecursosPaladino } from './classes/paladino.js';
 import { ataqueImprudenteAtivo, formatarMetros, getDeslocamentoFinal, parseMetros, temArmaduraPesadaEquipada } from './combate.js';
-import { char, definirMagiasSempre, especiesCache, salvar } from './estado.js';
+import { char, definirMagiasSempre, especiesCache, indiceMagiasCache, salvar } from './estado.js';
 import { renderFichaCompleta } from './ficha.js';
 import { MAX_SELETOR, numberPickerHtml, setupNumberPicker } from './hp-descanso.js';
 import { abrirModalMaestrias, tetoMaestrias } from './maestrias.js';
@@ -762,6 +763,9 @@ export function setupEventosHabilidades() {
       // Recuperação Natural — magia grátis
       if (acao === 'recuperacao_magia') {
         if (sub.terra.recuperacao_natural_magia_usada) { toast('Magia de círculo grátis já usada.', 'error'); return; }
+        // A característica não informa a magia: sem nome nem componentes.
+        const semConjuracao = motivoSemConjuracaoEmForma({ nome: '', componentes: '' });
+        if (semConjuracao) { toast(semConjuracao, 'error'); return; }
         sub.terra.recuperacao_natural_magia_usada = true;
         toast('Recuperação Natural — magia de círculo druídico conjurada sem slot!', 'success');
       }
@@ -1220,6 +1224,8 @@ export function setupEventosHabilidades() {
           toast('Companheiro Dracônico já foi usado neste descanso longo.', 'error');
           return;
         }
+        const semConjuracao = motivoSemConjuracaoEmForma({ nome: 'Invocar Dragão', componentes: '' });
+        if (semConjuracao) { toast(semConjuracao, 'error'); return; }
         dr.companheiro_draconico_usado = true;
         toast('Companheiro Dracônico usado: Invocar Dragão sem gasto de espaço.', 'success');
       }
@@ -1446,7 +1452,7 @@ export function setupEventosHabilidades() {
       e.preventDefault();
       const nomeMagia = btn.dataset.conjurarPacto;
       const circulo = parseInt(btn.dataset.conjurarPactoCirc, 10);
-      const semConjuracao = motivoSemConjuracaoEmForma();
+      const semConjuracao = motivoEmFormaPorNome(nomeMagia);
       if (semConjuracao) { toast(semConjuracao, 'error'); return; }
       // Magia concedida por invocação: aplica a regra própria dela (uso
       // limitado, condição, PV temporários máximos).
@@ -1518,6 +1524,8 @@ export function setupEventosHabilidades() {
       // Ação Usar Magia: conjura Convocar Familiar (sem componentes Materiais)
       // gastando um uso de Forma Selvagem OU um espaço de magia. O jogador
       // escolhe a forma e o custo; o familiar é Feérico e some no Descanso Longo.
+      const semConjuracao = motivoSemConjuracaoEmForma({ nome: 'Convocar Familiar', componentes: '' });
+      if (semConjuracao) { toast(semConjuracao, 'error'); return; }
       const temEspaco = reservasDeEspacos().some(r => r.fonte === 'conjuracao' && r.disponiveis > 0);
       abrirSelecaoFamiliar('companheiro', (custo) => {
         let gasto;
@@ -2331,6 +2339,8 @@ export function setupEventosHabilidades() {
           toast('Escolha antes quais magias são a sua Maestria de Magias.', 'error');
           return;
         }
+        const semConjuracao = motivoEmFormaPorNome(nome);
+        if (semConjuracao) { toast(semConjuracao, 'error'); return; }
         const circulo = acao === 'maestria-1' ? 1 : 2;
         conjurarSemEspaco(nome, circulo, `${nome} conjurada no ${circulo}º círculo sem gastar espaço!`);
         return;
@@ -2348,6 +2358,8 @@ export function setupEventosHabilidades() {
           toast(`${nome} já foi usada como assinatura neste descanso.`, 'error');
           return;
         }
+        const semConjuracao = motivoEmFormaPorNome(nome);
+        if (semConjuracao) { toast(semConjuracao, 'error'); return; }
         if (ehPrimeira) char.recursos.mago.assinatura_magia_1_usada = true;
         else char.recursos.mago.assinatura_magia_2_usada = true;
         // Gravar o uso ANTES de conjurar: a conjuração pode abrir o modal de
@@ -2670,6 +2682,8 @@ export function setupEventosHabilidades() {
           char.recursos.guerreiro.subclasses.combatente_psiquico.mestre_telecinetico_usado = false;
           toast('Mestre Telecinético recuperado gastando 1 dado!', 'success');
         } else {
+          const semConjuracao = motivoEmFormaPorNome('Telecinese');
+          if (semConjuracao) { toast(semConjuracao, 'error'); return; }
           char.recursos.guerreiro.subclasses.combatente_psiquico.mestre_telecinetico_usado = true;
           toast('Telecinese conjurada sem espaço! INT como atributo de conjuração. Ataque com arma como Ação Bônus.', 'success');
         }
@@ -2692,7 +2706,7 @@ export function setupEventosHabilidades() {
       if (!char.recursos) char.recursos = {};
 
       if (acao === 'ativar') {
-        if (temArmaduraPesadaEquipada()) {
+        if (temArmaduraPesadaEquipada(personagemDaTela())) {
           toast('Não é possível entrar em Fúria com armadura pesada equipada.', 'error');
           return;
         }
@@ -3549,7 +3563,7 @@ export function renderFeatureItem(f, source, ctx) {
     if (!char.recursos) char.recursos = {};
     const usada = !!char.recursos.presenca_intimidante_usada;
     const nivel = char.nivel || 1;
-    const modFor = calcMod(atributoEfetivo(char, 'forca'));
+    const modFor = calcMod(atributoEfetivo(personagemDaTela(), 'forca'));
     const cdPresenca = 8 + modFor + bonusProficiencia(nivel);
     usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${usada ? 'Usada' : 'Disponível'}</span>`;
     usosHtmlBody = `
@@ -3632,7 +3646,7 @@ export function renderFeatureItem(f, source, ctx) {
     `;
   } else if (ehDancaGingaFascinante) {
     // Dança: Ginga Fascinante (nv3) — exibir CA alternativa
-    const modDes = calcMod(atributoEfetivo(char, 'destreza'));
+    const modDes = calcMod(atributoEfetivo(personagemDaTela(), 'destreza'));
     const modCar = calcMod(atributoEfetivo(char, 'carisma'));
     const caGinga = 10 + modDes + modCar;
     const dadoInsp = getEstadoInspiracaoBardo()?.dado || 6;
@@ -3732,7 +3746,7 @@ export function renderFeatureItem(f, source, ctx) {
     if (!char.recursos.bardo.subclasses.glamour) char.recursos.bardo.subclasses.glamour = {};
     const usada = !!char.recursos.bardo.subclasses.glamour.magia_fascinante_usada;
     const nivel = char.nivel || 1;
-    const cdFeitico = 8 + calcMod(atributoEfetivo(char, 'carisma')) + bonusProficiencia(nivel);
+    const cdFeitico = 8 + calcMod(atributoEfetivo(personagemDaTela(), 'carisma')) + bonusProficiencia(nivel);
     usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${usada ? 'Usada' : 'Disponível'}</span>`;
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
@@ -4592,7 +4606,7 @@ export function renderFeatureItem(f, source, ctx) {
     `;
   } else if (ehSobrevivente) {
     // Campeão nv18: Sobrevivente — duas passivas
-    const modCon = calcMod(atributoEfetivo(char, 'constituicao'));
+    const modCon = calcMod(atributoEfetivo(personagemDaTela(), 'constituicao'));
     const curaInicio = 5 + modCon;
     usosHtmlBody = `
       <div style="padding:4px 0 4px 16px;font-size:0.8rem">
@@ -4715,7 +4729,8 @@ export function renderFeatureItem(f, source, ctx) {
     // Ladrão nv3: Andarilho de Telhados — passiva
     const espAndarilho = especiesCache?.especies?.find(e => e.nome === char.especie);
     const baseAndarilho = espAndarilho ? getDeslocamento(espAndarilho.texto_completo) : '9 metros';
-    const deslocAndarilhoNum = parseMetros(getDeslocamentoFinal(baseAndarilho), 9);
+    const formaAndarilho = formaEmJogo();
+    const deslocAndarilhoNum = parseMetros(formaAndarilho ? deslocamentoEmForma(formaAndarilho) : getDeslocamentoFinal(baseAndarilho), 9);
     usosHtmlBody = `
       <div style="padding:4px 0 4px 16px;font-size:0.8rem">
         <div style="color:var(--accent);font-weight:600">Passiva</div>
@@ -4814,7 +4829,7 @@ export function renderFeatureItem(f, source, ctx) {
   } else if (ehGolpeMortal) {
     // Assassino nv17: Golpe Mortal — passiva 1a rodada
     const nivel = char.nivel || 1;
-    const modDes = calcMod(atributoEfetivo(char, 'destreza'));
+    const modDes = calcMod(atributoEfetivo(personagemDaTela(), 'destreza'));
     const cdGolpeMortal = 8 + modDes + bonusProficiencia(nivel);
     usosHtmlBody = `
       <div style="padding:4px 0 4px 16px;font-size:0.8rem">

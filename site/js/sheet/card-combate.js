@@ -106,24 +106,27 @@ function renderPontosDeVida() {
 }
 
 /** CA, Iniciativa, Deslocamento, Ataques e Proficiência em cinco colunas. */
-function renderNumeros({ ca, caCandidatas, caAtiva, caEmpatadas, iniciativa, deslocamento, ataquesPorAcao, prof, chipsCa, chipsDeslocamento }) {
+function renderNumeros({ ca, caCandidatas, caAtiva, caEmpatadas, iniciativa, deslocamento, ataquesPorAcao, prof, chipsCa, chipsDeslocamento, selos = {} }) {
   const { numero, extra, sobrecarga } = deslocamento;
   return `
     <div class="stats-row combate-numeros">
       <div class="stat-box">
         <div class="stat-label">CA</div>
+        ${selos.ca || ''}
         <div class="stat-value">${ca}</div>
         ${caCandidatas.length >= 2 && caAtiva ? `<div class="no-print" style="font-size:0.62rem;margin-top:2px"><span data-ca-acao="escolher-alternativa" style="display:inline-flex;align-items:center;gap:3px;background:var(--bg-hover, transparent);border:1px solid var(--border-light);border-radius:8px;padding:1px 6px;cursor:pointer;color:var(--text-muted)" title="${escHtml(`CA sem armadura: ${caAtiva.classe}${caEmpatadas ? '. As fontes empatam em valor -- a escolha nao muda o numero agora, mas decide o que acontece ao equipar um Escudo' : ''}. Clique para trocar a fonte.`)}">${escHtml(caAtiva.classe)} &#9662;</span></div>` : ''}
         ${chipsCa}
       </div>
       <div class="stat-box">
         <div class="stat-label" data-curto="Inic.">Iniciativa</div>
+        ${selos.iniciativa || ''}
         <div class="stat-value">${fmtMod(iniciativa.valor)}</div>
         ${iniciativa.vantagem ? `<div style="font-size:0.65rem;color:var(--success);font-weight:700"${iniciativa.fontesVantagem?.length ? ` title="${escHtml(iniciativa.fontesVantagem.join(', '))}"` : ''}>Vantagem</div>` : ''}
         ${iniciativa.dadosExtras?.length ? `<div style="font-size:0.65rem;color:var(--accent);font-weight:700" title="${escHtml(iniciativa.dadosExtras.join(', '))}">${escHtml(iniciativa.dadosExtras.map((d) => `+${d.split(' ')[0]}`).join(' '))}</div>` : ''}
       </div>
       <div class="stat-box" ${sobrecarga ? 'style="cursor:pointer" onclick="window.avisarSobrecargaDeslocamento()"' : ''}>
         <div class="stat-label" data-curto="Desl.">Deslocamento</div>
+        ${selos.deslocamento || ''}
         <div class="stat-value">${numero}<br><span class="stat-unit">metros · ${metrosParaQuadrados(parseFloat(String(numero).replace(',', '.')))} q</span></div>
         ${extra ? `<div style="font-size:0.6rem;color:var(--text-muted)">${comQuadrados(extra)}</div>` : ''}
         ${chipsDeslocamento}

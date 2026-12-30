@@ -100,7 +100,7 @@ test('Druida do Círculo da Terra: em Forma Selvagem Ataques sobe, e volta ao sa
   await page.locator('#btn-confirmar-forma-selvagem').click();
   await assentar(page).catch(() => {});
   await expect(page.locator('#card-forma-selvagem')).toContainText('Lobo');
-  await esperarOrdem(page, 'Ataques', 'Magias');
+  await esperarOrdem(page, 'Ataques da Fera', 'Magias');
 
   await page.locator('#card-forma-selvagem [data-druida-forma-acao="encerrar"]').click();
   await assentar(page).catch(() => {});

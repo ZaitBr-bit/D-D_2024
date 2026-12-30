@@ -11,8 +11,12 @@ import { magiasDeItens } from '../regras-magias-itens.js';
 import { conjuraPorAlgumaClasse } from '../regras-multiclasse-conjuracao.js';
 import { ordemDosBlocos, perfilDaFicha } from '../regras-ordem-ficha.js';
 import { possuiAlgumaMagia } from '../regras-origens-magia.js';
+import { atributoEfetivo } from '../regras-atributos.js';
+import { caNaForma, SUBCLASSE_LUA } from '../regras-forma-selvagem.js';
+import { subclasseDe } from '../regras-multiclasse.js';
 import { resolverPassivosTalentos } from '../talentos-effects.js';
-import { bonusProficiencia, calcCA, calcMod, calcPVMulticlasse, coletarCAsAlternativas, equipamentoDeCA, escHtml, escolherCAAlternativa, getDeslocamento, getTamanho } from '../utils.js';
+import { caEmForma } from '../regras-numeros-forma.js';
+import { bonusProficiencia, calcCA, calcMod, calcPVMulticlasse, coletarCAsAlternativas, equipamentoDeCA, escHtml, escolherCAAlternativa, fmtMod, getDeslocamento, getTamanho } from '../utils.js';
 import { atualizarBarraFicha } from './barra-ficha.js';
 import { renderCardAtributos } from './card-atributos.js';
 import { renderCardCombate, setupEventosCardCombate } from './card-combate.js';
@@ -27,7 +31,9 @@ import { setupEventosFamiliar } from './familiar.js';
 import { setupEventosMortosVivos } from './necromante.js';
 import { renderSecaoLaminaCantante, setupEventosLaminaCantante } from './lamina-cantante.js';
 import { renderSecaoLaminaMaldita, setupEventosLaminaMaldita } from './lamina-maldita.js';
-import { renderSecaoFormaSelvagem, setupEventosFormaSelvagem } from './forma-selvagem.js';
+import { tamanhoDaForma } from '../regras-familiar.js';
+import { deslocamentoEmForma, formaEmJogo, seloFera, semParenteseExterno } from './forma-numeros.js';
+import { conferirFimDaForma, renderSecaoFormaSelvagem, setupEventosFormaSelvagem } from './forma-selvagem.js';
 import { getEstadoRecursosGuardiao } from './classes/guardiao.js';
 import { setupEventosDetalhesColapso, setupEventosTruquesColapso } from './colapso.js';
 import { getAtaquesPorAcao, getDeslocamentoFinal, getModIniciativa, getTruquesExtraEstiloLuta, setupEventosVantagemDesvantagem } from './combate.js';
@@ -41,6 +47,7 @@ import { setupEventosDescanso, setupEventosHP, sincronizarBonusPvNiveis } from '
 import { getEstadoCarga, renderSecaoInventario, setupEventosInventarioSheet } from './inventario.js';
 import { renderSecaoMagias, setupEventosEspacosMagia } from './magias.js';
 import { renderSecaoAtaques, setupEventosAtaques } from './ataques.js';
+import { renderAtaquesFera, setupEventosAtaquesFera } from './ataques-fera.js';
 import { migrarMulticlasse } from './migracoes.js';
 import { montarRecursosClasse, renderCardRecursosClasse, renderFaixaRecursosMagias, setupEventosRecursosClasse } from './recursos-classe.js';
 import { abrirModalRecuperarDadivaEpica, precisaRecuperarDadivaEpica } from './talentos.js';
@@ -89,6 +96,20 @@ function chipsEfeitosMagicos(filtro) {
   }).join('')}</div>`;
 }
 
+/** Selos "Fera" de CA, Iniciativa e Deslocamento, cada um com a conta. */
+function selosDeCombate(forma, { ca, iniciativa, deslocamento }) {
+  const nome = forma.criatura.nome;
+  const lua = subclasseDe(char, 'Druida') === SUBCLASSE_LUA;
+  const doCirculo = lua
+    ? `, 13 + Sabedoria do Círculo da Lua (${caNaForma(forma.criatura, SUBCLASSE_LUA, calcMod(atributoEfetivo(forma.p, 'sabedoria')))})`
+    : '';
+  return {
+    ca: seloFera(`CA em forma (${nome}): maior entre a da Fera (${forma.bloco.ca})${doCirculo} e as suas com os atributos da forma, mais os bônus. Total ${ca}.`),
+    iniciativa: seloFera(`Iniciativa de ${nome} (${fmtMod(forma.bloco.iniciativa)}), mais os seus bônus. Total ${fmtMod(iniciativa.valor)}.`),
+    deslocamento: seloFera(`Deslocamento de ${nome} (${forma.criatura.deslocamento}), com os seus bônus e condições: ${semParenteseExterno(deslocamento)}.`),
+  };
+}
+
 export function renderFichaCompleta() {
   // Reconcilia classes[] a partir dos espelhos ANTES de qualquer leitura de
   // classesData/contextosDeClasse.
@@ -123,9 +144,14 @@ export function renderFichaCompleta() {
   // varredura de Set sobre a lista de talentos por render.
   definirPassivosTalentos(resolverPassivosTalentos(char));
 
+  // Antes de qualquer cálculo: a forma encerrada já não conta nos números.
+  const avisarFimDaForma = conferirFimDaForma();
+
   const estadoDetails = salvarEstadoDetails();
   const prof = bonusProficiencia(char.nivel);
-  const ca = calcCA(char, passivosTalentosCache);
+  // Em Forma Selvagem os números saem da cópia em jogo; PV e recursos continuam em `char`.
+  const forma = formaEmJogo();
+  const ca = forma ? caEmForma(char, forma.criatura, passivosTalentosCache) : calcCA(char, passivosTalentosCache);
   // CA alternativa: as candidatas e a ativa, para o seletor da caixa de CA.
   //
   // O contexto de equipamento e OBRIGATORIO e sai de equipamentoDeCA(), a
@@ -134,7 +160,7 @@ export function renderFichaCompleta() {
   // livro exclui (Classes.md:5174-5176) e que calcCA ja nao conta. Tela e
   // numero divergiriam, e o seletor mostraria uma fonte inativa.
   const _caEquip = equipamentoDeCA(char);
-  const caCandidatas = coletarCAsAlternativas(char, {
+  const caCandidatas = forma ? [] : coletarCAsAlternativas(char, {
     temArmadura: !!_caEquip.armadura, temEscudo: !!_caEquip.escudo,
   });
   const caAtiva = escolherCAAlternativa(char, caCandidatas);
@@ -145,7 +171,7 @@ export function renderFichaCompleta() {
     && caCandidatas.every(c => c.valor === caCandidatas[0].valor);
   // atributo-base: este modCon só alimenta o recálculo de PV de ficha corrompida (pv_max <= 0) com o valor-base; nesse ramo o marcador do bônus de item é zerado e sincronizarBonusPvNiveis reaplica o bônus no render seguinte
   const modCon = calcMod(char.atributos.constituicao);
-  const iniciativa = getModIniciativa();
+  const iniciativa = forma ? getModIniciativa(forma.p, { base: forma.bloco.iniciativa }) : getModIniciativa();
   const ataquesPorAcao = getAtaquesPorAcao();
   const estadoGuardiao = getEstadoRecursosGuardiao();
   // O card Magias aparece por qualquer um destes caminhos; os recursos das
@@ -193,16 +219,20 @@ export function renderFichaCompleta() {
   // Calcular deslocamento e tamanho a partir dos dados da espécie
   const _espData = especiesCache?.especies?.find(e => e.nome === char.especie);
   const _deslocamentoBase = _espData ? getDeslocamento(_espData.texto_completo) : '9 metros';
-  const _deslocamento = getDeslocamentoFinal(_deslocamentoBase);
-  const _deslMatch = _deslocamento.match(/^([\d,\.]+)\s*metros(.*)$/);
+  const _deslocamento = forma ? deslocamentoEmForma(forma) : getDeslocamentoFinal(_deslocamentoBase);
+  const _deslMatch = (forma ? semParenteseExterno(_deslocamento) : _deslocamento).match(/^([\d,\.]+)\s*metros(.*)$/);
   const _deslNumero = _deslMatch ? _deslMatch[1] : _deslocamento;
-  const _deslExtra = _deslMatch ? (_deslMatch[2] || '').trim() : '';
-  const _tamanho = char.tamanho || (_espData ? getTamanho(_espData.texto_completo) : 'Médio');
-  const _deslSobrecarga = !!(char?.config?.sobrecarga_afeta_deslocamento && getEstadoCarga().sobrecarregado);
+  const _deslExtra = _deslMatch ? (_deslMatch[2] || '').replace(/^,/, '').trim() : '';
+  const _tamanho = (forma && tamanhoDaForma(forma.criatura)) || char.tamanho || (_espData ? getTamanho(_espData.texto_completo) : 'Médio');
+  const _deslSobrecarga = !forma && !!(char?.config?.sobrecarga_afeta_deslocamento && getEstadoCarga().sobrecarregado);
+
+  const selos = forma ? selosDeCombate(forma, { ca, iniciativa, deslocamento: _deslocamento }) : {};
 
   // HTML dos blocos do turno; a ordem vem de ordemDosBlocos.
   const blocosDoTurno = {
-    ataques: renderSecaoLaminaCantante() + renderSecaoLaminaMaldita() + renderSecaoAtaques(),
+    // Em forma, armas e lâminas saem da tela.
+    ataques: forma ? renderAtaquesFera()
+      : renderSecaoLaminaCantante() + renderSecaoLaminaMaldita() + renderSecaoAtaques(),
     emCampo: renderSecaoEmCampo(),
     magias: temSecaoMagias ? renderSecaoMagias(renderFaixaRecursosMagias(recursosClasse.magias)) : '',
     recursos: renderCardRecursosClasse(recursosClasse.recursos),
@@ -229,6 +259,7 @@ export function renderFichaCompleta() {
       deslocamento: { numero: _deslNumero, extra: _deslExtra, sobrecarga: _deslSobrecarga },
       ataquesPorAcao, prof, especie: _espData, tamanho: _tamanho, estadoGuardiao,
       syncHtml: _renderSyncIndicadorHtml(),
+      selos,
       estadosHtml: renderBotoesEstados(),
       chipsCa: chipsEfeitosMagicos((ef) => ef.tipo !== 'deslocamento'),
       chipsDeslocamento: chipsEfeitosMagicos((ef) => ef.tipo === 'deslocamento'),
@@ -278,6 +309,7 @@ export function renderFichaCompleta() {
   setupEventosEdicao();
   setupEventosInventarioSheet();
   setupEventosAtaques();
+  setupEventosAtaquesFera();
   setupEventosEspacosMagia();
   setupEventosHabilidades();
   setupEventosArtifice();
@@ -310,6 +342,7 @@ export function renderFichaCompleta() {
   });
   // Depois da barra: a medida usa a faixa de atalhos.
   acompanharLateral();
+  avisarFimDaForma?.();
 }
 
 // Grava a ordem escolhida no select de Perícias e redesenha a ficha.

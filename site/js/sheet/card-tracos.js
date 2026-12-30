@@ -7,6 +7,7 @@ import { bonusProficiencia, escHtml } from '../utils.js';
 import { gruposDeCaracteristicas, gruposDeSubclasse, gruposDeTracosEspecie } from './caracteristicas.js';
 import { renderCardProficiencias } from './card-proficiencias.js';
 import { char, passivosTalentosCache } from './estado.js';
+import { formaEmJogo } from './forma-numeros.js';
 import { gruposDeTalentos } from './talentos.js';
 
 /** Pontos de Sorte do talento Sortudo, com os dois botões sempre visíveis. */
@@ -35,11 +36,17 @@ function comSortudo(aVista) {
   return [...outros, { id: 'tracos-talentos', titulo: 'Talentos', linhas: [...(talentos?.linhas || []), sortudo] }];
 }
 
+/** Aviso no grupo da espécie enquanto o personagem está em forma. */
+function avisoEmForma(id) {
+  return id === 'tracos-especie' && formaEmJogo() ? '<span class="tracos-sem-efeito">Sem efeito em Forma Selvagem</span>' : '';
+}
+
 /** Linhas com uso de uma origem, sob um rótulo pequeno e sem recolher. */
 function renderOrigem({ id, titulo, linhas }) {
   return `
     <div class="tracos-origem" data-origem="${escHtml(id)}">
       <h3 class="tracos-origem-titulo">${titulo}</h3>
+      ${avisoEmForma(id)}
       ${linhas.join('')}
     </div>`;
 }
@@ -50,6 +57,7 @@ function renderGrupo({ id, titulo, linhas, pendentes }) {
     <details class="card-recolhivel tracos-grupo" data-details-id="${escHtml(id)}">
       <summary class="card-recolhivel-titulo">
         <h3>${titulo} (${linhas.length})</h3>
+        ${avisoEmForma(id)}
         ${pendentes ? `<span class="tracos-pendentes">${pendentes} a escolher</span>` : ''}
         <span class="card-recolhivel-chevron no-print">&#9660;</span>
       </summary>

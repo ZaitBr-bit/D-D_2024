@@ -205,7 +205,7 @@ const ALVOS = [
     pisoPorClasse: 18,
     excecoes: [
       {
-        linha: "if (pericia?.atributo === 'Força' && char.especie === 'Golias' && (char.nivel || 1) >= 5) {",
+        linha: "if (pericia?.atributo === 'Força' && p.especie === 'Golias' && (char.nivel || 1) >= 5) {",
         feature: 'Forma Grande (traço de espécie do Goliás)',
         motivo:
           'Traço de ESPÉCIE, não de classe: espécie não tem "nível na classe". O ' +
@@ -214,7 +214,8 @@ const ALVOS = [
           'o espelho char.nivel guarda (regras-multiclasse.js). Mesma família do ' +
           '`pb` de Mãos Curativas do Aasimar, que o sub-projeto 3c preservou pelo ' +
           'mesmo motivo e declarou no guarda dele. A Tarefa 2b examinou esta linha ' +
-          'uma a uma junto com as outras 14 e a preservou de propósito.',
+          'uma a uma junto com as outras 14 e a preservou de propósito. A espécie vem do ' +
+          'personagem em jogo (`p`), sem espécie na Forma Selvagem.',
       },
     ],
   },
@@ -489,19 +490,6 @@ const UTILS_ESPELHOS_FORA_DO_ESCOPO_3D = [
   'return getAtributoConjuracaoSubclasse(personagem?.classe, personagem?.subclasse);',
   // Feiticaria Inata (Feiticeiro): espelho da classe inicial.
   "if (personagem.classe === 'Feiticeiro' && personagem?.recursos?.feiticeiro?.feiticaria_inata_ativa) {",
-  // Pau pra Toda Obra: caracteristica de BARDO 2 (metade do PB nas pericias
-  // sem proficiencia). Aparece DUAS vezes -- calcPercepcaoPassiva e
-  // calcBonusPericia. O gate cruza o espelho da classe inicial com o nivel
-  // TOTAL: um Ladino 1/Bardo 5 nao recebe o que conquistou, e um
-  // Bardo 1/Ladino 5 recebe no nivel 1 de Bardo. Defeito real, fora do
-  // escopo do 3d.
-  "if (personagem.classe === 'Bardo' && (personagem.nivel || 1) >= 2 && !prof && !exp) {",
-  // Ordem Divina (Clerigo/Taumaturgo) e Ordem Primal (Druida/Xama): bonus
-  // de pericia, preso ao espelho da classe inicial (calcBonusPericia). O
-  // bonus de TRUQUES da mesma dupla (getBonusTruquesOrdem) saiu desta lista
-  // na Tarefa 3 -- ver o comentário logo abaixo.
-  "personagem.classe === 'Clérigo' &&",
-  "personagem.classe === 'Druida' &&",
   // getBonusTruquesOrdem (Tarefa 3, sub-projeto "tela magias por classe"):
   // o DEFAULT do segundo parâmetro, NO-OP por desenho -- não é um defeito
   // adiado como os itens acima desta lista, mas não é nível TOTAL de

@@ -3,6 +3,7 @@
 // de Aço, Canhão Místico e Servo Homúnculo; ficha e outras ações no popup.
 // ============================================================
 import { char, salvar } from './estado.js';
+import { personagemDaTela } from './forma-numeros.js';
 import { escHtml, toast, bonusProficiencia } from '../utils.js';
 import { getCriaturasArtifice } from '../db.js';
 import { nivelNa, nivelTotal } from '../regras-multiclasse.js';
@@ -43,7 +44,7 @@ function estaDestruido(id, inst) {
 
 /** Linha de uma instância: Dano e Cura, ou só Reviver no defensor destruído. */
 function linha(criatura, i, inst) {
-  const est = estatisticasCriatura(criatura, char, { circulo: circuloServo(inst) });
+  const est = estatisticasCriatura(criatura, personagemDaTela(), { circulo: circuloServo(inst) });
   const id = criatura.id;
   const destruido = estaDestruido(id, inst);
   const dados = `data-companheiro="${escHtml(id)}" data-i="${i}" data-pv-max="${est.pvMax}"`;
@@ -63,7 +64,7 @@ function abrirFichaCompanheiro(id, i) {
   const criatura = _criaturas.find((c) => c.id === id);
   const inst = (estadoCompanheiros(char).companheiros[id] || [])[i];
   if (!criatura || !inst) return;
-  const est = estatisticasCriatura(criatura, char, { circulo: circuloServo(inst) });
+  const est = estatisticasCriatura(criatura, personagemDaTela(), { circulo: circuloServo(inst) });
   const restantes = Math.max(0, 3 - estadoCompanheiros(char).reparar_defensor_gastos);
   const corpo = `
     ${criatura.deslocamento ? `<p style="color:var(--text-muted)">${escHtml(comQuadrados(criatura.deslocamento))}</p>` : ''}
@@ -111,7 +112,7 @@ export function renderSecaoCompanheirosArtifice() {
 /** PV máximo da instância (para criar e aplicar PV). */
 function pvMaxDe(id, inst) {
   const criatura = _criaturas.find((c) => c.id === id);
-  return criatura ? estatisticasCriatura(criatura, char, { circulo: circuloServo(inst) }).pvMax : 0;
+  return criatura ? estatisticasCriatura(criatura, personagemDaTela(), { circulo: circuloServo(inst) }).pvMax : 0;
 }
 
 /**
@@ -191,7 +192,7 @@ export function setupEventosCompanheirosArtifice(raiz = document) {
         if (!reviverPelaFicha()) return;
       } else if (acao === 'canhao-detonar') {
         dispensarCompanheiro(char, 'canhao-mistico', i);
-        const cdDetonar = 8 + bonusProficiencia(nivelTotal(char)) + modInt(char);
+        const cdDetonar = 8 + bonusProficiencia(nivelTotal(char)) + modInt(personagemDaTela());
         toast(`Quando o canhão sofre dano, Detonar (Reação, você a até 18 m dele): criaturas a até 6 m do canhão fazem salvaguarda de Destreza (CD ${cdDetonar}); 3d10 de dano Energético (metade no sucesso).`, 'info');
       } else return;
       salvar();

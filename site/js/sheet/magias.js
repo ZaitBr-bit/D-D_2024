@@ -16,7 +16,8 @@ import { abrirModal, bonusProficiencia, calcAtaqueMagia, calcCDMagia, calcMod, c
 import { getEstadoFuria } from './classes/barbaro.js';
 import { renderSecaoPactoBruxo, rotuloEfeitoInvocacaoTruque } from './classes/bruxo.js';
 import { interceptarConvocarFamiliar, registrarFamiliarPendente } from './familiar.js';
-import { motivoSemConjuracaoEmForma } from './forma-selvagem.js';
+import { personagemDaTela } from './forma-numeros.js';
+import { motivoEmFormaPorNome, motivoSemConjuracaoEmForma } from './forma-selvagem.js';
 import { limitesDosDados, valorPelaMedia, valorPelosDados } from '../regras-pv-dados.js';
 import { aposConjurarMagia } from './necromante.js';
 import { gastarPontosFeiticaria, getEstadoRecursosFeiticeiro } from './classes/feiticeiro.js';
@@ -732,7 +733,7 @@ export function marcaMagiaAtivaHtml(nome) {
 
 /** CD e ataque mágico no topo do card, uma linha por classe que conjura (livro:2075). */
 function linhasConjuracaoHtml() {
-  const conjuracoes = conjuracoesPorClasse(char);
+  const conjuracoes = conjuracoesPorClasse(personagemDaTela());
   return conjuracoes.map((c) => {
     const sufixo = conjuracoes.length > 1 ? ` (${escHtml(c.classe)})` : '';
     return `
@@ -1620,7 +1621,8 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
 function htmlMagiasDeItens() {
   const linhas = magiasDeItens(char);
   if (!linhas.length) return '';
-  const conj = { cd: calcCDMagia(char), ataque: calcAtaqueMagia(char) };
+  const emJogo = personagemDaTela();
+  const conj = { cd: calcCDMagia(emJogo), ataque: calcAtaqueMagia(emJogo) };
   return `
     <details class="magias-de-itens" data-details-id="magias-de-itens" style="margin-top:12px;margin-bottom:8px">
       <summary style="font-weight:700;cursor:pointer;padding:6px 0;border-bottom:1px solid var(--border-light)">
@@ -1849,6 +1851,12 @@ function ehMagiaConcentracao(nomeMagia) {
 function getInfoMagiaParaMetamagia(nomeMagia) {
   if (!indiceMagiasCache?.length) return null;
   return indiceMagiasCache.find(m => m.nome === nomeMagia) || null;
+}
+
+/** Bloqueio pela Forma Selvagem da magia personalizada do índice dado, com os componentes dela. */
+function motivoEmFormaDaPersonalizada(indice) {
+  const { nome, componentes } = normalizarMagiaPersonalizada(char.magias_customizadas?.[Number(indice)], Number(indice));
+  return motivoSemConjuracaoEmForma({ nome, componentes });
 }
 
 // Modal de seleção de metamagia durante a conjuração (Feiticeiro)
@@ -2780,6 +2788,8 @@ export function setupEventosEspacosMagia() {
     const item = char.inventario[parseInt(btn.dataset.conjurarItem)];
     const magia = item?.dados?.magias?.[parseInt(btn.dataset.conjurarMagia)];
     if (!magia) return;
+    const semConjuracao = motivoEmFormaPorNome(magia.nome, item);
+    if (semConjuracao) { toast(semConjuracao, 'error'); return; }
     const opcoes = opcoesDeCusto(magia);
     if (opcoes.length === 1) { conjurarMagiaDeItem(item, magia, opcoes[0]); return; }
     // A primeira opção habilitada vem selecionada.
@@ -2866,7 +2876,7 @@ export function setupEventosEspacosMagia() {
         toast('Não é possível conjurar magias enquanto a Fúria estiver ativa.', 'error');
         return;
       }
-      const semConjuracao = motivoSemConjuracaoEmForma();
+      const semConjuracao = motivoEmFormaPorNome(btn.dataset.conjurar);
       if (semConjuracao) { toast(semConjuracao, 'error'); return; }
 
       const nome = btn.dataset.conjurar;
@@ -3123,7 +3133,7 @@ export function setupEventosEspacosMagia() {
         toast('Não é possível conjurar magias enquanto a Fúria estiver ativa.', 'error');
         return;
       }
-      const semConjuracao = motivoSemConjuracaoEmForma();
+      const semConjuracao = motivoEmFormaPorNome(btn.dataset.conjurarGratis);
       if (semConjuracao) { toast(semConjuracao, 'error'); return; }
 
       const nome = btn.dataset.conjurarGratis;
@@ -3161,7 +3171,7 @@ export function setupEventosEspacosMagia() {
         toast('Não é possível conjurar magias enquanto a Fúria estiver ativa.', 'error');
         return;
       }
-      const semConjuracao = motivoSemConjuracaoEmForma();
+      const semConjuracao = motivoEmFormaPorNome(btn.dataset.lancarTruque);
       if (semConjuracao) { toast(semConjuracao, 'error'); return; }
       const nome = btn.dataset.lancarTruque;
 
@@ -3210,7 +3220,7 @@ export function setupEventosEspacosMagia() {
         toast('Não é possível conjurar magias enquanto a Fúria estiver ativa.', 'error');
         return;
       }
-      const semConjuracao = motivoSemConjuracaoEmForma();
+      const semConjuracao = motivoEmFormaDaPersonalizada(btn.dataset.conjurarMagiaCustom);
       if (semConjuracao) { toast(semConjuracao, 'error'); return; }
 
       const indice = Number(btn.dataset.conjurarMagiaCustom);
@@ -3255,7 +3265,7 @@ export function setupEventosEspacosMagia() {
         toast('Não é possível conjurar magias enquanto a Fúria estiver ativa.', 'error');
         return;
       }
-      const semConjuracao = motivoSemConjuracaoEmForma();
+      const semConjuracao = motivoEmFormaDaPersonalizada(btn.dataset.lancarMagiaCustom);
       if (semConjuracao) { toast(semConjuracao, 'error'); return; }
 
       const indice = Number(btn.dataset.lancarMagiaCustom);
@@ -3302,7 +3312,7 @@ export function setupEventosEspacosMagia() {
         toast('Não é possível conjurar magias enquanto a Fúria estiver ativa.', 'error');
         return;
       }
-      const semConjuracao = motivoSemConjuracaoEmForma();
+      const semConjuracao = motivoEmFormaPorNome(btn.dataset.conjurarRitual);
       if (semConjuracao) { toast(semConjuracao, 'error'); return; }
 
       const nome = btn.dataset.conjurarRitual;
@@ -3351,7 +3361,7 @@ export function setupEventosEspacosMagia() {
         toast('Não é possível conjurar magias enquanto a Fúria estiver ativa.', 'error');
         return;
       }
-      const semConjuracao = motivoSemConjuracaoEmForma();
+      const semConjuracao = motivoEmFormaDaPersonalizada(btn.dataset.conjurarRitualCustom);
       if (semConjuracao) { toast(semConjuracao, 'error'); return; }
 
       const indice = Number(btn.dataset.conjurarRitualCustom);

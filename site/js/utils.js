@@ -9,7 +9,7 @@ import { magiaContaNoLimite } from './regras-origens-magia.js';
 import { getAtributoConjuracaoSubclasse, getConjuracaoSubclasse } from './regras-conjuracao-subclasse.js';
 // Acessores de multiclasse. Não há ciclo: regras-multiclasse.js importa
 // apenas dados-classes.js, que utils.js já importa acima.
-import { classesDe, temClasse } from './regras-multiclasse.js';
+import { classesDe, nivelNa, temClasse } from './regras-multiclasse.js';
 import { bonusCancao, cancaoAtiva } from './regras-lamina-cantante.js';
 import { bonusCADaEspecie } from './regras-bonus-especie.js';
 // preparadasPorClasse: sem ciclo -- regras-magia-classe.js importa
@@ -421,8 +421,8 @@ export function escolherCAAlternativa(personagem, candidatas) {
 // predicados. O nome continua exportado daqui para quem importava de utils.js.
 export { equipamentoDeCA };
 
-/** Calcula CA baseado na armadura equipada */
-export function calcCA(personagem, passivos = null) {
+/** Calcula CA baseado na armadura equipada; `caBaseMinima` é um piso de CA base (a CA da Fera na forma). */
+export function calcCA(personagem, passivos = null, { caBaseMinima = 0 } = {}) {
   // Constituição, Sabedoria e Carisma NÃO aparecem mais aqui: os três
   // modificadores que entravam nas Defesas sem Armadura agora são lidos
   // dentro de coletarCAsAlternativas(), a partir de FONTES_CA_ALTERNATIVA.
@@ -504,7 +504,7 @@ export function calcCA(personagem, passivos = null) {
       const limite = String(i.dados.limite_atributo ?? '') === '' ? Infinity : parseInt(i.dados.limite_atributo);
       return (parseInt(i.dados.ca_base) || 0) + Math.min(mod, Number.isNaN(limite) ? Infinity : limite);
     });
-  const caBaseItens = Math.max(maiorEfeito(personagem, 'ca_base'), ...caBasePersonalizadas);
+  const caBaseItens = Math.max(caBaseMinima, maiorEfeito(personagem, 'ca_base'), ...caBasePersonalizadas);
   if (caBaseItens > ca) {
     ca = caBaseItens;
   }
@@ -546,9 +546,6 @@ export function calcCA(personagem, passivos = null) {
   for (const ef of efeitos) {
     if (ef.tipo_efeito === 'bonus') {
       ca += ef.valor || 0;
-    } else if (ef.tipo_efeito === 'minimo') {
-      // CA mínima (ex: Pele-Casca = mín 17)
-      if ((ef.valor || 0) > ca) ca = ef.valor;
     }
   }
 
@@ -564,7 +561,9 @@ export function calcCA(personagem, passivos = null) {
   // Modificadores temporários manuais (issue #83): buffs de aliados/itens.
   ca += somaModificadoresManuais(personagem, 'ca');
 
-  return ca;
+  // CA mínima (Pele-Casca = 17) por último: compara com a CA já somada e não recebe bônus.
+  const minimos = efeitos.filter(ef => ef.tipo_efeito === 'minimo').map(ef => Number(ef.valor) || 0);
+  return Math.max(ca, ...minimos);
 }
 
 /**
@@ -719,7 +718,7 @@ export function calcPercepcaoPassiva(personagem) {
   let bonus = modSab;
   if (prof) bonus += bonusProficiencia(personagem.nivel);
   if (exp) bonus += bonusProficiencia(personagem.nivel);
-  if (personagem.classe === 'Bardo' && (personagem.nivel || 1) >= 2 && !prof && !exp) {
+  if (nivelNa(personagem, 'Bardo') >= 2 && !prof && !exp) {
     bonus += Math.floor(bonusProficiencia(personagem.nivel) / 2);
   }
   return 10 + bonus;
@@ -763,14 +762,15 @@ export function calcBonusPericia(personagem, nomePericia, opcoes = {}) {
   if (prof) bonus += bonusProficiencia(personagem.nivel);
   if (exp) bonus += bonusProficiencia(personagem.nivel);
   // Bardo: Pau pra Toda Obra (metade da proficiência em perícias sem proficiência)
-  if (personagem.classe === 'Bardo' && (personagem.nivel || 1) >= 2 && !prof && !exp) {
+  if (nivelNa(personagem, 'Bardo') >= 2 && !prof && !exp) {
     bonus += Math.floor(bonusProficiencia(personagem.nivel) / 2);
   }
 
   // Clérigo (Ordem Divina: Taumaturgo) - bônus em Arcanismo e Religião
+  const ordemDivina = personagem.ordem_divina || personagem.escolhas_classe?.ordem_divina?.[0] || '';
   if (
-    personagem.classe === 'Clérigo' &&
-    personagem.ordem_divina === 'Taumaturgo' &&
+    temClasse(personagem, 'Clérigo') &&
+    ordemDivina === 'Taumaturgo' &&
     (nomePericia === 'Arcanismo' || nomePericia === 'Religião')
   ) {
     bonus += Math.max(1, calcMod(atributoEfetivo(personagem, 'sabedoria')));
@@ -779,7 +779,7 @@ export function calcBonusPericia(personagem, nomePericia, opcoes = {}) {
   // Druida (Ordem Primal: Xamã) - bônus em Arcanismo e Natureza
   const ordemPrimal = personagem.ordem_primal || personagem.escolhas_classe?.ordem_primal?.[0] || '';
   if (
-    personagem.classe === 'Druida' &&
+    temClasse(personagem, 'Druida') &&
     ordemPrimal === 'Xamã' &&
     (nomePericia === 'Arcanismo' || nomePericia === 'Natureza')
   ) {

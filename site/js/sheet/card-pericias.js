@@ -3,11 +3,13 @@
 // bloco recolhido) e a lista na ordem escolhida pelo jogador.
 // ============================================================
 import { ATRIBUTO_NOME_PARA_KEY, PERICIAS } from '../dados-classes.js';
+import { periciaEmForma } from '../regras-numeros-forma.js';
 import { MODOS_ORDEM_PERICIAS, ORDEM_PERICIAS_PADRAO, ordenarPericias } from '../regras-ordem-pericias.js';
 import { calcBonusPericia, escHtml, fmtMod } from '../utils.js';
 import { getEstadoFuria } from './classes/barbaro.js';
 import { calcVantagemDesvantagemPericia, forcaPrimordialAtiva } from './combate.js';
 import { listaDeSentidos } from './condicoes.js';
+import { formaEmJogo, personagemDaTela, seloFera, veioDaFera } from './forma-numeros.js';
 import { ATRIBUTO_ESTILO, char } from './estado.js';
 
 /** Linha "Passivas: ..." com um item por sentido; a origem de item fica no title. */
@@ -19,7 +21,7 @@ function linhaPassivas() {
 
 /** Selos de vantagem e desvantagem de uma perícia. */
 function selosDaPericia(nome) {
-  const vd = calcVantagemDesvantagemPericia(nome);
+  const vd = calcVantagemDesvantagemPericia(nome, personagemDaTela());
   const temVant = vd.vantagens.length > 0;
   const temDesv = vd.desvantagens.length > 0;
   let selos = '';
@@ -38,26 +40,38 @@ function selosDaPericia(nome) {
 }
 
 /** Linha de uma perícia; o title leva o atributo, cuja sigla some em coluna estreita. */
-function itemPericia({ nome, atributo, bonus }) {
+function itemPericia({ nome, atributo, bonus, proficiente, selo }) {
   const estilo = ATRIBUTO_ESTILO[ATRIBUTO_NOME_PARA_KEY[atributo]] || {};
-  const proficiente = (char.pericias_proficientes || []).includes(nome);
   const expertise = (char.pericias_expertise || []).includes(nome);
   return `
     <div class="pericia-item" title="${atributo}" style="border-left:3px solid ${estilo.cor || 'var(--border)'}">
       <div class="pericia-prof ${proficiente ? (expertise ? 'expertise' : 'ativo') : ''}"></div>
       <span class="pericia-bonus">${fmtMod(bonus)}</span>
       <span class="pericia-nome" data-vd-info="${nome}: ${atributo}">${nome}</span>
+      ${selo}
       <span class="pericia-atributo-tag" style="color:${estilo.cor || 'var(--text-muted)'}">${atributo.substring(0, 3).toUpperCase()}</span>
       ${selosDaPericia(nome)}
     </div>`;
 }
 
+/** Bônus, proficiência e selo "Fera" de uma perícia, na forma ou fora dela. */
+function linhaDaPericia({ nome, atributo }, forma, opcoes) {
+  const propria = (char.pericias_proficientes || []).includes(nome);
+  if (!forma) return { nome, atributo, bonus: calcBonusPericia(char, nome, opcoes), proficiente: propria, selo: '' };
+  const emForma = periciaEmForma(char, forma.bloco, nome, opcoes);
+  const selo = veioDaFera(ATRIBUTO_NOME_PARA_KEY[atributo], emForma, propria)
+    ? seloFera(`${nome} em forma (${forma.criatura.nome}): ${emForma.doBloco ? 'valor do bloco da Fera' : 'atributo da forma e os seus bônus'}. Total ${fmtMod(emForma.bonus)}.`)
+    : '';
+  return { nome, atributo, bonus: emForma.bonus, proficiente: emForma.proficiente, selo };
+}
+
 /** Perícias na ordem escolhida; o bônus é calculado uma vez e serve à ordem e à exibição. */
 function listaPericias() {
   const opcoes = { emFuria: !!getEstadoFuria()?.ativa, forcaPrimordialAtiva: forcaPrimordialAtiva() };
+  const forma = formaEmJogo();
   const lista = ORDEM_PERICIAS_PADRAO.map(nome => {
     const p = PERICIAS.find(x => x.nome === nome);
-    return p ? { nome: p.nome, atributo: p.atributo, bonus: calcBonusPericia(char, p.nome, opcoes) } : null;
+    return p ? linhaDaPericia(p, forma, opcoes) : null;
   }).filter(Boolean);
   return ordenarPericias(lista, char.ordem_pericias).map(itemPericia).join('');
 }

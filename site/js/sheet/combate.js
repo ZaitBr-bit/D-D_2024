@@ -27,14 +27,14 @@ export function ehBardoComSegredosMagicos() {
   return nivelNa(char, 'Bardo') >= 10;
 }
 
-export function temArmaduraPesadaEquipada() {
-  const inv = char?.inventario || [];
+export function temArmaduraPesadaEquipada(p = char) {
+  const inv = p?.inventario || [];
   return inv.some(i => i.equipado && i.tipo === 'armadura' && (i.dados?.categoria || '').toLowerCase() === 'pesada');
 }
 
 /** Verifica se a armadura equipada impoe Desvantagem em Furtividade */
-function armaduraImpoeFurtividadeDesv() {
-  const inv = char?.inventario || [];
+function armaduraImpoeFurtividadeDesv(p) {
+  const inv = p?.inventario || [];
   return inv.some(i => i.equipado && i.tipo === 'armadura' && i.dados?.furtividade === 'Desvantagem');
 }
 
@@ -42,24 +42,24 @@ function armaduraImpoeFurtividadeDesv() {
  * Calcula vantagem/desvantagem para uma pericia especifica.
  * Retorna { vantagens: string[], desvantagens: string[] } com as fontes.
  */
-export function calcVantagemDesvantagemPericia(nomePericia) {
+export function calcVantagemDesvantagemPericia(nomePericia, p = char) {
   const vantagens = [];
   const desvantagens = [];
-  const condicoes = char.condicoes || [];
+  const condicoes = p.condicoes || [];
 
   // --- Condicoes que impoem Desvantagem em todos os testes de atributo ---
   if (condicoes.includes('Amedrontado')) desvantagens.push('Amedrontado');
   if (condicoes.includes('Envenenado')) desvantagens.push('Envenenado');
 
   // --- Armadura equipada com Desvantagem em Furtividade ---
-  if (nomePericia === 'Furtividade' && armaduraImpoeFurtividadeDesv()) {
+  if (nomePericia === 'Furtividade' && armaduraImpoeFurtividadeDesv(p)) {
     desvantagens.push('Armadura');
   }
 
   // Armeiro Infiltrador: Campo Silenciador, Vantagem em Furtividade; a ficha (ficha.js) anula com a Desvantagem da armadura.
-  if (nomePericia === 'Furtividade' && modeloAtivo(char) === 'Infiltrador') vantagens.push('Campo Silenciador');
+  if (nomePericia === 'Furtividade' && modeloAtivo(p) === 'Infiltrador') vantagens.push('Campo Silenciador');
   // Canção da Lâmina ativa: Vantagem em testes de Destreza (Acrobacia).
-  if (nomePericia === 'Acrobacia' && cancaoAtiva(char)) vantagens.push('Canção da Lâmina');
+  if (nomePericia === 'Acrobacia' && cancaoAtiva(p)) vantagens.push('Canção da Lâmina');
 
   // --- Barbaro em Furia: Vantagem em testes de Forca ---
   // Inclui as pericias do Conhecimento Primordial (Barbaro 3): o livro
@@ -94,15 +94,15 @@ export function calcVantagemDesvantagemPericia(nomePericia) {
   // manda e o nivel TOTAL (livro:2037), e por isso `char.nivel` esta
   // CERTO aqui. Mesma familia do `pb` de Maos Curativas do Aasimar, que
   // o sub-projeto 3c preservou pelo mesmo motivo.
-  if (pericia?.atributo === 'Força' && char.especie === 'Golias' && (char.nivel || 1) >= 5) {
-    const usosFormaGrande = char.usos_habilidades?.['Forma Grande'];
+  if (pericia?.atributo === 'Força' && p.especie === 'Golias' && (char.nivel || 1) >= 5) {
+    const usosFormaGrande = p.usos_habilidades?.['Forma Grande'];
     if (usosFormaGrande?.ativa) {
       vantagens.push('Forma Grande');
     }
   }
 
   // --- Efeitos magicos: bonus_pericia com bonus='vantagem' (Aprimorar Atributo) ---
-  const efMag = char.efeitos_magicos || [];
+  const efMag = p.efeitos_magicos || [];
   efMag.forEach(e => {
     if (e.tipo === 'bonus_pericia' && e.bonus === 'vantagem' && e.atributo && pericia?.atributo === e.atributo) {
       vantagens.push(e.nome.replace(/ \(.*\)$/, ''));
@@ -112,11 +112,11 @@ export function calcVantagemDesvantagemPericia(nomePericia) {
   // --- Itens mágicos (4C): sem contexto entram como Vantagem; com contexto
   // viram nota informativa e ficam fora do cálculo de V/D. ---
   const notas = [];
-  for (const v of vantagensDeItens(char).pericias.filter(x => x.pericia === nomePericia)) {
+  for (const v of vantagensDeItens(p).pericias.filter(x => x.pericia === nomePericia)) {
     if (v.contexto) notas.push(`${v.origem}: Vantagem ${v.contexto}`);
     else vantagens.push(v.origem);
   }
-  const notaPorte = notaEscaparImobilizado(nomePericia, char?.especie, condicoes);
+  const notaPorte = notaEscaparImobilizado(nomePericia, p?.especie, condicoes);
   if (notaPorte) notas.push(notaPorte);
 
   return { vantagens, desvantagens, notas };
@@ -161,10 +161,10 @@ export function calcVantagemDesvantagemAtaque() {
  * inteira, e por isso fica fora deste calculo (decisao consciente, nao
  * lacuna).
  */
-export function calcVantagemDesvantagemSalvaguarda(nomeAtributo) {
+export function calcVantagemDesvantagemSalvaguarda(nomeAtributo, p = char) {
   const vantagens = [];
   const desvantagens = [];
-  const condicoes = char.condicoes || [];
+  const condicoes = p.condicoes || [];
   const incapacitado = estaIncapacitado(condicoes);
 
   if (nomeAtributo === 'Força' && !!getEstadoFuria()?.ativa) vantagens.push('Fúria');
@@ -172,11 +172,11 @@ export function calcVantagemDesvantagemSalvaguarda(nomeAtributo) {
   // nao se aplica se o personagem estiver Incapacitado (o livro exige
   // poder ver o atacante).
   if (nomeAtributo === 'Destreza' && nivelNa(char, 'Bárbaro') >= 2 && !incapacitado) vantagens.push('Sentido de Perigo');
-  if (char.especie === 'Gnomo' && ['Inteligência', 'Sabedoria', 'Carisma'].includes(nomeAtributo)) vantagens.push('Astucia de Gnomo');
-  if (char.especie === 'Elfo' && condicoes.includes('Enfeitiçado')) vantagens.push('Ancestralidade Feerica');
-  if (char.especie === 'Anão' && condicoes.includes('Envenenado')) vantagens.push('Resistencia a Toxinas');
-  if (char.especie === 'Warforged' && condicoes.includes('Envenenado')) vantagens.push('Resiliência de Construto');
-  if (char.especie === 'Pequenino' && condicoes.includes('Amedrontado')) vantagens.push('Corajoso');
+  if (p.especie === 'Gnomo' && ['Inteligência', 'Sabedoria', 'Carisma'].includes(nomeAtributo)) vantagens.push('Astucia de Gnomo');
+  if (p.especie === 'Elfo' && condicoes.includes('Enfeitiçado')) vantagens.push('Ancestralidade Feerica');
+  if (p.especie === 'Anão' && condicoes.includes('Envenenado')) vantagens.push('Resistencia a Toxinas');
+  if (p.especie === 'Warforged' && condicoes.includes('Envenenado')) vantagens.push('Resiliência de Construto');
+  if (p.especie === 'Pequenino' && condicoes.includes('Amedrontado')) vantagens.push('Corajoso');
 
   if (nomeAtributo === 'Destreza' && condicoes.includes('Contido')) desvantagens.push('Contido');
 
@@ -192,7 +192,7 @@ export function calcVantagemDesvantagemSalvaguarda(nomeAtributo) {
 
   // Itens mágicos (4C): sem contexto contam como Vantagem; com contexto viram nota.
   const notas = [];
-  for (const v of vantagensDeItens(char).salvaguardas.filter(x => !x.atributo || x.atributo === nomeAtributo)) {
+  for (const v of vantagensDeItens(p).salvaguardas.filter(x => !x.atributo || x.atributo === nomeAtributo)) {
     if (v.contexto) notas.push(`${v.origem}: Vantagem ${v.contexto}`);
     else vantagens.push(v.origem);
   }
@@ -283,32 +283,32 @@ window.avisarSobrecargaDeslocamento = function () {
   toast(`Deslocamento reduzido a 1,5 m: sobrecarga de peso (carga ${fmtPeso(_c.pesoAtual)} kg acima da capacidade de ${fmtPeso(_c.capacidade)} kg).`, 'info');
 };
 
-export function getDeslocamentoFinal(baseDeslocamento) {
+export function getDeslocamentoFinal(baseDeslocamento, p = char, { velocidades = [], ignorarSobrecarga = false } = {}) {
   let final = parseMetros(baseDeslocamento, 9);
 
   // ── Fase 1: ajustes de valor base ──────────────────────────────────
   // Elfo Silvestre: deslocamento base mínimo de 10,5m
-  if (char?.especie === 'Elfo' && (char?.tracos_escolhidos || []).includes('Elfo Silvestre')) {
+  if (p?.especie === 'Elfo' && (p?.tracos_escolhidos || []).includes('Elfo Silvestre')) {
     final = Math.max(final, 10.5);
   }
   // Deslocamento mínimo dado por item mágico ativo (4C): vale o maior.
-  final = Math.max(final, deslocamentoMinimoDeItens(char));
+  final = Math.max(final, deslocamentoMinimoDeItens(p));
 
   // Movimento Rapido e caracteristica de BARBARO 5 (Classes.md:127): o
   // nivel que manda e o de Barbaro, nao o total do personagem.
-  if (nivelNa(char, 'Bárbaro') >= 5 && !temArmaduraPesadaEquipada()) {
+  if (nivelNa(p, 'Bárbaro') >= 5 && !temArmaduraPesadaEquipada(p)) {
     final += 3;
   }
   // Errante e caracteristica de GUARDIAO 6 (Classes.md:3334): o nivel
   // que manda e o de Guardiao, nao o total do personagem.
-  if (nivelNa(char, 'Guardião') >= 6 && !temArmaduraPesadaEquipada()) {
+  if (nivelNa(p, 'Guardião') >= 6 && !temArmaduraPesadaEquipada(p)) {
     final += 3;
   }
   // Movimento sem Armadura e caracteristica de MONGE 2
   // (Classes.md:5200): o nivel que manda e o de Monge, nao o total --
   // getProgressaoMonge() ja le a tabela por nivelNa(char, 'Monge').
-  if (nivelNa(char, 'Monge') >= 2) {
-    const inv = char?.inventario || [];
+  if (nivelNa(p, 'Monge') >= 2) {
+    const inv = p?.inventario || [];
     const temArmadura = inv.some(i => i.equipado && i.tipo === 'armadura' && i.nome !== 'Escudo');
     const temEscudo = inv.some(i => i.equipado && (i.nome === 'Escudo' || i.tipo === 'escudo'));
     if (!temArmadura && !temEscudo) {
@@ -321,26 +321,26 @@ export function getDeslocamentoFinal(baseDeslocamento) {
   // Aura de Vivacidade e caracteristica de PALADINO/JURAMENTO DA GLORIA 7
   // (Classes.md:5783): valem o nivel DE PALADINO e a subclasse DO
   // PALADINO, nao o total nem o espelho da classe inicial.
-  if (subclasseDe(char, 'Paladino') === 'Juramento da Glória'
-      && nivelNa(char, 'Paladino') >= 7) {
+  if (subclasseDe(p, 'Paladino') === 'Juramento da Glória'
+      && nivelNa(p, 'Paladino') >= 7) {
     final += 3;
   }
 
   // Armeiro Infiltrador: Passos Potencializados, +1,5 m com a Armadura Arcana ativa.
-  if (modeloAtivo(char) === 'Infiltrador') final += 1.5;
+  if (modeloAtivo(p) === 'Infiltrador') final += 1.5;
   // Canção da Lâmina ativa: Deslocamento +3 m.
-  if (cancaoAtiva(char)) final += 3;
+  if (cancaoAtiva(p)) final += 3;
 
   // Bônus de deslocamento de talentos (resolvido centralmente)
   const passivos = passivosTalentosCache || {};
   final += passivos.bonusDeslocamento || 0;
 
-  if (char?.exaustao > 0) {
-    final -= 1.5 * char.exaustao;
+  if (p?.exaustao > 0) {
+    final -= 1.5 * p.exaustao;
     if (final < 0) final = 0;
   }
 
-  const efMag = char?.efeitos_magicos || [];
+  const efMag = p?.efeitos_magicos || [];
   for (const ef of efMag) {
     if (ef.tipo === 'deslocamento' && ef.tipo_velocidade === 'base_bonus' && ef.valor_metros) {
       final += ef.valor_metros;
@@ -349,7 +349,7 @@ export function getDeslocamentoFinal(baseDeslocamento) {
 
   // Sobrecarga de peso (opcional, padrão desligado): carga acima da
   // capacidade de carregar limita o deslocamento a no máximo 1,5 m.
-  if (char?.config?.sobrecarga_afeta_deslocamento) {
+  if (!ignorarSobrecarga && p?.config?.sobrecarga_afeta_deslocamento) {
     const _carga = getEstadoCarga();
     if (_carga.sobrecarregado) {
       final = Math.min(final, 1.5);
@@ -366,7 +366,8 @@ export function getDeslocamentoFinal(baseDeslocamento) {
   // também ficarem em 0 -- não faz sentido escalar ou voar com o
   // Deslocamento zerado por nenhuma dessas condições.
   const _condicoesZeramDeslocamento = ['Contido', 'Imobilizado', 'Paralisado', 'Petrificado', 'Inconsciente'];
-  if ((char?.condicoes || []).some(c => _condicoesZeramDeslocamento.includes(c))) {
+  const travado = (p?.condicoes || []).some(c => _condicoesZeramDeslocamento.includes(c));
+  if (travado) {
     final = 0;
   }
 
@@ -377,42 +378,42 @@ export function getDeslocamentoFinal(baseDeslocamento) {
 
   // Errante tambem concede Escalada e Natacao iguais ao Deslocamento --
   // GUARDIAO 6 (Classes.md:3334), pelo nivel DE GUARDIAO.
-  if (nivelNa(char, 'Guardião') >= 6 && !temArmaduraPesadaEquipada()) {
+  if (nivelNa(p, 'Guardião') >= 6 && !temArmaduraPesadaEquipada(p)) {
     addExtraVelocidade(extras, 'Escalada', final);
     addExtraVelocidade(extras, 'Natação', final);
   }
 
   // Bárbaro Trilha do Coração Selvagem nível 6: Aspecto dos Selvagens
-  const aspectoSelvagem = char?.recursos?.aspecto_selvagem;
+  const aspectoSelvagem = p?.recursos?.aspecto_selvagem;
   // Aspecto dos Selvagens e caracteristica de BARBARO/TRILHA DO CORACAO
   // SELVAGEM 6 (Classes.md:265): valem o nivel DE BARBARO e a subclasse
   // DO BARBARO, nao o total nem o espelho da classe inicial.
-  if (subclasseDe(char, 'Bárbaro') === 'Trilha do Coração Selvagem'
-      && nivelNa(char, 'Bárbaro') >= 6) {
+  if (subclasseDe(p, 'Bárbaro') === 'Trilha do Coração Selvagem'
+      && nivelNa(p, 'Bárbaro') >= 6) {
     if (aspectoSelvagem === 'Pantera') addExtraVelocidade(extras, 'Escalada', final);
     if (aspectoSelvagem === 'Salmão') addExtraVelocidade(extras, 'Natação', final);
   }
 
   // Bárbaro Trilha do Coração Selvagem nível 14: Voo (Falcão) durante Fúria sem armadura
-  const emFuria = !!char?.recursos?.furia_ativa;
-  const animalFuria = char?.recursos?.furia_animal;
-  const temQualquerArmaduraEquipada = (char?.inventario || []).some(i => i.equipado && i.tipo === 'armadura' && i.nome !== 'Escudo');
+  const emFuria = !!p?.recursos?.furia_ativa;
+  const animalFuria = p?.recursos?.furia_animal;
+  const temQualquerArmaduraEquipada = (p?.inventario || []).some(i => i.equipado && i.tipo === 'armadura' && i.nome !== 'Escudo');
   // Poder dos Selvagens e caracteristica de BARBARO/TRILHA DO CORACAO
   // SELVAGEM 14 (Classes.md:279): a opcao Falcao da Voo igual ao
   // Deslocamento sem armadura. Conta pelo nivel DE BARBARO.
-  if (subclasseDe(char, 'Bárbaro') === 'Trilha do Coração Selvagem'
-      && nivelNa(char, 'Bárbaro') >= 14
+  if (subclasseDe(p, 'Bárbaro') === 'Trilha do Coração Selvagem'
+      && nivelNa(p, 'Bárbaro') >= 14
       && emFuria && animalFuria === 'Falcão' && !temQualquerArmaduraEquipada) {
     addExtraVelocidade(extras, 'Voo', final);
   }
 
   // Bárbaro Trilha do Fanático nível 14: Voo (pairar) durante Fúria dos Deuses
-  const furiaDeusesAtiva = !!char?.recursos?.furia_deuses_ativa;
+  const furiaDeusesAtiva = !!p?.recursos?.furia_deuses_ativa;
   // Furia dos Deuses e caracteristica de BARBARO/TRILHA DO FANATICO 14
   // (Classes.md:319): concede Voo com pairar. Conta pelo nivel DE
   // BARBARO e pela subclasse DO BARBARO.
-  if (subclasseDe(char, 'Bárbaro') === 'Trilha do Fanático'
-      && nivelNa(char, 'Bárbaro') >= 14
+  if (subclasseDe(p, 'Bárbaro') === 'Trilha do Fanático'
+      && nivelNa(p, 'Bárbaro') >= 14
       && emFuria && furiaDeusesAtiva) {
     addExtraVelocidade(extras, 'Voo', final, true);
   }
@@ -423,7 +424,7 @@ export function getDeslocamentoFinal(baseDeslocamento) {
   // ativa. Mesmo padrão de Voo (Falcão) do Bárbaro/Coração Selvagem,
   // acima -- `final` já é o deslocamento base com todos os ajustes de
   // valor aplicados (Fase 1 desta função).
-  if (char?.especie === 'Aasimar' && char?.recursos?.aasimar_revelacao_ativa === 'asas') {
+  if (p?.especie === 'Aasimar' && p?.recursos?.aasimar_revelacao_ativa === 'asas') {
     addExtraVelocidade(extras, 'Voo', final);
   }
 
@@ -431,7 +432,7 @@ export function getDeslocamentoFinal(baseDeslocamento) {
   // Andarilho de Telhados e caracteristica de LADINO/LADRAO 3
   // (Classes.md:4413): valem o nivel DE LADINO e a subclasse DO LADINO,
   // nao o total nem o espelho da classe inicial.
-  if (subclasseDe(char, 'Ladino') === 'Ladrão' && nivelNa(char, 'Ladino') >= 3) {
+  if (subclasseDe(p, 'Ladino') === 'Ladrão' && nivelNa(p, 'Ladino') >= 3) {
     addExtraVelocidade(extras, 'Escalada', final);
   }
 
@@ -439,8 +440,11 @@ export function getDeslocamentoFinal(baseDeslocamento) {
   // extras de valor FIXO (item, efeito mágico) sofrem a mesma redução, com
   // mínimo 0 (velocidade que chega a 0 não é registrada). As "iguais ao
   // Deslocamento" já acompanham o `final`.
-  const reducaoExaustao = char?.exaustao > 0 ? 1.5 * char.exaustao : 0;
+  const reducaoExaustao = p?.exaustao > 0 ? 1.5 * p.exaustao : 0;
   const fixaComExaustao = (metros) => Math.max(0, metros - reducaoExaustao);
+
+  // Velocidades da forma (Forma Selvagem): valor fixo, com a redução da exaustão.
+  for (const v of velocidades) addExtraVelocidade(extras, v.modo, fixaComExaustao(v.metros));
 
   for (const ef of efMag) {
     if (ef.tipo === 'deslocamento') {
@@ -459,13 +463,13 @@ export function getDeslocamentoFinal(baseDeslocamento) {
 
   // Velocidades de itens mágicos ativos (4C): fixas em metros ou iguais ao
   // Deslocamento; entram no mesmo mapa por modo das demais fontes.
-  for (const v of velocidadesDeItens(char)) {
+  for (const v of velocidadesDeItens(p)) {
     addExtraVelocidade(extras, ROTULO_MODO[v.modo], v.igual ? final : fixaComExaustao(v.metros), v.pairar);
   }
 
   let resultado = `${formatarMetros(final)} metros`;
-  // Deslocamento 0: nenhuma velocidade extra é exibida.
-  if (final > 0 && extras.size > 0) resultado += ` (${[...extras].map(([tipo, v]) => textoExtraVelocidade(tipo, v)).join(', ')})`;
+  // Deslocamento 0 esconde as extras; em forma, só a condição que trava as esconde.
+  if ((final > 0 || (velocidades.length && !travado)) && extras.size > 0) resultado += ` (${[...extras].map(([tipo, v]) => textoExtraVelocidade(tipo, v)).join(', ')})`;
   return resultado;
 }
 
@@ -533,8 +537,8 @@ export function getAtaquesPorAcao() {
   return ataques;
 }
 
-export function getModIniciativa() {
-  const base = calcMod(atributoEfetivo(char, 'destreza'));
+export function getModIniciativa(p = char, { base: baseDaForma } = {}) {
+  const base = baseDaForma ?? calcMod(atributoEfetivo(p, 'destreza'));
   const passivos = passivosTalentosCache || {};
   // Duas fontes de Vantagem em Iniciativa, cada uma pelo nivel NA SUA
   // classe: Instintos Primitivos, de BARBARO 7 (Classes.md:135 -- o
@@ -551,16 +555,16 @@ export function getModIniciativa() {
   // fontes, sem repetir: Instintos Primitivos, Atleta Extraordinário,
   // Invisível e os itens.
   const fontesVantagem = [];
-  if (nivelNa(char, 'Bárbaro') >= 7) fontesVantagem.push('Instintos Primitivos');
-  if (subclasseDe(char, 'Guerreiro') === 'Campeão' && nivelNa(char, 'Guerreiro') >= 3) fontesVantagem.push('Atleta Extraordinário');
-  if ((char.condicoes || []).includes('Invisível')) fontesVantagem.push('Invisível');
-  for (const origem of vantagensDeItens(char).iniciativa) {
+  if (nivelNa(p, 'Bárbaro') >= 7) fontesVantagem.push('Instintos Primitivos');
+  if (subclasseDe(p, 'Guerreiro') === 'Campeão' && nivelNa(p, 'Guerreiro') >= 3) fontesVantagem.push('Atleta Extraordinário');
+  if ((p.condicoes || []).includes('Invisível')) fontesVantagem.push('Invisível');
+  for (const origem of vantagensDeItens(p).iniciativa) {
     if (!fontesVantagem.includes(origem)) fontesVantagem.push(origem);
   }
   const vantagem = fontesVantagem.length > 0;
   // Dados extras somados à rolagem (não entram em `valor`): Atlas do Aventureiro do Cartógrafo.
-  const dadosExtras = bonusIniciativaAtlas(char) ? ['1d4 (Atlas do Aventureiro)'] : [];
-  return { valor: base + (passivos.bonusIniciativa || 0) + somaModificadoresManuais(char, 'iniciativa'), vantagem, fontesVantagem, dadosExtras };
+  const dadosExtras = bonusIniciativaAtlas(p) ? ['1d4 (Atlas do Aventureiro)'] : [];
+  return { valor: base + (passivos.bonusIniciativa || 0) + somaModificadoresManuais(p, 'iniciativa'), vantagem, fontesVantagem, dadosExtras };
 }
 
 /**

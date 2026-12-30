@@ -7,6 +7,7 @@
 import { atributoEfetivo } from '../../regras-atributos.js';
 import { abrirModal, bonusProficiencia, calcMod, toast } from '../../utils.js';
 import { char, salvar } from '../estado.js';
+import { personagemDaTela } from '../forma-numeros.js';
 import { renderFichaCompleta } from '../ficha.js';
 import { temClasse, nivelNa, subclasseDe } from '../../regras-multiclasse.js';
 import { dadosDe } from '../contexto-classe.js';
@@ -276,7 +277,7 @@ export function setupEventosSubclasseBarbaro() {
           return;
         }
         char.recursos.presenca_intimidante_usada = true;
-        const modFor = calcMod(atributoEfetivo(char, 'forca'));
+        const modFor = calcMod(atributoEfetivo(personagemDaTela(), 'forca'));
         // bonusProficiencia usa o nivel TOTAL do personagem (livro:2047),
         // nao o nivel na classe Bárbaro -- fica como char.nivel de proposito.
         const cd = 8 + bonusProficiencia(char.nivel || 1) + modFor;

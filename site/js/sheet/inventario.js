@@ -5,6 +5,9 @@
 // Extraido de site/js/pages/sheet.js sem alteracao de comportamento.
 // ============================================================
 import { atributoEfetivo } from '../regras-atributos.js';
+import { temClasse } from '../regras-multiclasse.js';
+import { motivoItemSemUsoEmForma } from './forma-selvagem.js';
+import { equipamentoDaForma, estadoFormaSelvagem } from '../regras-forma-selvagem.js';
 import { comQuadrados } from '../regras-distancia.js';
 import { DENOMINACOES, ICONE_MOEDA, NOMES_MOEDA, adicionarMoeda, converterParaMaior, converterParaMenor, htmlCarteira, proximaDenominacaoMaior, proximaDenominacaoMenor, removerQuantidadeMoeda, taxasSaoPadrao } from '../moedas.js';
 import { carregarComprarAtivoPadrao, resetarTaxasMoeda, salvarComprarAtivoPadrao, salvarTaxasMoeda } from '../store.js';
@@ -14,6 +17,7 @@ import { cobrarPrecoInformado, htmlCampoPrecoInformado } from '../preco-informad
 import { getEstadoRecursosGuardiao } from './classes/guardiao.js';
 import { _salvarEstadoColapso, _secoesInvColapsadas } from './colapso.js';
 import { ataqueImprudenteAtivo, calcVantagemDesvantagemAtaque, temArmaduraPesadaEquipada } from './combate.js';
+import { formaEmJogo, personagemDaTela } from './forma-numeros.js';
 import { sheetBadgeProf, sheetTemProfArma, sheetTemProfArmadura, visaoNoEscuroDaEspecie } from './condicoes.js';
 import { char, especiesCache, salvar } from './estado.js';
 import { armaPactoAtiva, atributoArmaPacto } from '../regras-pacto-lamina.js';
@@ -123,6 +127,10 @@ export function renderSecaoInventario() {
         </label>
         <span id="sheet-sintonizados-valor">${htmlContadorSintonizados()}</span>
       </div>
+      ${estadoFormaSelvagem(char) && equipamentoDaForma(char) === 'fundido'
+        ? '<div class="info-box warning no-print" style="font-size:0.8rem;margin-bottom:8px">Equipamento fundido à forma: sem efeito.</div>' : ''}
+      ${formaEmJogo() && equipamentoDaForma(char) === 'usado'
+        ? '<div class="info-box warning no-print" style="font-size:0.8rem;margin-bottom:8px">Em forma, armas, escudo e itens de mão não contam.</div>' : ''}
       <div id="sheet-recuperar-itens" class="no-print">${htmlBotaoRecuperarItens()}</div>
       <div id="sheet-inventario">
         ${inv.length === 0
@@ -275,7 +283,9 @@ function renderSheetInvItem(item, idx) {
   let vantagemInfo = '';
   let estiloLutaInfo = '';
   let danoExibicao = item.dados?.dano || '';
-  if ((item.tipo === 'arma' || ehArmaCustom) && item.dados) {
+  // Em forma a arma não ataca: a linha fica sem os números de ataque e de dano.
+  const armaForaDeUso = (item.tipo === 'arma' || ehArmaCustom) && !!formaEmJogo();
+  if ((item.tipo === 'arma' || ehArmaCustom) && item.dados && !armaForaDeUso) {
     const calc = calcularAtaqueItem(item);
     const { usaForcaNoAtaque, isDistancia, props, passivos: _passivos } = calc;
     ataqueInfo = `<span class="badge badge-secondary" style="font-size:0.65rem">Atq ${fmtMod(calc.bonusAtq)}</span>${htmlSeloAtributoArma(calc)}`;
@@ -427,7 +437,7 @@ function renderSheetInvItem(item, idx) {
   const juntar = (...partes) => partes.filter(Boolean).join(' | ');
   const d = item.dados || {};
   let detalhe = '';
-  if (item.tipo === 'arma' || ehArmaCustom) detalhe = juntar(danoAutoInfo ? '' : danoExibicao, d.propriedades);
+  if (item.tipo === 'arma' || ehArmaCustom) detalhe = juntar(danoAutoInfo || armaForaDeUso ? '' : danoExibicao, d.propriedades);
   else if (item.tipo === 'armadura') detalhe = juntar(`CA: ${textoCADaArmadura(item)}`, d.categoria);
   else if (item.tipo === 'escudo') detalhe = juntar(`CA: ${d.ca || ''}`, 'Escudo');
   else if (item.tipo === 'equipamento') detalhe = juntar(d.custo, d.peso);
@@ -583,6 +593,13 @@ function usarItemQueRecuperaEspaco(item, uso) {
   }));
 }
 
+/** Avisa e devolve true quando a Forma Selvagem impede gastar carga ou uso do item. */
+function itemBloqueadoPelaForma(item) {
+  const motivo = motivoItemSemUsoEmForma(item);
+  if (motivo) toast(motivo, 'error');
+  return !!motivo;
+}
+
 /**
  * Liga os controles de cargas e usos dos itens: − e + do contador (com a
  * pergunta da última carga), botões de uso, restaurar item destruído, botão do
@@ -593,7 +610,7 @@ function ligarEventosRecursosInventario() {
   document.querySelectorAll('[data-cargas-menos]').forEach(btn => btn.addEventListener('click', (e) => {
     e.stopPropagation();
     const item = char.inventario[parseInt(btn.dataset.cargasMenos)];
-    if (!item) return;
+    if (!item || itemBloqueadoPelaForma(item)) return;
     const { ultimaCarga } = gastarCarga(item);
     salvar();
     renderFichaCompleta();
@@ -614,7 +631,10 @@ function ligarEventosRecursosInventario() {
     if (!item) return;
     const uso = (recursosDoItem(item)?.usos || []).find(u => u.nome === chip.dataset.usoNome);
     const estado = garantirEstadoRecursos(item);
-    if (uso?.efeito === EFEITO_RECUPERAR_ESPACO && (estado?.usos?.[uso.nome] || 0) < uso.max) {
+    const gastando = !!uso && (estado?.usos?.[uso.nome] || 0) < uso.max;
+    // Devolver um uso é correção da ficha e continua liberado na forma.
+    if (gastando && itemBloqueadoPelaForma(item)) return;
+    if (gastando && uso.efeito === EFEITO_RECUPERAR_ESPACO) {
       usarItemQueRecuperaEspaco(item, uso);
       return;
     }
@@ -784,7 +804,7 @@ export function setupEventosInventarioSheet() {
           moverParaInicio(char.inventario, item);
         }
 
-        if (char.classe === 'Bárbaro' && temArmaduraPesadaEquipada()) {
+        if (temClasse(char, 'Bárbaro') && temArmaduraPesadaEquipada(personagemDaTela())) {
           if (!char.recursos) char.recursos = {};
           char.recursos.furia_ativa = false;
         }

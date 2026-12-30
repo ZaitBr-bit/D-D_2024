@@ -231,3 +231,54 @@ test('Formas conhecidas: agrupadas por ND do maior para o menor, com selo de ori
 
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
+
+
+test('Forma Selvagem: escolha do equipamento, rótulo no card e aviso no inventário', async ({ context }) => {
+  const { page, erros } = await fichaDoDruida(context, 'druida-forma-equipamento', {
+    recursos: { druida: { formas_conhecidas: ['Lobo', 'Rato', 'Aranha', 'Cavalo de Montaria'] } },
+    inventario: [{ nome: 'Armadura de Couro', tipo: 'armadura', quantidade: 1, equipado: true, dados: { ca: '11 + modificador de Des', categoria: 'Leve' } }],
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fundir = page.locator('[data-forma-equipamento="fundido"]');
+  const usar = page.locator('[data-forma-equipamento="usado"]');
+  const card = page.locator('#card-forma-selvagem');
+  const marcados = () => page.locator('[data-sheet-equip]').evaluateAll((c) => c.map((x) => x.checked));
+  const marcadosAntes = await marcados();
+
+  await clicarSeletorFicha(page, '[data-druida-forma-acao="ativar"]', { esperar: '#btn-confirmar-forma-selvagem' });
+  await page.locator('[data-familiar-toggle="Lobo"]').click();
+  await expect(fundir).toHaveAttribute('aria-pressed', 'true');
+  await expect(usar).toHaveAttribute('aria-pressed', 'false');
+  for (const botao of [fundir, usar]) {
+    const caixa = await botao.boundingBox();
+    expect(caixa.x).toBeGreaterThanOrEqual(0);
+    expect(caixa.x + caixa.width).toBeLessThanOrEqual(390);
+  }
+  expect(await page.locator('#modal-corpo').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await usar.click();
+  await expect(usar).toHaveAttribute('aria-pressed', 'true');
+  await expect(fundir).toHaveAttribute('aria-pressed', 'false');
+  // A escolha sobrevive ao redesenho da lista pela busca.
+  await page.locator('#forma-selvagem-busca').fill('Lo');
+  await expect(usar).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#btn-confirmar-forma-selvagem').click();
+  await assentar(page).catch(() => {});
+
+  expect((await personagemSalvo(page)).recursos.druida.forma_selvagem_atual.equipamento).toBe('usado');
+  await expect(card).toContainText('Usando o equipamento');
+  await expect(card).toContainText('cair a 0 PV');
+  await expect(page.locator('#secao-inventario')).not.toContainText('fundido à forma');
+
+  await clicarSeletorFicha(page, '#card-forma-selvagem [data-druida-forma-acao="ativar"]', { esperar: '#btn-confirmar-forma-selvagem' });
+  await expect(fundir, 'trocar de forma pergunta de novo').toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-familiar-toggle="Rato"]').click();
+  await page.locator('#btn-confirmar-forma-selvagem').click();
+  await assentar(page).catch(() => {});
+
+  expect((await personagemSalvo(page)).recursos.druida.forma_selvagem_atual.equipamento).toBe('fundido');
+  await expect(card).toContainText('Equipamento fundido');
+  await expect(page.locator('#secao-inventario')).toContainText('Equipamento fundido à forma: sem efeito');
+  expect(await marcados(), 'nada é desequipado').toEqual(marcadosAntes);
+
+  expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
+});

@@ -177,6 +177,15 @@ function corrigirRecursos(p, corrigidos) {
 
   numero(r.druida?.forma_selvagem_atual, 'horas', 1, 'druida.forma_selvagem_atual');
   numero(r.druida?.forma_selvagem_atual, 'pv_temporarios', 0, 'druida.forma_selvagem_atual');
+  const forma = r.druida?.forma_selvagem_atual;
+  if (ehObjeto(forma) && forma.equipamento !== undefined && !['fundido', 'usado'].includes(forma.equipamento)) {
+    forma.equipamento = 'fundido';
+    corrigidos.push('recursos.druida.forma_selvagem_atual.equipamento');
+  }
+  if (ehObjeto(forma) && forma.mantida !== undefined && typeof forma.mantida !== 'boolean') {
+    delete forma.mantida;
+    corrigidos.push('recursos.druida.forma_selvagem_atual.mantida');
+  }
   numero(r.feiticeiro?.subclasses?.mecanica, 'bastiao_dados', 0, 'feiticeiro.subclasses.mecanica');
   numero(r.feiticeiro?.subclasses?.aberrante, 'telepatia_duracao_min', 0, 'feiticeiro.subclasses.aberrante');
   numero(r.clerigo, 'intervencao_divina_descansos_restantes', 0, 'clerigo');

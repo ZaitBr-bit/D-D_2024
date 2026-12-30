@@ -317,6 +317,22 @@ test('tela: quem não tem conta vê nome, classes e PV, sem as anotações, a 39
   await fechar(page, leitor);
 });
 
+test('tela: ficha em Forma Selvagem aparece com os números do druida', async ({ browser }) => {
+  const { page, codigo } = await montar(browser, 'tela-forma', {
+    classe: 'Druida', nivel: 6, especie: 'Anão', resistencias: ['Venenoso'],
+    atributos: { ...ATRIBUTOS_REGRAS, forca: 8, destreza: 14 },
+    recursos: { druida: { forma_selvagem_ativa: true, forma_selvagem_atual: { forma: 'Urso Pardo', horas: 3, pv_temporarios: 6 } } },
+  });
+  const leitor = await abrirLink(browser, codigo);
+  const folha = leitor.frameLocator('iframe.ficha-leitura').locator('body');
+  await expect(folha).toContainText(/CA\s*12/);
+  await expect(folha.locator('.print-attr-box', { hasText: 'Força' }).locator('.print-attr-val')).toHaveText('8');
+  await expect(folha).toContainText('Venenoso');
+  await expect(folha.locator('.selo-fera')).toHaveCount(0);
+  await expect(folha).not.toContainText('Fera não encontrada');
+  await fechar(page, leitor);
+});
+
 test('tela: salvar uma cópia cria ficha independente, e salvar de novo cria outra', async ({ browser }) => {
   const { page, pid, codigo } = await montar(browser, 'tela-copia');
   const leitor = await abrirLink(browser, codigo);

@@ -5,7 +5,7 @@ import { CLASSES_INFO } from './dados-classes.js';
 import { SUBCLASSES_CONJURADORAS } from './regras-conjuracao-subclasse.js';
 import { podeConjurarEmForma } from './regras-forma-selvagem.js';
 import { conjuraPorAlgumaClasse } from './regras-multiclasse-conjuracao.js';
-import { classesDe, subclasseDe } from './regras-multiclasse.js';
+import { classesDe, nivelNa, subclasseDe } from './regras-multiclasse.js';
 
 const ORDENS = {
   conjurador: ['magias', 'emCampo', 'ataques', 'recursos'],
@@ -35,7 +35,7 @@ export function classePrincipal(p) {
  * @returns {'conjurador'|'misto'|'marcial'}
  */
 export function perfilDaFicha(p) {
-  if (!podeConjurarEmForma(p, subclasseDe(p, 'Druida'))) return 'marcial';
+  if (!podeConjurarEmForma(p, subclasseDe(p, 'Druida'), nivelNa(p, 'Druida'))) return 'marcial';
   const principal = classePrincipal(p);
   if (principal && forcaConjuracao(principal) === 3) return 'conjurador';
   return conjuraPorAlgumaClasse(p) ? 'misto' : 'marcial';

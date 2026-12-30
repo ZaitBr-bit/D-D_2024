@@ -369,3 +369,15 @@ test('campanha_id e mesas_anteriores de tipo errado são descartados', () => {
   assert.equal(boa.campanha_id, 'mesa-1');
   assert.deepEqual(boa.mesas_anteriores, []);
 });
+
+
+test('forma selvagem: a marca de mantida só aceita booleano', () => {
+  const de = (mantida) => sanearFicha({ recursos: { druida: { forma_selvagem_atual: { forma: 'Lobo', mantida } } } });
+  assert.equal(de(true).ficha.recursos.druida.forma_selvagem_atual.mantida, true);
+  assert.equal(de(false).ficha.recursos.druida.forma_selvagem_atual.mantida, false);
+  for (const invalido of [RUIM, 'true', 1, null, {}]) {
+    const r = de(invalido);
+    assert.equal('mantida' in r.ficha.recursos.druida.forma_selvagem_atual, false, String(invalido));
+    assert.ok(r.corrigidos.includes('recursos.druida.forma_selvagem_atual.mantida'));
+  }
+});

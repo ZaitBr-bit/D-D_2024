@@ -826,6 +826,28 @@ tr:hover td { background: #faf8f4; }
   content: ''; position: absolute; inset: -9px -4px;
 }
 
+/* Selo "Fera": número vindo da Forma Selvagem */
+.selo-fera {
+  display: inline-block; position: relative; vertical-align: middle; cursor: pointer;
+  font-size: 0.6rem; font-weight: 700; line-height: 1; padding: 1px 3px; border-radius: 6px;
+  background: var(--success); color: #fff;
+}
+.selo-fera::after { content: ''; position: absolute; inset: -9px -4px; }
+/* No card de combate o selo fica sobre a borda da caixa, sem aumentar a altura */
+#card-combate .combate-numeros .stat-box { position: relative; }
+#card-combate .combate-numeros .selo-fera { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); }
+.tracos-sem-efeito { display: inline-block; font-size: 0.7rem; color: var(--text-muted); }
+
+/* Seção "Ataques da Fera": linhas tocáveis e lembretes */
+.ataque-fera {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 40px;
+  padding: 6px 0; border-bottom: 1px solid var(--border-light); cursor: pointer;
+}
+.ataque-fera:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.ataque-fera .badge { font-size: 0.65rem; }
+.ataques-fera-grupo { margin-top: 8px; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
+.ataques-fera-lembretes { margin: 8px 0 0; padding-left: 16px; font-size: 0.75rem; color: var(--text-muted); }
+
 /* --- Inventário --- */
 .inv-item {
   display: flex; align-items: center; gap: 8px;

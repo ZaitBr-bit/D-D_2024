@@ -29,6 +29,7 @@ import { getEstadoRecursosMago } from './classes/mago.js';
 import { getEstadoRecursosMonge } from './classes/monge.js';
 import { getEstadoRecursosPaladino } from './classes/paladino.js';
 import { temArmaduraPesadaEquipada } from './combate.js';
+import { personagemDaTela } from './forma-numeros.js';
 import { reservasDeEspacos } from './reservas-espacos.js';
 
 const DESABILITADO = 'disabled style="opacity:0.5;cursor:not-allowed"';
@@ -469,7 +470,7 @@ function gruposBarbaro(e) {
     e.ativa ? `Resist: ${escHtml(e.resistencias.join(', '))}` : '',
     e.ativa ? 'Vant. FOR' : '',
     e.ativa ? 'Sem Magias/Concentração' : '',
-    temArmaduraPesadaEquipada() ? '<span style="color:var(--danger)">Armadura pesada equipada</span>' : '',
+    temArmaduraPesadaEquipada(personagemDaTela()) ? '<span style="color:var(--danger)">Armadura pesada equipada</span>' : '',
     e.temForcaIndomavel ? '<span title="Piso de Força: se o total do teste/salvaguarda de FOR for menor que seu valor de FOR, use o valor de FOR">Força Indomável</span>' : '',
     e.furiaImplacavel ? `<span title="Se reduzido a 0 PV com Fúria ativa: SG CON CD ${e.furiaImplacavelCD}. Sucesso = PV = ${nivelB * 2}">Implacável CD ${e.furiaImplacavelCD}</span>` : '',
   ].filter(Boolean).join(' · ');

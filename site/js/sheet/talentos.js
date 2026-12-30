@@ -18,6 +18,8 @@ import { montarSeletor } from '../ui-opcoes.js';
 import { deMagias, deTalentos, motivoPreRequisito } from '../opcoes-dominio.js';
 import { char, passivosTalentosCache, salvar, talentosCache } from './estado.js';
 import { renderFichaCompleta } from './ficha.js';
+import { personagemDaTela } from './forma-numeros.js';
+import { resolverPassivosTalentos } from '../talentos-effects.js';
 
 export function precisaRecuperarDadivaEpica() {
   return Number(char?.nivel) >= 19 &&
@@ -210,7 +212,8 @@ export function gruposDeTalentos() {
     if (nome === 'Envenenador' || nome === 'Telecinético') {
       const chave = nome === 'Envenenador' ? 'envenenador' : 'telecinetico';
       const atributo = char.talentos_parametros?.[chave]?.atributo;
-      const cd = passivosTalentosCache?.cdTalentos?.[chave];
+      // A CD segue o atributo em jogo (Forma Selvagem).
+      const cd = resolverPassivosTalentos(personagemDaTela()).cdTalentos?.[chave];
       if (atributo) {
         infoEscolhas += `<div class="info-box info" style="font-size:0.8rem;margin-top:6px"><strong>Atributo:</strong> ${escHtml(ATRIBUTOS_NOMES[atributo] || atributo)}${cd ? ` | <strong>CD:</strong> ${cd}` : ''}</div>`;
       }
