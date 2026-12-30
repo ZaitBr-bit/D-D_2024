@@ -43,6 +43,7 @@ const ROTULOS = {
   proficiencias_instrumentos: 'Instrumentos', tracos_escolhidos: 'Traços escolhidos',
   inventario: 'Inventário', itens_customizados: 'Itens personalizados',
   magias_customizadas: 'Magias personalizadas', efeitos_magicos: 'Efeitos ativos',
+  historico_niveis: 'Histórico de níveis',
   espacos_magia: 'Espaços de magia', classes: 'Classes', recursos: 'Recursos de classe',
   _slots_magia_livre: 'Vagas de magia', _slots_truque_livre: 'Vagas de truque',
   inventario_locais: 'Locais do inventário', maestrias_arma: 'Maestrias de arma',
@@ -284,6 +285,11 @@ function corrigirMesa(p, corrigidos) {
   corrigirLista(p, 'mesas_anteriores', ehId, corrigidos);
 }
 
+/** Foto de nível utilizável: nível de 1 a 20 e `dados` em objeto. */
+function ehFotoDeNivel(v) {
+  return ehObjeto(v) && Number.isInteger(v.nivel) && v.nivel >= 1 && v.nivel <= 20 && ehObjeto(v.dados);
+}
+
 /**
  * Corrige, no próprio objeto, números e listas de tipo errado. Nunca lança.
  * @param {object} p Ficha lida.
@@ -325,6 +331,7 @@ export function sanearFicha(p) {
   corrigirRecursos(p, corrigidos);
   corrigirEscolhas(p, corrigidos);
   corrigirMesa(p, corrigidos);
+  corrigirLista(p, 'historico_niveis', ehFotoDeNivel, corrigidos);
 
   return { ficha: p, corrigidos };
 }

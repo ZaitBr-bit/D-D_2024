@@ -668,6 +668,9 @@ tr:hover td { background: #faf8f4; }
   display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .identidade-subir { margin-left: auto; }
+/* Com o histórico, os dois botões ficam juntos à direita */
+#btn-historico-niveis { margin-left: auto; }
+#btn-historico-niveis + .identidade-subir { margin-left: 0; }
 .identidade-detalhes > summary { list-style: none; }
 .identidade-detalhes > summary::-webkit-details-marker { display: none; }
 .identidade-detalhes[open] { flex-basis: 100%; }

@@ -391,3 +391,13 @@ test('efeito ativo sem nome em texto recebe um nome, e o jogador consegue remov�
   }
   assert.deepEqual(sanearFicha({ efeitos_magicos: [bom] }).corrigidos, []);
 });
+
+test('histórico de níveis: entrada sem nível de 1 a 20 ou sem dados em objeto sai', () => {
+  const boa = { nivel: 4, dados: { pv_max: 10 } };
+  const r = sanearFicha({ historico_niveis: [boa, null, { nivel: 0, dados: {} }, { nivel: 21, dados: {} }, { nivel: 3 }, { nivel: 3, dados: [] }] });
+  assert.deepEqual(r.ficha.historico_niveis, [boa]);
+  assert.ok(r.corrigidos.includes('historico_niveis'));
+  assert.equal(rotuloCampo('historico_niveis'), 'Histórico de níveis');
+  assert.deepEqual(sanearFicha({ historico_niveis: [boa] }).corrigidos, []);
+  assert.deepEqual(sanearFicha({ historico_niveis: 'x' }).ficha.historico_niveis, []);
+});

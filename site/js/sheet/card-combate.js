@@ -10,6 +10,7 @@ import { classesDe, reservasDadosVida } from '../regras-multiclasse.js';
 import { estadoPv, percentualPv } from '../regras-resumo-ficha.js';
 import { escHtml, fmtMod } from '../utils.js';
 import { char, seloPrerequisitoDispensado } from './estado.js';
+import { botaoHistoricoNiveis } from './historico-niveis.js';
 
 const COR_PV = { critico: 'var(--danger)', alerta: 'var(--warning)', ok: 'var(--success)' };
 
@@ -29,6 +30,7 @@ function renderIdentidade({ especie, tamanho, estadoGuardiao, syncHtml }) {
     <div id="card-identidade" class="identidade">
       ${char.imagem ? `<div class="char-avatar identidade-avatar"><img src="${escHtml(char.imagem)}" alt=""></div>` : ''}
       <div class="identidade-resumo" title="${resumo}">${resumo}</div>
+      ${botaoHistoricoNiveis()}
       ${char.nivel < 20 ? `
         <button class="btn btn-sm btn-accent no-print identidade-subir" id="btn-levelup" title="Subir de Nível (Nível ${char.nivel + 1})">⬆ Subir nível</button>
       ` : ''}

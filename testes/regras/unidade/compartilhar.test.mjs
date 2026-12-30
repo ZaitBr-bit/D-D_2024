@@ -61,3 +61,9 @@ test('a cópia publicada retira os campos vedados, mantém o resto e não altera
   publica.itens_customizados.push({});
   assert.deepEqual(original, antes);
 });
+
+test('cópia publicada não leva o histórico de níveis', () => {
+  const ficha = { nome: 'A', historico_niveis: [{ nivel: 1, dados: {} }] };
+  assert.equal('historico_niveis' in fichaPublica(ficha), false);
+  assert.equal(ficha.historico_niveis.length, 1);
+});

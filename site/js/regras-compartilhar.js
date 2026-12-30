@@ -34,8 +34,8 @@ export function linkDaFicha(base, codigo) {
   return `${base}${ROTA}${codigo}`;
 }
 
-/** Cópia profunda da ficha sem anotações nem vínculo de mesa; `undefined` não é aceito pelo Firestore. */
+/** Cópia profunda da ficha sem anotações, histórico de níveis nem vínculo de mesa; `undefined` não é aceito pelo Firestore. */
 export function fichaPublica(p) {
-  const { notas, ...resto } = semVinculoDeMesa(p);
+  const { notas, historico_niveis, ...resto } = semVinculoDeMesa(p);
   return JSON.parse(JSON.stringify(resto));
 }

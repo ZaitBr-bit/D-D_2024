@@ -13,13 +13,32 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.6.7';
+export const VERSAO_ATUAL = '3.6.8';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.6.8',
+    data: '2026-12-30',
+    rotulo: 'Voltar de nível',
+    resumo: 'Subiu sem querer ou escolheu errado? Agora dá para voltar a um nível anterior e subir de novo.',
+    melhorias: [
+      {
+        grupo: '✨ Histórico de níveis',
+        itens: [
+          'Botão "↩ Níveis" ao lado de "Subir nível": volta a qualquer nível guardado. Itens, '
+            + 'dinheiro, XP, anotações e condições ficam como estão.',
+          'Antes de confirmar, a tela mostra o que muda, o que sai e os itens que dependem do '
+            + 'nível. Até a próxima subida, dá para retornar ao nível de onde você saiu.',
+          'O histórico começa na próxima subida de nível: níveis ganhos antes desta versão não '
+            + 'têm como ser recuperados.',
+        ],
+      },
+    ],
+  },
   {
     versao: '3.6.7',
     data: '2026-12-30',

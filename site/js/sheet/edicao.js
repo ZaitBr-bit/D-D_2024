@@ -10,6 +10,7 @@ import { XP_POR_NIVEL, aplicarPvRetroativoPorCon, modConEmJogo, podeSubirDeNivel
 import { abrirModal, calcMod, escHtml, fmtMod, processarImagemArquivo, toast } from '../utils.js';
 import { rotuloPericia } from '../opcoes-dominio.js';
 import { campoEstaEditado, char, salvar, seloEdicao, talentosCache } from './estado.js';
+import { ligarHistoricoNiveis } from './historico-niveis.js';
 import { renderFichaCompleta } from './ficha.js';
 import { achatarMagiasClasse, ehSubclasseConjuradora, getSubclasseConjuradoraConjuracao, magiaContaNoLimite, obterMagiasDisponiveisClasseAtual } from './magias.js';
 import { obterListasIniciadoEmMagiaUsadas, obterTiposAdeptoElementalUsados } from './talentos.js';
@@ -617,6 +618,8 @@ export function setupEventosEdicao() {
       renderFichaCompleta();
     });
   });
+
+  ligarHistoricoNiveis();
 
   // Level Up
   document.getElementById('btn-levelup')?.addEventListener('click', async () => {

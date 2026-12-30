@@ -184,6 +184,24 @@ export function erroCriarItens(p, ids, ctx) {
   return null;
 }
 
+/** Remove os itens replicados mais antigos até caber no limite; devolve os nomes. Usa ctx.acervo, maxItens e armeiro. */
+export function cortarReplicadosNoLimite(p, ctx) {
+  const removidos = [];
+  // Armadura (inclui escudo) pelo item do acervo do conhecido de origem; magico_id guarda o id da variante.
+  const ehArmadura = (i) => conhecidoEhArmadura(p, i.origem.conhecido_id, ctx);
+  // Remove o mais antigo entre os itens replicados que passam no filtro.
+  const removerMaisAntigo = (filtro) => {
+    const maisAntigo = itensReplicados(p).filter(filtro).reduce((a, b) => (a.origem.criado_em <= b.origem.criado_em ? a : b));
+    p.inventario.splice(p.inventario.indexOf(maisAntigo), 1);
+    removidos.push(maisAntigo.nome);
+  };
+  // Com Armeiro Aprimorado, o espaço extra só aceita Armadura: não-Armadura fica em maxItens - 1.
+  const limiteNaoArmadura = limiteNaoArmaduraDe(ctx);
+  while (itensReplicados(p).filter((i) => !ehArmadura(i)).length > limiteNaoArmadura) removerMaisAntigo((i) => !ehArmadura(i));
+  while (itensReplicados(p).length > ctx.maxItens) removerMaisAntigo(() => true);
+  return removidos;
+}
+
 /**
  * Cria no inventário os itens dos conhecidos `ids` (um por plano). Recriar um
  * plano substitui o item dele (não conta como removido); acima de
@@ -204,18 +222,7 @@ export function criarItensReplicados(p, ids, ctx) {
     p.inventario.push(novo);
     criados.push(novo.nome);
   });
-  // Armadura (inclui escudo) pelo item do acervo do conhecido de origem; magico_id guarda o id da variante.
-  const ehArmadura = (i) => conhecidoEhArmadura(p, i.origem.conhecido_id, ctx);
-  // Remove o mais antigo entre os itens replicados que passam no filtro.
-  const removerMaisAntigo = (filtro) => {
-    const maisAntigo = itensReplicados(p).filter(filtro).reduce((a, b) => (a.origem.criado_em <= b.origem.criado_em ? a : b));
-    p.inventario.splice(p.inventario.indexOf(maisAntigo), 1);
-    removidos.push(maisAntigo.nome);
-  };
-  // Com Armeiro Aprimorado, o espaço extra só aceita Armadura: não-Armadura fica em maxItens - 1.
-  const limiteNaoArmadura = limiteNaoArmaduraDe(ctx);
-  while (itensReplicados(p).filter((i) => !ehArmadura(i)).length > limiteNaoArmadura) removerMaisAntigo((i) => !ehArmadura(i));
-  while (itensReplicados(p).length > ctx.maxItens) removerMaisAntigo(() => true);
+  removidos.push(...cortarReplicadosNoLimite(p, ctx));
   return { criados, removidos };
 }
 

@@ -27,6 +27,7 @@ import { collectOpcoes, validateAll } from './levelup-validations.js';
 import { ATRIBUTOS_KEYS, ATRIBUTOS_NOMES, PERICIAS } from './dados-classes.js';
 import { getArmas, getClasse, getMagiasPorCirculo, getMagiasClasse, getMagiasRituais } from './db.js';
 import { abrirModal, fecharModal, toast, mdParaHtml, circuloSuperiorHtml, classesDaMagiaHtml, semAcento, calcMod, escHtml, getEspacosMagia, bonusProficiencia } from './utils.js';
+import { criarFoto, registrarSubida, niveisAcima } from './regras-historico-niveis.js';
 import { comQuadrados, textoComQuadrados } from './regras-distancia.js';
 import { subirDeNivel, ganhoPvDoResultado, obterAtributosASITalento, getLimiteASITalento, obterTalentosElegiveis } from './levelup.js';
 import { abrirGridManobras } from './manobras-ui.js';
@@ -34,7 +35,7 @@ import { abrirGridManobras } from './manobras-ui.js';
 // o comentário de `magiasAtuaisNomes`, abaixo, para o achado que esta
 // tarefa corrige.
 import { preparadasPorClasse, truquesPorClasse } from './regras-magia-classe.js';
-import { classeInicial, subclasseDe } from './regras-multiclasse.js';
+import { classeInicial, subclasseDe, nivelTotal } from './regras-multiclasse.js';
 import { periciasParaEspecializacao } from './regras-especializacao-ladino.js';
 import { podeEntrarEm } from './regras-multiclasse-progressao.js';
 import { garantirDadosDeClasses, definirSuperficieSelecionada } from './sheet/contexto-classe.js';
@@ -180,7 +181,7 @@ function renderModal(ctx, state, caches) {
       conteudo = renderCardRitualBonus(ctx, state);
       break;
     case 'revisao_confirmacao':
-      conteudo = renderCardRevisao(ctx, state, steps);
+      conteudo = avisoHistoricoHtml(ctx.char) + renderCardRevisao(ctx, state, steps);
       break;
   }
 
@@ -214,6 +215,50 @@ function renderModal(ctx, state, caches) {
   bindNavegacao(ctx, state, caches);
   bindEventosStep(ctx, state, step, caches);
   ligarSelosFonte(document.getElementById('modal-corpo'));
+}
+
+/** Aviso de que confirmar a subida apaga as fotos de níveis acima do atual; vazio sem elas. */
+function avisoHistoricoHtml(personagem) {
+  const niveis = niveisAcima(personagem);
+  if (!niveis.length) return '';
+  const texto = niveis.length === 1
+    ? `o nível ${niveis[0]} guardado`
+    : `os níveis ${niveis.slice(0, -1).join(', ')} e ${niveis.at(-1)} guardados`;
+  return `<div class="info-box" id="levelup-aviso-historico">Subir agora apaga ${texto}.</div>`;
+}
+
+/** Foto da ficha antes da subida; uma falha não impede subir. */
+function fotografarAntesDaSubida(personagem) {
+  try {
+    return criarFoto(personagem);
+  } catch (err) {
+    console.error('Não foi possível guardar o histórico do nível:', err);
+    return null;
+  }
+}
+
+/** Guarda as listas de magia e devolve a função que as repõe na ficha. */
+function lembrarMagias(personagem) {
+  const antes = ['magias_conhecidas', 'magias_preparadas'].map((campo) => [campo, personagem[campo] && [...personagem[campo]]]);
+  return () => antes.forEach(([campo, lista]) => {
+    if (lista) personagem[campo] = lista;
+    else delete personagem[campo];
+  });
+}
+
+/** Salva a subida com a foto do nível anterior; sem espaço, salva sem ela e avisa. */
+function salvarComHistorico(personagem, nivelAnterior, foto) {
+  const anterior = personagem.historico_niveis;
+  const novo = registrarSubida(anterior, nivelAnterior, foto);
+  if (novo.length || anterior) personagem.historico_niveis = novo;
+  try {
+    _salvarFn?.();
+  } catch (err) {
+    if (!foto) throw err;
+    personagem.historico_niveis = registrarSubida(anterior, nivelAnterior, null);
+    _salvarFn?.();
+    toast('Sem espaço no aparelho para guardar o histórico deste nível.', 'error');
+  }
 }
 
 function renderizarModalPrincipal(titulo, corpoHtml, acoesHtml) {
@@ -2471,6 +2516,11 @@ export async function confirmarLevelUp(ctx, state, caches) {
   state.confirmando = true;
   const opcoes = collectOpcoes(ctx, state);
   const { char } = ctx;
+  // Antes de qualquer alteração: truques e magias entram na ficha antes de `subirDeNivel`.
+  const nivelAntesDaSubida = nivelTotal(char);
+  const foto = fotografarAntesDaSubida(char);
+  // Truques e magias entram antes de `subirDeNivel`; na recusa, as listas voltam ao que eram.
+  const desfazerMagias = lembrarMagias(char);
 
   // Processar magias antes de subirDeNivel (igual ao original)
   let truquesAdicionados = [];
@@ -2556,7 +2606,7 @@ export async function confirmarLevelUp(ctx, state, caches) {
   if (resultado.sucesso) {
     grimorioAdicionado = (resultado.grimorio_adicionado || []).map(magia => magia.nome);
     const subclasseMagiasAdicionadas = (resultado.subclasse_magias_adicionadas || []).map(magia => magia.nome);
-    _salvarFn?.();
+    salvarComHistorico(char, nivelAntesDaSubida, foto);
     window.fecharModalTodos?.();
 
     // Resumo
@@ -2598,6 +2648,7 @@ export async function confirmarLevelUp(ctx, state, caches) {
     await garantirDadosDeClasses(char);
     _renderFichaFn?.();
   } else {
+    desfazerMagias();
     state.confirmando = false;
     toast(resultado.erro || resultado.mensagem || 'Erro ao subir de nível', 'error');
   }

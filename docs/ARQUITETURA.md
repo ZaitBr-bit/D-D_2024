@@ -131,6 +131,7 @@ no Bárbaro, `classes/barbaro.js`.
 | `ladino-especializacao.js` | Modal das 2 Especializações de quem entrou em Ladino por multiclasse (botão no card Especialista). Regra pura em `regras-especializacao-ladino.js` |
 | `maestrias.js` | Modais de maestria em arma (Bárbaro, Guerreiro, Guardião, Paladino, Ladino) |
 | `edicao.js` | Modal de edição da ficha e subida de nível |
+| `historico-niveis.js` | Botão **↩ Níveis** do card de combate, lista de níveis guardados e confirmação da volta. Regra pura em `regras-historico-niveis.js` |
 | `talentos.js` | Grupos de talentos para o card Traços e talentos, Iniciado em Magia, Dádiva Épica |
 | `caracteristicas.js` | Grupos de características de classe, subclasse e traços de espécie |
 | `magias.js` | Seção de magias, espaços, concentração, metamagia, magias personalizadas |
@@ -185,6 +186,7 @@ sem navegador. A tela chama essas funções e só desenha o resultado.
 | Cobertura de testes | `regras-cobertura.js` (mapa de cobertura usado pelos testes de gatilho) |
 | Ordem da ficha | `regras-ordem-ficha.js` (classe principal, perfil e ordem dos blocos do turno) |
 | Resumo da ficha | `regras-resumo-ficha.js` (faixa e percentual de PV, atalho marcado) |
+| Histórico de níveis | `regras-historico-niveis.js` (foto antes de cada subida, volta a um nível, itens que o nível não sustenta) |
 | Traços da ficha | `regras-tracos-ficha.js` (linha com uso fica à vista; as demais vão para o grupo da origem) |
 
 ## Ordem da ficha
@@ -365,9 +367,14 @@ Campos principais da ficha:
   recursos: { furia_ativa, bruxo: {...}, mago: {...}, ... },   // estado dos recursos de classe
   configuracao_criacao: { atributos: { metodo, valoresBase, rolagens } },
   config: { sobrecarga_afeta_deslocamento: false, aviso_truques_dispensado: false },   // flags de regras opcionais e avisos dispensados
+  historico_niveis: [ { nivel, classes, em, dados } ],   // foto da ficha antes de cada subida
   criado_em, atualizado_em
 }
 ```
+
+**Histórico de níveis:** ao voltar de nível, todo campo da ficha é trocado pelo da foto, menos os de
+`CAMPOS_QUE_FICAM` (`regras-historico-niveis.js`). Campo novo que não deva voltar (posse, texto ou estado
+de mesa) entra nessa lista.
 
 > Atributos guardam o **valor** (ex.: 15). O modificador vem de `calcMod(valor)`
 > (`utils.js`).
