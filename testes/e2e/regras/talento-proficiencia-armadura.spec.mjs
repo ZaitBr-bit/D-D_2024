@@ -8,7 +8,7 @@
 // continuava mostrando "Nenhuma" para um Mago. O efeito existia so em
 // resolverPassivosTalentos().proficienciasExtra (site/js/talentos-effects.js),
 // uma saida sem nenhum consumidor -- a ficha le char.proficiencias_extra
-// (site/js/sheet/ficha.js:579), que ninguem escrevia.
+// (site/js/sheet/card-proficiencias.js), que ninguem escrevia.
 //
 // O Mago e a semente de proposito: CLASSES_INFO['Mago'].armaduras === [],
 // entao toda badge de armadura que aparecer veio do talento. Semear um
@@ -35,6 +35,13 @@ function grupoBadgesArmadura(page) {
   return page.locator('.prof-equip-group', { hasText: 'Armaduras:' });
 }
 
+/** Abre o card de Proficiências, que nasce recolhido. */
+async function abrirProficiencias(page) {
+  const bloco = page.locator('details[data-details-id="proficiencias-equipamento"]');
+  if ((await bloco.getAttribute('open')) === null) await bloco.locator('summary').click();
+  await expect(grupoBadgesArmadura(page)).toBeVisible();
+}
+
 test('ficha: + Talento com Especialista em Armaduras Leves concede Leve e Escudo', async ({ context }) => {
   const { page } = await abrirFicha(context, {
     classe: 'Mago',
@@ -46,6 +53,7 @@ test('ficha: + Talento com Especialista em Armaduras Leves concede Leve e Escudo
   });
 
   const grupoArmaduras = grupoBadgesArmadura(page);
+  await abrirProficiencias(page);
   await expect(grupoArmaduras, 'a semente ja nasceu com proficiencia de armadura -- ' +
     'o teste mediria outra coisa').toContainText('Nenhuma');
 
@@ -74,6 +82,7 @@ test('ficha: + Talento com Especialista em Armaduras Leves concede Leve e Escudo
     'que a ficha, a impressao e as regras de equipamento leem')
     .toEqual(expect.arrayContaining(['Armadura Leve', 'Escudo']));
 
+  await abrirProficiencias(page);
   await expect(grupoArmaduras,
     'a proficiencia foi gravada mas a linha "Armaduras:" da ficha nao mostra Leve')
     .toContainText('Leve');
@@ -118,6 +127,7 @@ test('ficha: abrir uma ficha SALVA com talentos legados migra as proficiencias q
     .toEqual(expect.arrayContaining(['Utensílios de Cozinheiro']));
 
   const grupoArmaduras = grupoBadgesArmadura(page);
+  await abrirProficiencias(page);
   await expect(grupoArmaduras,
     'a proficiencia foi migrada no dado salvo mas a linha "Armaduras:" da ficha nao mostra Leve')
     .toContainText('Leve');

@@ -22,6 +22,7 @@ import { char, classeData, salvar, iniciarAberturaFicha, concluirAberturaFicha, 
 // comentário de `limitePreparadasMago`, abaixo -- o nível NA classe Mago,
 // nunca o espelho `char.nivel` (o TOTAL).
 import { nivelNa } from '../regras-multiclasse.js';
+import { limparBarraFicha } from '../sheet/barra-ficha.js';
 import { renderFichaCompleta } from '../sheet/ficha.js';
 import { carregarCriaturasArtifice } from '../sheet/companheiros-artifice.js';
 import { carregarCriaturasFamiliar } from '../sheet/familiar.js';
@@ -341,6 +342,9 @@ export async function renderSheet(container, charId, { personagem, somenteLeitur
   // do mesmo nome herdaria a classe escolhida no personagem anterior.
   resetarSuperficieSelecionada();
   if (!char) {
+    // Redesenho na mesma rota (ficha excluída na nuvem) não passa por processarRota.
+    limparBarraFicha();
+    window.definirTituloHeader?.('Ficha');
     container.innerHTML = '<div class="empty-state"><h2>Personagem não encontrado</h2><button class="btn btn-primary" onclick="navegar(\'personagens\')">Voltar</button></div>';
     return;
   }
@@ -350,7 +354,6 @@ export async function renderSheet(container, charId, { personagem, somenteLeitur
 
   // Atualizar header
   window.definirTituloHeader?.(char.nome || 'Ficha');
-  document.getElementById('header-acoes').innerHTML = '';
 
   // A rota pode ter mudado durante a carga: as migrações não rodam sobre outra ficha.
   if (!await _carregarDadosDaFicha(superada)) return;

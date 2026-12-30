@@ -258,6 +258,15 @@ export async function marcarCondicao(page, nome) {
   await assentar(page).catch(() => {});
 }
 
+/**
+ * Texto do card Defesas; sem defesas o card não existe e a resposta é ''.
+ */
+export async function textoDefesas(page) {
+  await page.waitForSelector('#card-combate', { state: 'attached', timeout: 20_000 });
+  const card = page.locator('#card-defesas');
+  return await card.count() ? card.innerText() : '';
+}
+
 // Abre o site coletando erros de console/página — qualquer erro
 // derruba o teste no final (mesma disciplina da paridade).
 export async function abrirSite(context, hash = '') {

@@ -142,7 +142,8 @@ function lerLinhas(rel) {
 //
 // `hp-descanso.js` e o arquivo INTEIRO -- e o unico consumidor de
 // char.classe/subclasse/nivel do arquivo, e o 3e converteu tudo que havia
-// de escopo dele. `ficha.js` tem leituras CORRETAS de char.nivel ANTES do
+// de escopo dele. `card-combate.js` (identidade, PV e Dados de Vida) tambem
+// entra inteiro. `ficha.js` tem leituras CORRETAS de char.nivel ANTES do
 // recalculo de PV (Bonus de Proficiencia, `info` residual -- ver comentario
 // em ficha.js:176-185), entao a faixa comeca so no recalculo de PV.
 // ============================================================
@@ -204,29 +205,22 @@ const ALVOS = [
     excecoes: [],
   },
   {
-    nome: 'PV, cabeçalho e painéis de recurso da ficha',
-    rel: 'site/js/sheet/ficha.js',
+    nome: 'card de combate: identidade, PV e Dados de Vida',
+    rel: 'site/js/sheet/card-combate.js',
     identificadores: ['char'],
-    // ficha.js tem leituras CORRETAS de char.nivel (Bônus de Proficiência e
-    // `info` residual, ANTES do recálculo de PV), então a faixa NÃO é o
-    // arquivo inteiro -- começa no recálculo de PV e vai até o fim dos
-    // painéis de recurso (fim da função renderFichaCompleta).
-    ancoraInicio: '  // Recalcular PV max se necessário.',
-    // Os painéis de recurso migraram para recursos-classe.js (alvo abaixo);
-    // a faixa vai até o fim de renderFichaCompleta.
-    ancoraFimApos: 'setupEventosTruquesColapso();',
-    minimoLinhas: 200,
-    ancorasCodigo: ['calcPVMulticlasse', 'classesDe(char)'],
+    ancoraInicio: null, // o arquivo inteiro
+    minimoLinhas: 150,
+    ancorasCodigo: ['classesDe(char)', 'reservasDadosVida(char)'],
     pisoPorClasse: 2,
     excecoes: [
       {
-        linha: '})()} &middot; Nível ${char.nivel}',
+        linha: ").join(' / ')} &middot; Nível ${char.nivel}",
         feature: 'Cabeçalho -- nível total exibido ao lado das classes ("Mago 5 / Bárbaro 5 · Nível 10")',
         motivo:
           '`Nível` aqui é sempre o TOTAL, por regra -- regras-multiclasse.js:55 ' +
           'documenta "é o número que manda em Bônus de Proficiência e XP ' +
           '(livro:2037, 2047)", e nível de personagem é o mesmo conceito. O ' +
-          'comentário logo acima desta linha, em ficha.js:262, já registra isso.',
+          'comentário logo acima desta linha, em card-combate.js, já registra isso.',
       },
       {
         linha: "${char.nivel < 20 ? ` / ${XP_POR_NIVEL[char.nivel + 1]}` : ' (Nível Máximo)'}",
@@ -244,13 +238,28 @@ const ALVOS = [
           'teto de 20 é do personagem, não de uma classe isolada.',
       },
       {
-        linha: '⬆ Subir de Nível (Nível ${char.nivel + 1})',
+        linha: '<button class="btn btn-sm btn-accent no-print identidade-subir" id="btn-levelup" title="Subir de Nível (Nível ${char.nivel + 1})">⬆ Subir nível</button>',
         feature: 'Cabeçalho -- rótulo do botão "Subir de Nível"',
         motivo:
           'O próximo nível que o botão anuncia é o próximo nível TOTAL do ' +
           'personagem (o jogador escolhe em qual classe ele entra dentro do ' +
           'próprio fluxo de subida) -- mesmo motivo das linhas acima.',
       },
+    ],
+  },
+  {
+    nome: 'recálculo de PV da ficha',
+    rel: 'site/js/sheet/ficha.js',
+    identificadores: ['char'],
+    // ficha.js tem leituras CORRETAS de char.nivel (Bônus de Proficiência e
+    // `info` residual, ANTES do recálculo de PV), então a faixa NÃO é o
+    // arquivo inteiro -- vai do recálculo de PV ao fim de renderFichaCompleta.
+    ancoraInicio: '  // Recalcular PV max se necessário.',
+    ancoraFimApos: 'setupEventosTruquesColapso();',
+    minimoLinhas: 200,
+    ancorasCodigo: ['calcPVMulticlasse'],
+    pisoPorClasse: 1,
+    excecoes: [
       {
         linha: 'const total = bonusProficiencia(char.nivel);',
         feature: 'Sortudo -- Pontos de Sorte (bônus de proficiência)',

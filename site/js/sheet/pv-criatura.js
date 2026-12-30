@@ -4,7 +4,7 @@
 // digite" e botão de confirmar), em vez de um campo solto de ±PV.
 // ============================================================
 import { abrirModal } from '../utils.js';
-import { numberPickerHtml, setupNumberPicker } from './hp-descanso.js';
+import { MAX_SELETOR, numberPickerHtml, setupNumberPicker } from './hp-descanso.js';
 
 /**
  * Abre o modal de dano ou de cura de uma criatura e chama `aoAplicar` com o
@@ -12,15 +12,13 @@ import { numberPickerHtml, setupNumberPicker } from './hp-descanso.js';
  * @param {object} cfg
  * @param {string} cfg.nome Nome da criatura, mostrado no título.
  * @param {'dano'|'cura'} cfg.tipo Qual modal abrir.
- * @param {number} cfg.pvMax PV máximo da criatura (teto da cura).
  * @param {(valor: number) => void} cfg.aoAplicar Recebe o valor positivo confirmado.
  */
-export function abrirModalPVCriatura({ nome, tipo, pvMax, aoAplicar }) {
+export function abrirModalPVCriatura({ nome, tipo, aoAplicar }) {
   const dano = tipo === 'dano';
   const id = dano ? 'input-criatura-dano' : 'input-criatura-cura';
-  const maximo = dano ? 999 : Math.max(1, pvMax);
   abrirModal(`${dano ? 'Dano Recebido' : 'Cura'} — ${nome}`,
-    numberPickerHtml(id, 1, 1, maximo, dano ? 'Valor do dano' : 'Valor da cura'),
+    numberPickerHtml(id, 1, 1, MAX_SELETOR, dano ? 'Valor do dano' : 'Valor da cura'),
     '<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>'
     + (dano
       ? '<button class="btn btn-danger" id="btn-aplicar-dano-criatura">Aplicar Dano</button>'

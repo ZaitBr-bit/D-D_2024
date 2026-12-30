@@ -242,52 +242,60 @@ test('Guerreiro 5: sem criaturas não há card Em campo', async ({ context }) =>
   semErros(erros);
 });
 
+const BOTAO_CONDICOES = '#card-combate #btn-gerenciar-condicoes';
+const BOTAO_DEFESAS = '#card-combate #btn-gerenciar-defesas';
+
 /** Card de primeiro nível da ficha cujo h2 começa pelo título. */
 const cardDe = (page, titulo) => page.locator('#app-content .card', { has: page.locator('h2', { hasText: new RegExp(`^${titulo}`) }) }).first();
+
+/** Confere que a ficha não tem card com esses títulos. */
+async function semCards(page, ...nomes) {
+  const lista = await titulos(page);
+  expect(lista.filter((t) => nomes.some((n) => t.startsWith(n))), lista.join(' | ')).toEqual([]);
+}
 
 test.describe('Condições e Defesas (390 x 844)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('vazias: uma linha cada, depois de Ataques e antes dos Atributos', async ({ context }) => {
+  test('vazias: botões no card de combate, sem cards próprios', async ({ context }) => {
     const { page, erros } = await ficha(context, { ...GUERREIRO, nivel: 5 }, 'vazias-linha');
-    await esperarOrdem(page, 'Ataques', 'Condições', 'Defesas', 'Atributos');
-    await expect(cardDe(page, 'Condições')).toContainText('Nenhuma');
-    await expect(cardDe(page, 'Defesas')).toContainText('Nenhuma defesa configurada');
-    for (const titulo of ['Condições', 'Defesas']) {
-      expect(await cardDe(page, titulo).evaluate((el) => el.getBoundingClientRect().height), titulo).toBeLessThanOrEqual(48);
-    }
+    await esperarOrdem(page, 'Ataques', 'Atributos');
+    await expect(page.locator(BOTAO_CONDICOES)).toHaveText('Condições: nenhuma');
+    await expect(page.locator(BOTAO_DEFESAS)).toHaveText('Defesas: nenhuma');
+    await semCards(page, 'Condições', 'Defesas');
+    expect(await page.locator('.combate-estados').evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(48);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     semErros(erros);
   });
 
-  test('marcar Envenenado sobe o card Condições; desmarcar devolve a linha', async ({ context }) => {
+  test('marcar Envenenado sobe o card Condições; desmarcar devolve o botão', async ({ context }) => {
     const { page, erros } = await ficha(context, { ...GUERREIRO, nivel: 5 }, 'vazias-condicao');
     await marcarCondicao(page, 'Envenenado');
-    await esperarOrdem(page, 'Condições (1)', 'Ataques', 'Defesas', 'Atributos');
+    await esperarOrdem(page, 'Condições (1)', 'Ataques', 'Atributos');
     await marcarCondicao(page, 'Envenenado');
-    await esperarOrdem(page, 'Ataques', 'Condições', 'Defesas');
-    await expect(cardDe(page, 'Condições')).toContainText('Nenhuma');
+    await expect(page.locator(BOTAO_CONDICOES)).toHaveText('Condições: nenhuma');
+    await semCards(page, 'Condições');
     semErros(erros);
   });
 
-  test('concentração sem condição fica no alto, e Quebrar devolve a linha', async ({ context }) => {
+  test('concentração sem condição fica no alto, e Quebrar devolve o botão', async ({ context }) => {
     const { page, erros } = await ficha(context, {
       ...MAGO, efeitos_magicos: [{ nome: 'Bênção', tipo: 'buff_d20', dado: '1d4', concentracao: true }],
     }, 'vazias-concentracao');
-    await esperarOrdem(page, 'Condições', 'Magias', 'Defesas');
+    await esperarOrdem(page, 'Condições', 'Magias');
     const quebrar = cardDe(page, 'Condições').locator('[data-quebrar-concentracao]');
     await expect(quebrar).toBeVisible();
     await quebrar.click();
     await assentar(page).catch(() => {});
-    await esperarOrdem(page, 'Magias', 'Condições', 'Defesas');
-    await expect(cardDe(page, 'Condições')).toContainText('Nenhuma');
+    await expect(page.locator(BOTAO_CONDICOES)).toHaveText('Condições: nenhuma');
+    await semCards(page, 'Condições');
     await expect(page.locator('[data-quebrar-concentracao]')).toHaveCount(0);
     semErros(erros);
   });
 
-  test('Gerenciar da linha de Defesas abre o modal', async ({ context }) => {
+  test('botão de Defesas vazio abre o Gerenciar', async ({ context }) => {
     const { page, erros } = await ficha(context, { ...GUERREIRO, nivel: 5 }, 'vazias-defesas');
-    await page.locator('#btn-gerenciar-defesas').click();
+    await page.locator(BOTAO_DEFESAS).click();
     await expect(page.locator('#modal-overlay')).toContainText('Gerenciar Defesas');
     semErros(erros);
   });
@@ -295,10 +303,12 @@ test.describe('Condições e Defesas (390 x 844)', () => {
 
 test.describe('Condições e Defesas em tela estreita', () => {
   for (const width of [360, 320]) {
-    test(`${width} px: o texto da linha vazia não fica sob os botões`, async ({ context }) => {
+    test(`${width} px: o texto dos botões de estado não é cortado`, async ({ context }) => {
       const { page, erros } = await ficha(context, { ...GUERREIRO, nivel: 5 }, `vazias-${width}`);
       await page.setViewportSize({ width, height: 780 });
-      const cortados = await page.locator('.card-linha-texto').evaluateAll((ts) => ts.filter((t) => t.scrollWidth > t.clientWidth).length);
+      const botoes = page.locator('.combate-estados button');
+      await expect(botoes).toHaveCount(2);
+      const cortados = await botoes.evaluateAll((ts) => ts.filter((t) => t.scrollWidth > t.clientWidth).length);
       expect(cortados).toBe(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       semErros(erros);
@@ -321,7 +331,7 @@ test.describe('Salvaguarda Contra Morte junto dos PV', () => {
       const caixa = (alvo) => alvo.evaluate((el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
       const topo = (await caixa(titulo)).top;
       expect(topo).toBeGreaterThan((await caixa(page.locator('#hp-minus'))).bottom);
-      expect(topo).toBeLessThan((await caixa(page.locator('.hp-dv-box'))).top);
+      expect(topo).toBeLessThan((await caixa(page.locator('.hp-dv-box .hp-sub-value'))).top);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
       await page.locator('label.morte-check', { has: page.locator('[data-morte-sucesso="0"]') }).click();

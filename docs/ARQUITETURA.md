@@ -16,6 +16,7 @@ build: o navegador carrega os módulos como estão no repositório.
 - [Criador (`site/js/creator/`)](#criador-sitejscreator)
 - [Módulos de regras](#módulos-de-regras-regras-js)
 - [Ordem da ficha](#ordem-da-ficha)
+- [Barra da ficha](#barra-da-ficha)
 - [Multiclasse](#multiclasse)
 - [Recursos de classe na ficha](#recursos-de-classe-na-ficha)
 - [Fontes e expansões](#fontes-e-expansões)
@@ -102,6 +103,9 @@ no Bárbaro, `classes/barbaro.js`.
 | `contexto-classe.js` | Contexto por classe (`contextosDeClasse()`): classe, subclasse, nível NAQUELA classe e os dados dela. Base de toda leitura multiclasse |
 | `reservas-espacos.js` | Reservas de espaço de magia por fonte (`conjuracao` e `pacto`); `gastarEspaco` e `recuperarUmEspaco` são os únicos escritores de `char.espacos_magia` em runtime |
 | `ficha.js` | `renderFichaCompleta`: monta a página chamando os `renderSecao*`, na ordem descrita em [Ordem da ficha](#ordem-da-ficha) |
+| `card-combate.js` | Card de combate: identidade (com o bloco Detalhes, `#card-identidade`), PV, os cinco números, botões e menu Descansar |
+| `card-proficiencias.js` | Card recolhido Proficiências de armas e armaduras |
+| `barra-ficha.js` | PV e CA no cabeçalho do app e faixa de atalhos (`#ficha-atalhos`) — ver [Barra da ficha](#barra-da-ficha) |
 | `recursos-classe.js` | Recursos de classe em chips (faixa do card Magias e card Recursos de Classe) e o popup de descrição — ver [Recursos de classe na ficha](#recursos-de-classe-na-ficha) |
 | `ataques.js` / `ataque-calculo.js` | Seção Ataques (armas equipadas, Atq, dano, mãos) e o cálculo de ataque e dano de uma arma |
 | `maos-ui.js` | Mãos do personagem: listar, adicionar, renomear, remover |
@@ -125,7 +129,7 @@ no Bárbaro, `classes/barbaro.js`.
 | `caracteristicas.js` | Características de classe, subclasse e traços de espécie |
 | `magias.js` | Seção de magias, espaços, concentração, metamagia, magias personalizadas |
 | `grimorio.js` | Buscas e trocas de magia, grimório do Mago |
-| `condicoes.js` | Condições, defesas, sentidos e proficiências. Os cards Condições e Defesas sem conteúdo (`condicoesVazias`, `defesasVazias`) são desenhados numa linha: título, texto e botões |
+| `condicoes.js` | Condições, defesas, sentidos e proficiências. Os cards Condições e Defesas só aparecem com conteúdo; vazios, `renderBotoesEstados` desenha o botão de cada um no card de combate |
 | `inventario.js` | Inventário, arrasta-e-solta, seletores, itens personalizados |
 | `detalhes.js` | Detalhes pessoais |
 | `impressao.js` | Versão formatada para impressão |
@@ -172,17 +176,21 @@ sem navegador. A tela chama essas funções e só desenha o resultado.
 | Equipamento | `regras-equipamento.js` |
 | Cobertura de testes | `regras-cobertura.js` (mapa de cobertura usado pelos testes de gatilho) |
 | Ordem da ficha | `regras-ordem-ficha.js` (classe principal, perfil e ordem dos blocos do turno) |
+| Resumo da ficha | `regras-resumo-ficha.js` (faixa e percentual de PV, atalho marcado) |
 
 ## Ordem da ficha
 
 De cima para baixo:
 
-1. Identidade, Forma Selvagem ativa e aviso de Dádiva Épica.
-2. Combate. Com PV 0, a Salvaguarda Contra Morte fica junto dos PV.
-3. Condições e Defesas, só as que têm conteúdo.
+1. Forma Selvagem ativa e aviso de Dádiva Épica.
+2. Combate, com a identidade. Com PV 0, a Salvaguarda Contra Morte fica abaixo da barra de PV.
+3. Condições e Defesas, cada uma só com conteúdo. Vazias, são botões do card de combate.
 4. Blocos do turno, na ordem do perfil (`regras-ordem-ficha.js`).
-5. Condições e Defesas vazias, uma linha cada.
-6. Atributos, Salvaguardas, Sentidos, Perícias e os demais cards.
+5. Atributos, Salvaguardas, Sentidos, Perícias.
+6. Talentos, Sortudo, Características, Subclasse, Traços de Espécie, Proficiências.
+7. Inventário, Detalhes, Histórico, Excluir.
+
+A linha de CD e ataque mágico de cada classe fica no topo do card Magias.
 
 | Perfil | Quem | Blocos do turno |
 |---|---|---|
@@ -194,6 +202,15 @@ De cima para baixo:
   (plena ou pacto, meia, um terço com subclasse, nenhuma) e depois a adquirida primeiro.
 - Canção da Lâmina e Lâmina Maldita ficam imediatamente acima de Ataques.
 - Bloco que o personagem não tem não aparece.
+
+## Barra da ficha
+
+PV e CA ficam em `#header-acoes`, e a faixa de atalhos logo abaixo do cabeçalho.
+
+- A faixa mora fora de `#app-content`: os redesenhos da ficha não a recriam.
+- Quem criar cabeçalho de ficha usa `atualizarBarraFicha` e `limparBarraFicha`
+  (`sheet/barra-ficha.js`), sem escrever direto em `#header-acoes`.
+  `processarRota` (`app.js`) chama a limpeza a cada troca de rota.
 
 ## Multiclasse
 
@@ -222,7 +239,8 @@ como **chips**, agrupados por classe:
 - **Classes conjuradoras** (Mago, Bruxo, Feiticeiro, Druida, Guardião, Bardo,
   Paladino): faixa no topo do card **Magias**.
 - **Demais classes** (Bárbaro, Guerreiro, Monge, Ladino) e conjuradoras sem card
-  de Magias: card **Recursos de Classe**, logo antes das Características.
+  de Magias: card **Recursos de Classe**, entre os blocos do turno
+  (ver [Ordem da ficha](#ordem-da-ficha)).
 
 Cada bloco é um `<details class="recursos-grupo">` que **nasce recolhido**, com
 uma linha de resumo no cabeçalho; o estado aberto/fechado é lembrado nos

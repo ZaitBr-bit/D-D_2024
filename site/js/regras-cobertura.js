@@ -202,7 +202,7 @@ export const REGRAS_TALENTOS = Object.freeze({
  * já é coberto por obterAtributosASITalento (site/js/levelup.js).
  *
  * `extras` vai para `proficiencias_extra` -- o campo REAL de proficiência
- * extra por categoria de arma/armadura, lido por site/js/sheet/ficha.js:579
+ * extra por categoria de arma/armadura, lido por site/js/sheet/card-proficiencias.js
  * (badges da ficha), site/js/sheet/impressao.js:233 e
  * site/js/regras-equipamento.js:17,74 (proficiência de item). NÃO usar
  * `proficiencias_armaduras` nem `treinamentos_armadura`: os dois são lidos

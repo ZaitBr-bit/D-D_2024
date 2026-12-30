@@ -3,7 +3,7 @@
 // Atlas do Aventureiro.
 // ============================================================
 import { test, expect } from '@playwright/test';
-import { abrirFicha, assentar, clicarBotaoFicha, clicarSeletorFicha } from './helpers-regras.mjs';
+import { abrirFicha, assentar, clicarBotaoFicha, clicarSeletorFicha, textoDefesas } from './helpers-regras.mjs';
 
 const ATR = { forca: 8, destreza: 13, constituicao: 14, inteligencia: 16, sabedoria: 12, carisma: 10 };
 
@@ -26,10 +26,9 @@ test('Alquimista 15: selo Imune: Envenenado e resistências aparecem na ficha', 
   await abrirTudo(page);
   await expect(page.locator('body')).toContainText('Imune: Envenenado');
   // Restringe à linha "Resistencias:" do card Defesas: o texto de magias e características não conta.
-  const defesas = page.locator('.card', { has: page.locator('h2', { hasText: 'Defesas' }) });
-  const linhaResistencias = defesas.locator('div', { hasText: /^Resistencias:/ }).first();
-  await expect(linhaResistencias).toContainText('Ácido');
-  await expect(linhaResistencias).toContainText('Venenoso');
+  const linhaResistencias = (await textoDefesas(page)).split('\n').find((l) => l.startsWith('Resistencias:'));
+  expect(linhaResistencias).toContain('Ácido');
+  expect(linhaResistencias).toContain('Venenoso');
   expect(erros, erros.join('; ')).toEqual([]);
 });
 

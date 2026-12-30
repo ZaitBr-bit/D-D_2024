@@ -62,7 +62,6 @@ export const GATILHOS_SEM_COBERTURA = [
   'btn-alterar-antecedente',
   'btn-alterar-classe',
   'btn-alterar-especie',
-  'btn-aplicar-dv',
   'btn-aplicar-dv-curto',
   'btn-aplicar-incansavel',
   'btn-bastiao-lei',
@@ -115,7 +114,6 @@ export const GATILHOS_SEM_COBERTURA = [
   'btn-protecao-rest-ok',
   'btn-qtd-item-menos',
   'btn-recarregar-especies',
-  'btn-recuperar-dadiva-epica',
   'btn-resetar-pv-max',
   'btn-resetar-taxas',
   'btn-revelacao-carne',
@@ -123,7 +121,6 @@ export const GATILHOS_SEM_COBERTURA = [
   'btn-salvar-afinidade',
   // 'btn-salvar-condicoes' saiu daqui na Fase 1 da issue #94: o mesmo spec
   // clica nele para confirmar a condição marcada.
-  'btn-salvar-defesas',
   'btn-salvar-detalhes',
   'btn-salvar-edit',
   // 'btn-salvar-ic' saiu daqui na Tarefa 9 (issue #43):
@@ -136,7 +133,6 @@ export const GATILHOS_SEM_COBERTURA = [
   'btn-salvar-taxas',
   'btn-salvar-xp',
   'btn-slot-para-pf',
-  'btn-usar-dv',
   'clerigo-cd-acao=expulsar',
   'clerigo-cd-acao=fulminar',
   'clerigo-subclasse-acao=guerra_ataque_direcionado',

@@ -121,6 +121,32 @@ body {
   .header-separador { margin: 0 6px; }
 }
 
+/* --- Barra da ficha: PV e CA no cabeçalho, atalhos abaixo dele --- */
+.topo-pv, .topo-ca { font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+.topo-pv { padding: 1px 6px; border-radius: 10px; color: #fff; }
+.topo-pv-alerta { color: #ffe08a; }
+.topo-pv-critico { color: #a11212; background: #fff; }
+#ficha-atalhos {
+  position: fixed; top: calc(var(--header-h) + var(--safe-top)); left: 0; right: 0;
+  z-index: 99; background: var(--bg-card); box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+}
+.ficha-atalhos-botoes { display: flex; max-width: 800px; margin: 0 auto; padding: 0 16px; }
+.ficha-atalhos-botoes button {
+  flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 2px;
+  background: none; border: none; border-bottom: 3px solid transparent;
+  color: var(--text-muted); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+}
+.ficha-atalhos-botoes button[aria-current="true"] { color: var(--primary); border-bottom-color: var(--primary); }
+/* O destino de uma rolagem para 8 px abaixo da faixa de 44 px. */
+html.ficha-aberta { scroll-padding-top: calc(var(--header-h) + var(--safe-top) + 52px); }
+.ficha-aberta #app-content { padding-top: 60px; }
+@media (max-width: 480px) {
+  .ficha-aberta #app-content { padding-top: 54px; }
+  .ficha-aberta .header-versao { display: none; }
+  .ficha-aberta .header-separador { margin: 0 2px 0 6px; }
+  .ficha-atalhos-botoes { padding: 0 10px; }
+}
+
 /* --- Main content --- */
 #app-content {
   max-width: 800px;
@@ -158,12 +184,6 @@ body {
 }
 .card-header h2 { font-size: 1rem; color: var(--primary); font-weight: 700; }
 .card-header h3 { font-size: 0.9rem; color: var(--primary); font-weight: 600; }
-
-/* Condições e Defesas sem conteúdo: título, texto e botões numa linha */
-.card.card-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; }
-.card-linha h2 { font-size: 0.92rem; color: var(--primary); font-weight: 700; }
-.card-linha-texto { flex: 1; font-size: 0.8rem; color: var(--text-muted); }
-.card-linha-acoes { display: flex; gap: 4px; margin-left: auto; }
 
 /* --- Botões --- */
 .btn {
@@ -629,46 +649,86 @@ tr:hover td { background: #faf8f4; }
 .prof-equip-nenhuma { background: var(--border-light); color: var(--text-muted); border: 1px solid var(--border); font-style: italic; }
 .prof-equip-extra { font-style: italic; border-style: dashed !important; }
 
-/* --- Secao de HP reorganizada --- */
-.hp-section {
-  display: flex; align-items: center; justify-content: center;
-  gap: 16px; flex-wrap: wrap; margin-bottom: 4px;
+/* --- CD e ataque mágico no card Magias --- */
+.conjuracao-linha { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.conjuracao-nome { flex: 1 1 0; min-width: 0; font-size: 0.85rem; font-weight: 600; overflow-wrap: anywhere; }
+/* O par CD e ataque não quebra; quem cede largura é o nome da classe */
+.conjuracao-caixas { display: flex; flex: 0 0 auto; gap: 6px; }
+.conjuracao-linha .stat-box { flex: 0 0 auto; min-width: 72px; max-width: none; padding: 4px 8px; }
+.conjuracao-linha .stat-label[data-curto] { font-size: 0; }
+/* Texto alternativo vazio: o leitor de tela lê só o rótulo por extenso */
+.conjuracao-linha .stat-label[data-curto]::after { content: attr(data-curto); content: attr(data-curto) / ""; font-size: 0.6rem; }
+
+/* --- Card de combate --- */
+.identidade { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 8px; }
+/* Dois seletores para vencer .char-avatar, declarada depois */
+.identidade .identidade-avatar { width: 40px; height: 40px; font-size: 1rem; }
+.identidade-resumo {
+  flex: 1 1 120px; min-width: 0; font-size: 0.9rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.hp-main {
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  flex: 1; min-width: 180px;
-}
-/* Salvaguarda Contra Morte ocupa a linha inteira, abaixo dos PV */
-.hp-morte { flex-basis: 100%; }
-.hp-pv-display { text-align: center; }
-.hp-pv-label {
-  font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted);
-}
-.hp-pv-value { font-size: 1.4rem; font-weight: 800; }
-.hp-buttons { display: flex; gap: 6px; justify-content: center; }
-.hp-secondary {
-  display: flex; gap: 12px; align-items: stretch;
-}
-.hp-sub-box {
-  text-align: center; padding: 8px 14px;
-  border: 1px solid var(--border-light); border-radius: var(--radius);
-  background: var(--bg-card); min-width: 90px;
-  display: flex; flex-direction: column; justify-content: center; align-items: center;
-}
-.hp-sub-label {
-  font-size: 0.65rem; font-weight: 700; text-transform: uppercase;
-  color: var(--text-muted); margin-bottom: 2px;
-}
-.hp-sub-value { font-size: 1.05rem; font-weight: 700; }
+.identidade-subir { margin-left: auto; }
+.identidade-detalhes > summary { list-style: none; }
+.identidade-detalhes > summary::-webkit-details-marker { display: none; }
+.identidade-detalhes[open] { flex-basis: 100%; }
+/* O indicador de sincronização usa o respiro do topo do card e não move o conteúdo */
+#card-combate { position: relative; }
+.identidade-sync { position: absolute; top: 0; left: 12px; right: 12px; line-height: 12px; pointer-events: none; }
+.identidade-sync #sync-status-indicator > span { pointer-events: auto; }
+
+.hp-section { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.hp-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.hp-pv-display { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; flex: 1; min-width: 0; }
+.hp-pv-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
+.hp-pv-value { font-size: 1.7rem; font-weight: 800; line-height: 1.2; }
+.hp-pv-base { flex-basis: 100%; font-size: 0.7rem; color: var(--info); }
+.hp-buttons { display: flex; gap: 6px; }
+.hp-buttons .btn { min-height: 44px; min-width: 68px; }
+.hp-barra { flex-basis: 100%; height: 8px; border-radius: 4px; background: var(--border-light); overflow: hidden; }
+.hp-barra-valor { height: 100%; }
+
+/* Cinco colunas iguais; vence as regras gerais de .stats-row e .stat-box */
+#card-combate .combate-numeros { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
+#card-combate .combate-numeros .stat-box { min-width: 0; max-width: none; padding: 4px 2px; overflow-wrap: anywhere; }
+.stat-detalhe { font-size: 0.65rem; color: var(--text-muted); }
+#card-combate .combate-numeros .stat-value { line-height: 1.25; }
+/* "metros · q" colado no número, sem herdar a altura de linha do valor */
+#card-combate .combate-numeros .stat-unit { display: block; line-height: 1.2; }
+
+.combate-botoes { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Quebra de linha que separa os botões da linha de Dados de Vida */
+.combate-botoes::after { content: ''; order: 1; flex-basis: 100%; }
+.combate-botoes > .btn, .combate-botoes > .hp-temp-box, .combate-botoes > .hp-inspiracao,
+.combate-botoes #btn-usar-dv { flex: 1 1 30%; padding-left: 4px; padding-right: 4px; }
+.hp-temp-box { display: flex; }
+.combate-botoes > .hp-temp-box { padding: 0; }
+.hp-temp-box .btn { flex: 1; padding-left: 4px; padding-right: 4px; white-space: normal; }
+.hp-temp-box .hp-sub-value { color: #1a5276; }
+.menu-descansar:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.menu-descansar .btn { flex: 1; }
+/* display: contents deixa o botão junto dos outros e o texto na linha de baixo */
+.hp-dv-box { display: contents; }
+.hp-dv-box .hp-sub-label, .hp-dv-box .hp-sub-value { order: 2; align-self: center; font-size: 0.8rem; }
+.hp-dv-box .hp-sub-label { font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
+.hp-dv-box .hp-sub-label::after { content: ':'; }
+.hp-dv-box .hp-sub-value { font-weight: 700; }
+
+/* Alvo de toque mínimo dos botões menores do card; Dano e Cura têm 44 px */
+#card-combate :is(.identidade, .combate-botoes, .combate-estados) .btn,
+#card-combate .combate-botoes .hp-inspiracao { min-height: 36px; }
+
+/* Botões de Condições e Defesas; sozinho, o botão ocupa a linha inteira */
+.combate-estados { display: flex; gap: 6px; margin-top: 8px; }
+.combate-estados .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: normal; overflow-wrap: anywhere; }
 
 /* Inspiracao Heroica - botao integrado */
 .hp-inspiracao {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 3px; cursor: pointer; user-select: none;
+  display: flex; align-items: center; justify-content: center;
+  gap: 4px; cursor: pointer; user-select: none;
   -webkit-tap-highlight-color: transparent;
-  padding: 8px 14px; border-radius: var(--radius);
+  padding: 4px 8px; border-radius: var(--radius);
   border: 2px solid var(--border); background: var(--bg-card);
-  transition: all 0.25s ease; min-width: 80px;
+  transition: all 0.25s ease;
 }
 .hp-inspiracao:hover { border-color: var(--primary); background: rgba(52,73,94,0.06); }
 .hp-inspiracao-ativa {
@@ -678,7 +738,7 @@ tr:hover td { background: #faf8f4; }
 .hp-inspiracao-ativa:hover { background: linear-gradient(135deg, #e67e22, #f39c12) !important; }
 .hp-inspiracao-ativa svg { fill: #fff; }
 .hp-inspiracao-texto {
-  font-size: 0.6rem; font-weight: 700; text-transform: uppercase;
+  font-size: 0.65rem; font-weight: 700; text-transform: uppercase;
   color: var(--text-muted); line-height: 1;
 }
 .hp-inspiracao-ativa .hp-inspiracao-texto { color: #fff; }
@@ -1020,7 +1080,10 @@ button.chip-magia-ativa { cursor: pointer; }
 /* Magia já adicionada (opacidade reduzida na busca) */
 .magia-ja-adicionada { opacity: 0.5; cursor: default !important; }
 
-/* Espaços de magia */
+/* Espaços de magia: descem a coluna da esquerda e seguem na da direita; menos de 158 px por coluna volta para uma */
+.slots-grade { columns: 2 158px; column-gap: 14px; margin-bottom: 12px; }
+.slots-circulo { break-inside: avoid; }
+.slots-bolhas { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .slots-grupo {
   display: flex; align-items: center; gap: 8px;
   padding: 6px 0;
@@ -1340,42 +1403,6 @@ button.chip-magia-ativa { cursor: pointer; }
   background: var(--danger); border-color: var(--danger);
 }
 
-/* --- FAB Descanso (Floating Action Button) --- */
-.fab-descanso {
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  z-index: 100;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-end;
-  gap: 8px;
-  padding-bottom: var(--safe-bottom);
-}
-.fab-btn {
-  width: 52px; height: 52px;
-  border-radius: 50%;
-  border: none;
-  background: var(--primary);
-  color: #fff;
-  font-size: 1.4rem;
-  box-shadow: var(--shadow-lg);
-  cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  transition: transform 0.2s, background 0.2s;
-}
-.fab-btn:active { transform: scale(0.92); }
-.fab-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  background: var(--bg-card);
-  padding: 8px;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-lg);
-  animation: fadeIn 0.2s;
-}
-
 /* ============================================================
    ESTILOS DE IMPRESSÃO / PDF
    ============================================================ */
@@ -1511,7 +1538,9 @@ button.chip-magia-ativa { cursor: pointer; }
   .salva-item { font-size: 0.8rem; padding: 4px 6px; }
 
   /* Slots de magia: compactar */
-  .slots-grupo label { font-size: 0.78rem; min-width: 65px; }
+  .slots-grupo { gap: 6px; }
+  .slots-grupo label[data-curto] { font-size: 0; min-width: 20px; }
+  .slots-grupo label[data-curto]::after { content: attr(data-curto); content: attr(data-curto) / ""; font-size: 0.78rem; }
   .slot-bolha { width: 20px; height: 20px; }
 
   /* Proficiencias equipamento mobile */
@@ -1519,18 +1548,19 @@ button.chip-magia-ativa { cursor: pointer; }
   .prof-equip-label { font-size: 0.62rem; }
   .prof-equip-badge { font-size: 0.62rem; padding: 1px 6px; }
 
-  /* HP section mobile */
-  .hp-section { gap: 10px; }
-  .hp-main { min-width: 140px; }
-  .hp-buttons { flex-wrap: wrap; }
-  .hp-pv-value { font-size: 1.2rem; }
-  .hp-secondary { gap: 8px; }
-  .hp-sub-box { padding: 6px 8px; min-width: 75px; }
-  .hp-sub-label { font-size: 0.58rem; }
-  .hp-sub-value { font-size: 0.9rem; }
-  .hp-inspiracao { padding: 6px 10px; min-width: 60px; }
-  .hp-inspiracao svg { width: 18px; height: 18px; }
-  .hp-inspiracao-texto { font-size: 0.52rem; }
+  /* Card de combate: rótulo curto só na aparência; o texto por extenso fica no HTML */
+  .hp-pv-value { font-size: 1.5rem; }
+  .hp-inspiracao svg { width: 16px; height: 16px; }
+  #card-combate .stat-label[data-curto] { font-size: 0; }
+  #card-combate .stat-label[data-curto]::after { content: attr(data-curto); content: attr(data-curto) / ""; font-size: 0.6rem; }
+  #card-combate .stat-detalhe { display: none; }
+  .hp-temp-box .btn { font-size: 0.7rem; }
+}
+
+@media (max-width: 360px) {
+  /* Os cinco números quebram em 3 + 2 e os avisos ficam em 0.6rem */
+  #card-combate .combate-numeros { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #card-combate .combate-numeros .stat-box > div:not(.stat-label):not(.stat-value) { font-size: 0.6rem !important; }
 }
 
 @media (min-width: 481px) and (max-width: 768px) {

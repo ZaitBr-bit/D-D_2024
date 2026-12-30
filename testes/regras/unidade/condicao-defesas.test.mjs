@@ -36,12 +36,12 @@ test('Petrificado dá Imunidade a Envenenado', async () => {
 
 test('Contraste: sem Petrificado, nenhuma resistência/imunidade temporária aparece', async () => {
   const html = await defesasComCondicoes([]);
-  assert.ok(html.includes('Nenhuma defesa configurada'));
+  assert.ok(html === '');
 });
 
 test('Contraste: Paralisado (não dá defesa nenhuma) não aciona a resistência de Petrificado', async () => {
   const html = await defesasComCondicoes(['Paralisado']);
-  assert.ok(html.includes('Nenhuma defesa configurada'),
+  assert.ok(html === '',
     'Paralisado não é Petrificado -- não pode dar resistência a dano nenhuma');
 });
 
@@ -87,11 +87,13 @@ for (const [caso, roteiro, ajustar] of [
   });
 }
 
-test('defesasVazias: verdadeiro sem defesa, falso com Petrificado', async () => {
+test('Defesas: botão sem defesa; com Petrificado, só o card', async () => {
   await usar(GUERREIRO_1);
-  assert.equal(sheetCondicoes.defesasVazias(), true);
+  const vazio = sheetCondicoes.renderBotoesEstados();
+  assert.ok(vazio.includes('id="btn-gerenciar-defesas">Defesas: nenhuma<'));
   await usar(GUERREIRO_1, (p) => { p.condicoes = ['Petrificado']; });
-  assert.equal(sheetCondicoes.defesasVazias(), false);
+  assert.equal(sheetCondicoes.renderBotoesEstados(), '');
+  assert.ok(sheetCondicoes.renderSecaoDefesas().includes('id="btn-gerenciar-defesas"'));
 });
 
 for (const [caso, roteiro, ajustar] of [

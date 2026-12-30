@@ -6,15 +6,11 @@
 // Extraido de site/js/pages/sheet.js sem alteracao de comportamento.
 // ============================================================
 import { ATRIBUTOS_KEYS, ATRIBUTOS_NOMES, ATRIBUTO_NOME_PARA_KEY, CLASSES_INFO, PERICIAS } from '../dados-classes.js';
-import { XP_POR_NIVEL } from '../levelup.js';
-import { seloFonte, ligarSelosFonte } from '../fontes.js';
+import { ligarSelosFonte } from '../fontes.js';
 import { _renderSyncIndicadorHtml } from '../pages/sheet.js';
 import { atributoDefinidoPorItem, atributoEfetivo, textosAtributoPorItem } from '../regras-atributos.js';
 import { magiasDeItens } from '../regras-magias-itens.js';
-import { comQuadrados, metrosParaQuadrados } from '../regras-distancia.js';
 import { conjuraPorAlgumaClasse } from '../regras-multiclasse-conjuracao.js';
-import { armadurasDoPersonagem, armasDoPersonagem } from '../regras-multiclasse-proficiencias.js';
-import { classesDe, reservasDadosVida } from '../regras-multiclasse.js';
 import { ordemDosBlocos, perfilDaFicha } from '../regras-ordem-ficha.js';
 import { possuiAlgumaMagia } from '../regras-origens-magia.js';
 import { ehProficienteEmSalvaguarda } from '../regras-salvaguardas.js';
@@ -22,6 +18,9 @@ import { MODOS_ORDEM_PERICIAS, ORDEM_PERICIAS_PADRAO, ordenarPericias } from '..
 import { bonusCancao, cancaoAtiva } from '../regras-lamina-cantante.js';
 import { resolverPassivosTalentos } from '../talentos-effects.js';
 import { bonusProficiencia, calcBonusPericia, calcCA, calcMod, calcPVMulticlasse, calcSalvaguarda, coletarCAsAlternativas, conjuracoesPorClasse, equipamentoDeCA, escHtml, escolherCAAlternativa, fmtMod, getDeslocamento, getTamanho } from '../utils.js';
+import { atualizarBarraFicha } from './barra-ficha.js';
+import { renderCardCombate, setupEventosCardCombate } from './card-combate.js';
+import { renderCardProficiencias } from './card-proficiencias.js';
 import { renderSecaoCaracteristicas, renderSecaoSubclasse, renderSecaoTracosEspecie } from './caracteristicas.js';
 import { getEstadoFuria, setupEventosSubclasseBarbaro } from './classes/barbaro.js';
 import { setupEventosArtifice } from './classes/artifice.js';
@@ -36,11 +35,11 @@ import { getEstadoRecursosGuardiao } from './classes/guardiao.js';
 import { getEstadoRecursosPaladino } from './classes/paladino.js';
 import { setupEventosDetalhesColapso, setupEventosTruquesColapso } from './colapso.js';
 import { calcVantagemDesvantagemPericia, calcVantagemDesvantagemSalvaguarda, forcaPrimordialAtiva, getAtaquesPorAcao, getDeslocamentoFinal, getModIniciativa, getTruquesExtraEstiloLuta, setupEventosVantagemDesvantagem } from './combate.js';
-import { condicoesVazias, defesasVazias, renderSecaoCondicoes, renderSecaoDefesas, renderSecaoSentidos, setupEventosCondicoes, setupEventosDefesas } from './condicoes.js';
+import { renderBotoesEstados, renderSecaoCondicoes, renderSecaoDefesas, renderSecaoSentidos, setupEventosCondicoes, setupEventosDefesas } from './condicoes.js';
 import { renderSecaoDetalhes } from './detalhes.js';
 import { renderCartaoHistorico, setupEventosMesa } from './mesa.js';
 import { setupEventosEdicao } from './edicao.js';
-import { ATRIBUTO_ESTILO, char, containerRef, definirPassivosTalentos, especiesCache, marcaAjusteManual, passivosTalentosCache, salvar, seloEdicao, seloPrerequisitoDispensado } from './estado.js';
+import { ATRIBUTO_ESTILO, char, containerRef, definirPassivosTalentos, especiesCache, marcaAjusteManual, passivosTalentosCache, salvar, seloEdicao } from './estado.js';
 import { setupEventosHabilidades } from './habilidades.js';
 import { setupEventosDescanso, setupEventosHP, sincronizarBonusPvNiveis } from './hp-descanso.js';
 import { defesasDeItens } from '../regras-passivos-itens.js';
@@ -130,8 +129,8 @@ export function renderFichaCompleta() {
   definirPassivosTalentos(resolverPassivosTalentos(char));
 
   const estadoDetails = salvarEstadoDetails();
-  // `info` ainda alimenta: as proficiências de armadura/arma, o destaque
-  // do atributo primário/de conjuração na grade de atributos, e o gate
+  // `info` ainda alimenta o destaque do atributo primário/de conjuração
+  // na grade de atributos e o gate
   // que decide se a seção de Magias aparece (`info.conjurador`). A caixa
   // "Dados de Vida" parou de lê-la na Tarefa 3 (sub-projeto 3e); o
   // recálculo de PV (fallback quando pv_max <= 0, logo abaixo) parou de
@@ -227,57 +226,6 @@ export function renderFichaCompleta() {
 
   const container = containerRef;
   container.innerHTML = `
-    <!-- Cabeçalho do personagem: nome e botões sempre visíveis; o resto fica num bloco que nasce fechado -->
-    <div class="card" id="card-identidade">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px">
-        <div style="display:flex;align-items:center;gap:10px;flex:1 1 150px;min-width:0">
-          ${char.imagem ? `<div class="char-avatar" style="width:64px;height:64px;font-size:1.6rem;flex-shrink:0"><img src="${escHtml(char.imagem)}" alt=""></div>` : ''}
-          <h2 style="font-size:1.3rem;margin-bottom:0;overflow-wrap:anywhere" id="char-nome-display">${escHtml(char.nome) || 'Sem Nome'}</h2>
-        </div>
-        <div class="no-print" style="display:flex;gap:4px;flex-direction:column;flex:1 1 230px">
-          ${_renderSyncIndicadorHtml()}
-          ${char.nivel < 20 ? `
-            <button class="btn btn-sm btn-accent" id="btn-levelup" style="font-weight:700">
-              ⬆ Subir de Nível (Nível ${char.nivel + 1})
-            </button>
-          ` : ''}
-        </div>
-      </div>
-      <details data-details-id="ficha-identidade" style="margin-top:8px">
-        <summary style="cursor:pointer;font-size:0.85rem;color:var(--text-muted)">Detalhes do Personagem, Editar Ficha e Subir Nível</summary>
-        <div style="margin-top:6px;overflow-wrap:anywhere">
-            <div class="no-print" style="display:flex;gap:4px;margin-bottom:8px">
-              <button class="btn btn-sm btn-secondary" id="btn-editar-ficha">Editar ficha</button>
-              <button class="btn btn-sm btn-primary" id="btn-print" title="Gerar PDF da ficha" style="gap:4px">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 18h6M9 12h2"/></svg> Gerar PDF
-              </button>
-            </div>
-            <div style="font-size:0.9rem;color:var(--text-muted)">
-              ${/* classesDe: o cabecalho mostrava so a classe INICIAL, entao
-                    uma ficha que exibe recursos de Barbaro dizia "Mago 10" --
-                    o app se contradizendo na propria tela, mesma familia do
-                    tooltip que o 3c consertou. Com uma classe so o texto e
-                    identico ao de antes: classe unica nao pode mudar.
-                    `Nivel` continua sendo o TOTAL (livro:2037). */''}
-              ${escHtml(char.especie || '')}${seloFonte(_espData?.fonte)} ${(() => {
-                const cs = classesDe(char);
-                return cs.map((c) =>
-                  `${escHtml(c.classe)}${seloFonte(CLASSES_INFO[c.classe]?.fonte)}${c.subclasse ? ` (${escHtml(c.subclasse)})` : ''}${cs.length > 1 ? ` ${escHtml(c.nivel)}` : ''}${seloPrerequisitoDispensado(c.classe, { comBotaoRemover: true })}`
-                ).join(' / ');
-              })()} &middot; Nível ${char.nivel}
-            </div>
-            <div style="font-size:0.8rem;color:var(--text-muted)">Antecedente: ${escHtml(char.antecedente || '–')}${char.alinhamento ? ' | Alinhamento: ' + escHtml(char.alinhamento) : ''}</div>
-            <div style="font-size:0.8rem;color:var(--text-muted)">Tamanho: ${escHtml(_tamanho)}${(char.idiomas && char.idiomas.length) ? ' | Idiomas: ' + char.idiomas.map(escHtml).join(', ') : ''}</div>
-            ${(estadoGuardiao && estadoGuardiao.sentidosSelvagensAtivo) ? `<div style="font-size:0.8rem;color:var(--text-muted)">Sentidos: ${comQuadrados('Visão às Cegas 9 m')}</div>` : ''}
-            ${(estadoGuardiao && estadoGuardiao.exaustao > 0) ? `<div style="font-size:0.8rem;color:var(--danger)">Exaustão: ${estadoGuardiao.exaustao}</div>` : ''}
-            <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">
-              XP: <span style="font-weight:600;color:var(--accent);cursor:pointer" id="xp-display" title="Clique para editar XP">${char.xp || 0}</span>
-              ${char.nivel < 20 ? ` / ${XP_POR_NIVEL[char.nivel + 1]}` : ' (Nível Máximo)'}
-            </div>
-        </div>
-      </details>
-    </div>
-
     ${renderSecaoFormaSelvagem()}
 
     ${precisaRecuperarDadivaEpica() ? `
@@ -289,194 +237,22 @@ export function renderFichaCompleta() {
       </div>
     ` : ''}
 
-    <!-- Stats combate -->
-    <div class="card">
-      <div class="stats-row">
-        <div class="stat-box">
-          <div class="stat-label">CA</div>
-          <div class="stat-value">${ca}</div>
-          ${caCandidatas.length >= 2 && caAtiva ? `<div class="no-print" style="font-size:0.62rem;margin-top:2px"><span data-ca-acao="escolher-alternativa" style="display:inline-flex;align-items:center;gap:3px;background:var(--bg-hover, transparent);border:1px solid var(--border-light);border-radius:8px;padding:1px 6px;cursor:pointer;color:var(--text-muted)" title="${escHtml(`CA sem armadura: ${caAtiva.classe}${caEmpatadas ? '. As fontes empatam em valor -- a escolha nao muda o numero agora, mas decide o que acontece ao equipar um Escudo' : ''}. Clique para trocar a fonte.`)}">${escHtml(caAtiva.classe)} &#9662;</span></div>` : ''}
-          ${chipsEfeitosMagicos((ef) => ef.tipo !== 'deslocamento')}
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">Iniciativa</div>
-          <div class="stat-value">${fmtMod(iniciativa.valor)}</div>
-          ${iniciativa.vantagem ? `<div style="font-size:0.65rem;color:var(--success);font-weight:700"${iniciativa.fontesVantagem?.length ? ` title="${escHtml(iniciativa.fontesVantagem.join(', '))}"` : ''}>Vantagem</div>` : ''}
-          ${iniciativa.dadosExtras?.length ? `<div style="font-size:0.65rem;color:var(--accent);font-weight:700" title="${escHtml(iniciativa.dadosExtras.join(', '))}">${escHtml(iniciativa.dadosExtras.map((d) => `+${d.split(' ')[0]}`).join(' '))}</div>` : ''}
-        </div>
-        <div class="stat-box" ${_deslSobrecarga ? 'style="cursor:pointer;position:relative" onclick="window.avisarSobrecargaDeslocamento()"' : ''}>
-          <div class="stat-label">Deslocamento</div>
-          <div class="stat-value">${_deslNumero}<br><span class="stat-unit">metros · ${metrosParaQuadrados(parseFloat(String(_deslNumero).replace(',', '.')))} q</span></div>
-          ${_deslExtra ? `<div style="font-size:0.6rem;color:var(--text-muted)">${comQuadrados(_deslExtra)}</div>` : ''}
-          ${chipsEfeitosMagicos((ef) => ef.tipo === 'deslocamento')}
-          ${_deslSobrecarga ? '<div class="no-print" style="position:absolute;bottom:2px;left:0;right:0;font-size:0.55rem;color:var(--danger);font-weight:700">&#9888; Sobrecarga</div>' : ''}
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">Ataques</div>
-          <div class="stat-value">${ataquesPorAcao}</div>
-          <div style="font-size:0.65rem;color:var(--text-muted)">por Ação Atacar</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">Prof.</div>
-          <div class="stat-value">+${prof}</div>
-        </div>
-        <!--
-          Uma caixa de CD e uma de Ataque POR CLASSE que conjura. O
-          livro:2075 manda usar "o atributo de conjuração dessa classe":
-          num Clérigo 5/Mago 5 são DUAS CDs diferentes, e mostrar só a da
-          classe inicial punha a de Sabedoria nas magias de Mago.
-
-          Com UMA classe conjuradora -- toda ficha de classe única -- sai
-          exatamente o HTML de antes, rótulo sem sufixo; o nome da classe
-          só entra quando há mais de uma e os números divergem de verdade.
-
-          conjuracoesPorClasse cobre tudo que "info.conjurador ||
-          ehSubclasseConjuradora()" cobria, Cavaleiro Místico e
-          Trapaceiro Arcano inclusive (que conjuram por tabela própria e
-          por isso davam "CD Magia 0" antes de utils.js enxergar o
-          atributo da subclasse), sem ler o espelho da classe inicial.
-        -->
-        ${(() => {
-          const conjuracoes = conjuracoesPorClasse(char);
-          const sufixo = conjuracoes.length > 1;
-          return conjuracoes.map((c) => `
-          <div class="stat-box">
-            <div class="stat-label">CD Magia${sufixo ? ` (${escHtml(c.classe)})` : ''}</div>
-            <div class="stat-value">${c.cd}</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Atq. Magia${sufixo ? ` (${escHtml(c.classe)})` : ''}</div>
-            <div class="stat-value">${fmtMod(c.ataque)}</div>
-          </div>
-        `).join('');
-        })()}
-      </div>
-
-      <!-- Proficiencias de Armas e Armaduras -->
-      ${(() => {
-        // Mesclar proficiencias base da classe com extras (subclasse, talentos, etc.)
-        const extras = (char.proficiencias_extra || []).map(p => p.toLowerCase());
-        // Uniao das classes (livro:2051). Era `info.armaduras`, o espelho
-        // da classe inicial: num Mago 5/Guerreiro 1 a ficha listava
-        // "Nenhuma" em armaduras com o Guerreiro na mesma pagina.
-        const armadurasProf = armadurasDoPersonagem(char);
-        const armasProf = armasDoPersonagem(char);
-        const armadurasExtras = [];
-        const armasExtras = [];
-        // Mapear proficiencias extras para categorias
-        for (const extra of extras) {
-          if (extra === 'armadura pesada' && !armadurasProf.includes('Pesada')) { armadurasProf.push('Pesada'); armadurasExtras.push('Pesada'); }
-          else if ((extra === 'armadura média' || extra === 'armadura media') && !armadurasProf.includes('Média')) { armadurasProf.push('Média'); armadurasExtras.push('Média'); }
-          else if (extra === 'armadura leve' && !armadurasProf.includes('Leve')) { armadurasProf.push('Leve'); armadurasExtras.push('Leve'); }
-          else if (extra === 'escudo' && !armadurasProf.includes('Escudo')) { armadurasProf.push('Escudo'); armadurasExtras.push('Escudo'); }
-          else if (extra === 'armas marciais' && !armasProf.includes('Marcial')) { armasProf.push('Marcial'); armasExtras.push('Marcial'); }
-          else if (extra === 'armas simples' && !armasProf.includes('Simples')) { armasProf.push('Simples'); armasExtras.push('Simples'); }
-        }
-        return `
-      <div class="prof-equip-row">
-        <div class="prof-equip-group">
-          <span class="prof-equip-label">Armaduras:</span>
-          ${armadurasProf.length > 0
-            ? armadurasProf.map(a => `<span class="prof-equip-badge prof-equip-armadura${armadurasExtras.includes(a) ? ' prof-equip-extra' : ''}">${escHtml(a)}${armadurasExtras.includes(a) ? '*' : ''}</span>`).join('')
-            : '<span class="prof-equip-badge prof-equip-nenhuma">Nenhuma</span>'
-          }
-        </div>
-        <div class="prof-equip-group">
-          <span class="prof-equip-label">Armas:</span>
-          ${armasProf.map(a => `<span class="prof-equip-badge prof-equip-arma${armasExtras.includes(a) ? ' prof-equip-extra' : ''}">${escHtml(a)}${armasExtras.includes(a) ? '*' : ''}</span>`).join('')}
-        </div>
-        ${armadurasExtras.length > 0 || armasExtras.length > 0 ? '<div style="width:100%;font-size:0.6rem;color:var(--text-muted);text-align:center;margin-top:2px">* Concedida por subclasse/talento</div>' : ''}
-      </div>`;
-      })()}
-
-      <!-- HP / Inspiracao Heroica -->
-      <div class="hp-section">
-        <!-- Coluna principal: PV -->
-        <div class="hp-main">
-          <div class="hp-pv-display">
-            <div class="hp-pv-label">Pontos de Vida</div>
-            <div class="hp-pv-value" style="color:${char.pv_atual <= (char.pv_max_override || char.pv_max) * 0.25 ? 'var(--danger)' : char.pv_atual <= (char.pv_max_override || char.pv_max) * 0.5 ? 'var(--warning)' : 'var(--success)'}">
-              ${char.pv_atual} / ${char.pv_max_override || char.pv_max}
-            </div>
-            ${char.pv_max_override && char.pv_max_override !== char.pv_max ? `<div style="font-size:0.7rem;color:var(--info)">(Base: ${char.pv_max} | Bonus: +${char.pv_max_override - char.pv_max})</div>` : ''}
-          </div>
-          <div class="no-print hp-buttons">
-            <button class="btn btn-sm btn-danger" id="hp-minus">Dano</button>
-            <button class="btn btn-sm btn-success" id="hp-plus">Cura</button>
-            <button class="btn btn-sm btn-secondary" id="hp-temp">PV Temp</button>
-            <button class="btn btn-sm btn-secondary" id="hp-max-override" title="Sobrescrever PV Máximo">&#9881; PV Max</button>
-          </div>
-        </div>
-        ${char.pv_atual <= 0 ? `
-        <!-- Salvaguarda Contra Morte -->
-        <div class="hp-morte" style="padding:12px;border:2px solid var(--danger);border-radius:var(--radius);background:rgba(192,57,43,0.05)">
-          <div style="font-size:0.8rem;font-weight:700;text-transform:uppercase;color:var(--danger);text-align:center;margin-bottom:8px">☠ Salvaguarda Contra Morte</div>
-          ${char.especie === 'Renascido' ? '<div data-lembrete-morte style="font-size:0.75rem;font-weight:600;color:var(--success);text-align:center;margin-bottom:6px" title="Escapou da Morte (Renascido)">Vantagem (Renascido)</div>' : ''}
-          <div style="display:flex;justify-content:center;gap:24px">
-            <div style="text-align:center">
-              <div style="font-size:0.7rem;font-weight:600;color:var(--success);margin-bottom:4px">Sucessos</div>
-              <div style="display:flex;gap:6px;justify-content:center">
-                ${[0,1,2].map(i => `<label class="morte-check" style="cursor:pointer"><input type="checkbox" data-morte-sucesso="${i}" ${(char.morte_sucessos || 0) > i ? 'checked' : ''} style="display:none"><span class="morte-bolha ${(char.morte_sucessos || 0) > i ? 'morte-sucesso' : ''}"></span></label>`).join('')}
-              </div>
-            </div>
-            <div style="text-align:center">
-              <div style="font-size:0.7rem;font-weight:600;color:var(--danger);margin-bottom:4px">Falhas</div>
-              <div style="display:flex;gap:6px;justify-content:center">
-                ${[0,1,2].map(i => `<label class="morte-check" style="cursor:pointer"><input type="checkbox" data-morte-falha="${i}" ${(char.morte_falhas || 0) > i ? 'checked' : ''} style="display:none"><span class="morte-bolha ${(char.morte_falhas || 0) > i ? 'morte-falha' : ''}"></span></label>`).join('')}
-              </div>
-            </div>
-          </div>
-        </div>
-        ` : ''}
-        <!-- Coluna secundaria: PV Temp + Dados de Vida -->
-        <div class="hp-secondary">
-          <div class="hp-sub-box hp-temp-box">
-            <div class="hp-sub-label">PV Temporario</div>
-            <div class="hp-sub-value" style="color:var(--info)">${char.pv_temporario || 0}</div>
-          </div>
-          <div class="hp-sub-box hp-dv-box">
-            <div class="hp-sub-label">Dados de Vida</div>
-            ${/* reservasDadosVida: o livro manda somar os dados de todas as classes,
-                  combinando os do mesmo tipo e mantendo separados os de tipos
-                  diferentes (livro:2043). char.nivel e o dado da classe INICIAL
-                  mostravam "10 / 10 d6" num Mago 5/Barbaro 5, que tem 5 d6 e 5 d12.
-                  Com UMA reserva a frase e identica a de antes -- classe unica nao
-                  pode mudar. */''}
-            <div class="hp-sub-value">${reservasDadosVida(char).map((r) =>
-              `${r.disponiveis} / ${r.total} <span style="font-size:0.8em;color:var(--text-muted)">d${r.faces}</span>`
-            ).join('<br>') || `0 / 0 <span style="font-size:0.8em;color:var(--text-muted)">d?</span>`}</div>
-            <button class="btn btn-sm btn-secondary no-print" id="btn-usar-dv" style="margin-top:4px;font-size:0.72rem;padding:3px 8px">Usar DV</button>
-          </div>
-        </div>
-        <!-- Inspiracao Heroica -->
-        <div id="inspiracao-toggle" class="no-print hp-inspiracao ${char.inspiracao_heroica ? 'hp-inspiracao-ativa' : ''}" title="Inspiração Heroica">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="${char.inspiracao_heroica ? '#fff' : 'var(--text-muted)'}" stroke="none">
-            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-          </svg>
-          <span class="hp-inspiracao-texto">${char.inspiracao_heroica ? 'Inspirada!' : 'Inspiracao'}</span>
-        </div>
-      </div>
-    </div>
+    <!-- Card de combate, com a identidade -->
+    ${renderCardCombate({
+      ca, caCandidatas, caAtiva, caEmpatadas, iniciativa,
+      deslocamento: { numero: _deslNumero, extra: _deslExtra, sobrecarga: _deslSobrecarga },
+      ataquesPorAcao, prof, especie: _espData, tamanho: _tamanho, estadoGuardiao,
+      syncHtml: _renderSyncIndicadorHtml(),
+      estadosHtml: renderBotoesEstados(),
+      chipsCa: chipsEfeitosMagicos((ef) => ef.tipo !== 'deslocamento'),
+      chipsDeslocamento: chipsEfeitosMagicos((ef) => ef.tipo === 'deslocamento'),
+    })}
 
     <!-- Condições e Defesas com conteúdo ficam logo abaixo do combate -->
-    ${condicoesVazias() ? '' : renderSecaoCondicoes()}
-    ${defesasVazias() ? '' : renderSecaoDefesas()}
-
-    <!-- FAB Descanso (flutuante) -->
-    <div id="fab-descanso" class="fab-descanso no-print">
-      <button class="fab-btn" id="fab-toggle-descanso" title="Descanso">🏕️</button>
-      <div class="fab-menu" id="fab-menu-descanso" style="display:none">
-        <button class="btn btn-accent btn-sm" id="btn-descanso-curto">☀ Descanso Curto</button>
-        <button class="btn btn-accent btn-sm" id="btn-descanso-longo">🌙 Descanso Longo</button>
-      </div>
-    </div>
+    ${renderSecaoCondicoes()}${renderSecaoDefesas()}
 
     <!-- Blocos do turno, na ordem do perfil -->
     ${ordemDosBlocos(perfilDaFicha(char)).map((chave) => blocosDoTurno[chave]).join('')}
-
-    <!-- Condições e Defesas vazias, uma linha cada -->
-    ${condicoesVazias() ? renderSecaoCondicoes() : ''}
-    ${defesasVazias() ? renderSecaoDefesas() : ''}
 
     <!-- Atributos -->
     <div class="card">
@@ -600,7 +376,7 @@ export function renderFichaCompleta() {
     ${renderSecaoSentidos()}
 
     <!-- Pericias em ordem customizada: quadro recolhível, nasce aberto (pedido do dono) -->
-    <div class="card">
+    <div class="card" id="card-pericias">
       <details class="card-recolhivel" data-details-id="pericias" open>
       <summary class="card-header card-recolhivel-titulo"><h2>Perícias</h2><span class="card-recolhivel-chevron no-print">&#9660;</span></summary>
       <div class="no-print" style="display:flex;justify-content:flex-end;margin-bottom:6px">
@@ -689,6 +465,9 @@ export function renderFichaCompleta() {
     <!-- Traços da Espécie/Raça -->
     ${renderSecaoTracosEspecie()}
 
+    <!-- Proficiências de armas e armaduras -->
+    ${renderCardProficiencias()}
+
     <!-- Inventário -->
     ${renderSecaoInventario()}
 
@@ -706,6 +485,7 @@ export function renderFichaCompleta() {
   `;
 
   // --- Eventos ---
+  setupEventosCardCombate();
   setupEventosHP();
   setupEventosDescanso();
   setupEventosEdicao();
@@ -735,6 +515,12 @@ export function renderFichaCompleta() {
 
   // Restaurar estado dos details
   restaurarEstadoDetails(estadoDetails);
+
+  // Por último: a marcação dos atalhos lê as posições já com os blocos restaurados.
+  atualizarBarraFicha({
+    id: char.id, nome: char.nome, ca, pvAtual: char.pv_atual,
+    pvMax: char.pv_max_override || char.pv_max, pvTemp: char.pv_temporario,
+  });
 }
 
 // Grava a ordem escolhida no select de Perícias e redesenha a ficha.

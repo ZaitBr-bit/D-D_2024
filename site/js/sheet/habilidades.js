@@ -33,7 +33,7 @@ import { getEstadoRecursosPaladino } from './classes/paladino.js';
 import { ataqueImprudenteAtivo, formatarMetros, getDeslocamentoFinal, parseMetros, temArmaduraPesadaEquipada } from './combate.js';
 import { char, definirMagiasSempre, especiesCache, salvar } from './estado.js';
 import { renderFichaCompleta } from './ficha.js';
-import { numberPickerHtml, setupNumberPicker } from './hp-descanso.js';
+import { MAX_SELETOR, numberPickerHtml, setupNumberPicker } from './hp-descanso.js';
 import { abrirModalMaestrias, tetoMaestrias } from './maestrias.js';
 import { OPCOES_METAMAGIA, textoMetamagia, conjurarSemEspaco, consumirEspacoMagiaDisponivel, recuperarEspacoMagia } from './magias.js';
 import { normalizarEstiloLuta } from '../talentos-effects.js';
@@ -2391,7 +2391,7 @@ export function setupEventosHabilidades() {
         }
         if (acao === 'protecao_dano') {
           abrirModal('Dano na Proteção Arcana',
-            numberPickerHtml('input-protecao-dano', 1, 1, 999, 'Valor do dano') +
+            numberPickerHtml('input-protecao-dano', 1, 1, MAX_SELETOR, 'Valor do dano') +
             `<div style="font-size:0.8rem;color:var(--text-muted);margin-top:8px">PV atuais da proteção: <strong>${s.protecao_pv_atual}</strong></div>`,
             '<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button><button class="btn btn-danger" id="btn-protecao-dano-ok">Aplicar Dano</button>'
           );

@@ -126,32 +126,17 @@ export function condicoesVazias() {
   return coletarCondicoes().vazia;
 }
 
-/** Card de uma linha para Condições ou Defesas sem conteúdo. */
-function cardLinha(titulo, texto, botoes) {
-  return `
-    <div class="card card-linha">
-      <h2>${titulo}</h2>
-      <span class="card-linha-texto">${texto}</span>
-      <span class="card-linha-acoes no-print">${botoes}</span>
-    </div>
-  `;
-}
-
-/** Renderiza secao de condicoes ativas */
+/** Card Condições; sem conteúdo devolve '', e o botão fica no card de combate. */
 export function renderSecaoCondicoes() {
   const { condicoes, temCondicao, concAtiva, furiaIrracionalAtiva, auraCoragemImune, auraDevocaoImune,
     imunidadesMagia, condicoesMagia, efeitosUnicos, vazia } = coletarCondicoes();
-  const botoes = `
-          <button class="btn btn-sm btn-secondary" id="btn-modificadores" title="Buffs temporários de aliados ou itens (CA, iniciativa, deslocamento, magia)">Modificadores</button>
-          <button class="btn btn-sm btn-secondary" id="btn-gerenciar-condicoes">Gerenciar</button>`;
-  if (vazia) return cardLinha('Condições', 'Nenhuma', botoes);
+  if (vazia) return '';
 
   return `
     <div class="card" style="${temCondicao ? 'border-color:var(--warning)' : ''}">
       <div class="card-header">
         <h2>Condições${temCondicao ? ` (${condicoes.length})` : ''}</h2>
-        <span class="no-print" style="display:flex;gap:4px">${botoes}
-        </span>
+        <button class="btn btn-sm btn-secondary no-print" id="btn-gerenciar-condicoes">Gerenciar</button>
       </div>
       ${(() => {
         if (!concAtiva) return '';
@@ -216,7 +201,7 @@ export function renderSecaoCondicoes() {
   `;
 }
 
-/** Reúne o conteúdo do card Defesas, usado pelo desenho e por defesasVazias(). */
+/** Reúne as defesas, usadas pelo card Defesas e pelo botão do card de combate. */
 function coletarDefesas() {
   const resistencias = [...(char.resistencias || [])];
   const vulnerabilidades = char.vulnerabilidades || [];
@@ -275,27 +260,15 @@ function coletarDefesas() {
     resistenciasMagicas, imunidadesMagicas, resistenciasItem, imunidadesItem, dItens, vazia: !temDefesa };
 }
 
-/** Sem resistência, vulnerabilidade, imunidade ou escolha de item pendente. */
-export function defesasVazias() {
-  return coletarDefesas().vazia;
-}
-
-/** Renderiza secao de defesas (resistencias, vulnerabilidades, imunidades) */
+/** Card Defesas, com a origem de cada uma; sem conteúdo devolve '', e o botão fica no card de combate. */
 export function renderSecaoDefesas() {
   const { resistencias, vulnerabilidades, imunidades, resistenciasTotais, resistenciasFuriaAtivas, resistenciasPetrificadoAtivas,
     resistenciasMagicas, imunidadesMagicas, resistenciasItem, imunidadesItem, dItens, vazia } = coletarDefesas();
-  if (vazia) {
-    return cardLinha('Defesas', 'Nenhuma defesa configurada',
-      '<button class="btn btn-sm btn-secondary" id="btn-gerenciar-defesas">Gerenciar</button>');
-  }
+  if (vazia) return '';
 
-  let html = `
-    <div class="card">
-      <div class="card-header">
-        <h2>Defesas</h2>
-        <button class="btn btn-sm btn-secondary no-print" id="btn-gerenciar-defesas">Gerenciar</button>
-      </div>
-  `;
+  // A origem vai em texto além do title, que não aparece no toque.
+  const deItem = (d) => `<span style="color:var(--accent);font-weight:600" title="${escHtml(d.origem)}">${escHtml(d.tipo)} (Item)</span> <span style="color:var(--text-muted)">de ${escHtml(d.origem)}</span>`;
+  let html = '';
 
   if (resistenciasTotais.length > 0) {
     const fixas = resistencias;
@@ -315,7 +288,7 @@ export function renderSecaoDefesas() {
     }
     const itensSemRepetir = resistenciasItem.filter(r => !fixas.includes(r.tipo) && !temporariasFuria.includes(r.tipo) && !temporariasPetrificado.includes(r.tipo) && !temporariasMagia.includes(r.tipo));
     if (itensSemRepetir.length > 0) {
-      partes.push(itensSemRepetir.map(r => `<span style="color:var(--accent);font-weight:600" title="${escHtml(r.origem)}">${escHtml(r.tipo)} (Item)</span>`).join(', '));
+      partes.push(itensSemRepetir.map(deItem).join(', '));
     }
     const textoRes = partes.join(', ');
     html += `<div style="margin-bottom:4px"><span style="font-size:0.75rem;font-weight:700;color:var(--info)">Resistencias:</span> <span style="font-size:0.8rem">${textoRes}</span></div>`;
@@ -327,7 +300,7 @@ export function renderSecaoDefesas() {
     const todasImunidades = [
       ...imunidades.map(i => escHtml(i)),
       ...imunidadesMagicas.map(i => `<span style="color:var(--accent);font-weight:600">${escHtml(i)}</span>`),
-      ...imunidadesItem.map(i => `<span style="color:var(--accent);font-weight:600" title="${escHtml(i.origem)}">${escHtml(i.tipo)} (Item)</span>`),
+      ...imunidadesItem.map(deItem),
     ];
     html += `<div style="margin-bottom:4px"><span style="font-size:0.75rem;font-weight:700;color:var(--success)">Imunidades:</span> <span style="font-size:0.8rem">${todasImunidades.join(', ')}</span></div>`;
   }
@@ -335,8 +308,25 @@ export function renderSecaoDefesas() {
     html += `<div class="info-box warning" style="font-size:0.8rem">Escolha o tipo de resistência em <strong>${escHtml(p.origem)}</strong> (no detalhe do item).</div>`;
   }
 
-  html += '</div>';
-  return html;
+  return `
+    <div class="card" id="card-defesas">
+      <div class="card-header">
+        <h2>Defesas</h2>
+        <button class="btn btn-sm btn-secondary no-print" id="btn-gerenciar-defesas">Gerenciar</button>
+      </div>
+      <div style="overflow-wrap:anywhere">${html}</div>
+    </div>`;
+}
+
+/** Botões de estado do card de combate: Condições e Defesas, cada um só quando vazio. */
+export function renderBotoesEstados() {
+  const condicoes = condicoesVazias()
+    ? '<button class="btn btn-sm btn-secondary" id="btn-gerenciar-condicoes">Condições: nenhuma</button>'
+    : '';
+  const defesas = coletarDefesas().vazia
+    ? '<button class="btn btn-sm btn-secondary" id="btn-gerenciar-defesas">Defesas: nenhuma</button>'
+    : '';
+  return condicoes + defesas;
 }
 
 /**
@@ -613,68 +603,71 @@ export function setupEventosCondicoes() {
   });
 }
 
-/** Setup de eventos para gerenciar defesas */
+/** Liga o Gerenciar das Defesas, no card próprio ou no card de combate. */
 export function setupEventosDefesas() {
-  document.getElementById('btn-gerenciar-defesas')?.addEventListener('click', () => {
-    const resistencias = new Set(char.resistencias || []);
-    const vulnerabilidades = new Set(char.vulnerabilidades || []);
-    const imunidades = new Set(char.imunidades || []);
+  document.getElementById('btn-gerenciar-defesas')?.addEventListener('click', abrirGerenciarDefesas);
+}
 
-    const renderCategoria = (titulo, cor, dataPrefix, selecionados) => {
-      return `
-        <div style="margin-bottom:12px">
-          <div style="font-size:0.85rem;font-weight:700;color:${cor};margin-bottom:6px">${titulo}</div>
-          <div style="display:flex;flex-wrap:wrap;gap:4px">
-            ${TIPOS_DANO.map(tipo => {
-              const ativo = selecionados.has(tipo);
-              return `<span class="badge ${ativo ? '' : 'badge-secondary'}" style="cursor:pointer;padding:4px 8px;font-size:0.75rem;${ativo ? `background:${cor};color:#fff` : ''}" data-defesa-toggle="${dataPrefix}" data-tipo="${tipo}">${tipo}</span>`;
-            }).join('')}
-          </div>
+/** Janela Gerenciar Defesas: marca os tipos de dano e salva no personagem. */
+function abrirGerenciarDefesas() {
+  const resistencias = new Set(char.resistencias || []);
+  const vulnerabilidades = new Set(char.vulnerabilidades || []);
+  const imunidades = new Set(char.imunidades || []);
+
+  const renderCategoria = (titulo, cor, dataPrefix, selecionados) => {
+    return `
+      <div style="margin-bottom:12px">
+        <div style="font-size:0.85rem;font-weight:700;color:${cor};margin-bottom:6px">${titulo}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px">
+          ${TIPOS_DANO.map(tipo => {
+            const ativo = selecionados.has(tipo);
+            return `<span class="badge ${ativo ? '' : 'badge-secondary'}" style="cursor:pointer;padding:4px 8px;font-size:0.75rem;${ativo ? `background:${cor};color:#fff` : ''}" data-defesa-toggle="${dataPrefix}" data-tipo="${tipo}">${tipo}</span>`;
+          }).join('')}
         </div>
-      `;
-    };
+      </div>
+    `;
+  };
 
-    const html = renderCategoria('Resistencias (metade do dano)', 'var(--info)', 'resistencia', resistencias)
-      + renderCategoria('Vulnerabilidades (dobro do dano)', 'var(--danger)', 'vulnerabilidade', vulnerabilidades)
-      + renderCategoria('Imunidades (ignora dano)', 'var(--success)', 'imunidade', imunidades);
+  const html = renderCategoria('Resistencias (metade do dano)', 'var(--info)', 'resistencia', resistencias)
+    + renderCategoria('Vulnerabilidades (dobro do dano)', 'var(--danger)', 'vulnerabilidade', vulnerabilidades)
+    + renderCategoria('Imunidades (ignora dano)', 'var(--success)', 'imunidade', imunidades);
 
-    abrirModal('Gerenciar Defesas', html,
-      '<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button><button class="btn btn-primary" id="btn-salvar-defesas">Salvar</button>'
-    );
+  abrirModal('Gerenciar Defesas', html,
+    '<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button><button class="btn btn-primary" id="btn-salvar-defesas">Salvar</button>'
+  );
 
+  document.querySelectorAll('[data-defesa-toggle]').forEach(el => {
+    el.addEventListener('click', () => {
+      const cat = el.dataset.defesaToggle;
+      const tipo = el.dataset.tipo;
+      if (el.classList.contains('badge-secondary')) {
+        el.classList.remove('badge-secondary');
+        const cores = { resistencia: 'var(--info)', vulnerabilidade: 'var(--danger)', imunidade: 'var(--success)' };
+        el.style.background = cores[cat] || 'var(--accent)';
+        el.style.color = '#fff';
+      } else {
+        el.classList.add('badge-secondary');
+        el.style.background = '';
+        el.style.color = '';
+      }
+    });
+  });
+
+  document.getElementById('btn-salvar-defesas')?.addEventListener('click', () => {
+    const novasR = [], novasV = [], novasI = [];
     document.querySelectorAll('[data-defesa-toggle]').forEach(el => {
-      el.addEventListener('click', () => {
-        const cat = el.dataset.defesaToggle;
-        const tipo = el.dataset.tipo;
-        if (el.classList.contains('badge-secondary')) {
-          el.classList.remove('badge-secondary');
-          const cores = { resistencia: 'var(--info)', vulnerabilidade: 'var(--danger)', imunidade: 'var(--success)' };
-          el.style.background = cores[cat] || 'var(--accent)';
-          el.style.color = '#fff';
-        } else {
-          el.classList.add('badge-secondary');
-          el.style.background = '';
-          el.style.color = '';
-        }
-      });
+      if (el.classList.contains('badge-secondary')) return;
+      const cat = el.dataset.defesaToggle;
+      const tipo = el.dataset.tipo;
+      if (cat === 'resistencia') novasR.push(tipo);
+      else if (cat === 'vulnerabilidade') novasV.push(tipo);
+      else if (cat === 'imunidade') novasI.push(tipo);
     });
-
-    document.getElementById('btn-salvar-defesas')?.addEventListener('click', () => {
-      const novasR = [], novasV = [], novasI = [];
-      document.querySelectorAll('[data-defesa-toggle]').forEach(el => {
-        if (el.classList.contains('badge-secondary')) return;
-        const cat = el.dataset.defesaToggle;
-        const tipo = el.dataset.tipo;
-        if (cat === 'resistencia') novasR.push(tipo);
-        else if (cat === 'vulnerabilidade') novasV.push(tipo);
-        else if (cat === 'imunidade') novasI.push(tipo);
-      });
-      char.resistencias = novasR;
-      char.vulnerabilidades = novasV;
-      char.imunidades = novasI;
-      salvar();
-      window.fecharModal();
-      renderFichaCompleta();
-    });
+    char.resistencias = novasR;
+    char.vulnerabilidades = novasV;
+    char.imunidades = novasI;
+    salvar();
+    window.fecharModal();
+    renderFichaCompleta();
   });
 }

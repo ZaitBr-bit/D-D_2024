@@ -12,7 +12,7 @@ import { ATRIBUTO_NOME_PARA_KEY, CLASSES_CONJURADORAS, CLASSES_INFO } from '../d
 import { getMagiasClasse, getMagiasPorCirculo } from '../db.js';
 import { consumirPergaminho, magiasDeItens, opcoesDeCusto, pagarConjuracao, rotuloConjuracao, rotuloCusto, situacaoConjuracao } from '../regras-magias-itens.js';
 import { perguntarUltimaCarga } from './ultima-carga.js';
-import { abrirModal, bonusProficiencia, calcAtaqueMagia, calcCDMagia, calcMod, escHtml, getBonusTruquesOrdem, getLimitesMagias, getMagiaPreparadas, mdParaHtml, blocosCirculoMagiaHtml, classesDaMagiaHtml, semAcento, toast } from '../utils.js';
+import { abrirModal, bonusProficiencia, calcAtaqueMagia, calcCDMagia, calcMod, conjuracoesPorClasse, escHtml, fmtMod, getBonusTruquesOrdem, getLimitesMagias, getMagiaPreparadas, mdParaHtml, blocosCirculoMagiaHtml, classesDaMagiaHtml, semAcento, toast } from '../utils.js';
 import { getEstadoFuria } from './classes/barbaro.js';
 import { renderSecaoPactoBruxo, rotuloEfeitoInvocacaoTruque } from './classes/bruxo.js';
 import { interceptarConvocarFamiliar, registrarFamiliarPendente } from './familiar.js';
@@ -730,6 +730,28 @@ export function marcaMagiaAtivaHtml(nome) {
   return { classe: ' magia-ativa', selo, encerrar };
 }
 
+/** CD e ataque mágico no topo do card, uma linha por classe que conjura (livro:2075). */
+function linhasConjuracaoHtml() {
+  const conjuracoes = conjuracoesPorClasse(char);
+  return conjuracoes.map((c) => {
+    const sufixo = conjuracoes.length > 1 ? ` (${escHtml(c.classe)})` : '';
+    return `
+      <div class="conjuracao-linha">
+        <span class="conjuracao-nome">${escHtml(c.classe)} (${escHtml(c.atributo)})</span>
+        <div class="conjuracao-caixas">
+          <div class="stat-box">
+            <div class="stat-label" data-curto="CD">CD Magia${sufixo}</div>
+            <div class="stat-value">${c.cd}</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label" data-curto="Ataque">Atq. Magia${sufixo}</div>
+            <div class="stat-value">${fmtMod(c.ataque)}</div>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
 /**
  * Faixa "Magias ativas" do topo da seção Magias: um chip por magia ativa; o chip de
  * `magia_ativa` encerra ao toque. Vazia (sem elemento) quando não há magia ativa.
@@ -1026,7 +1048,7 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
     && magiasPersonalizadas.length === 0 && (char.grimorio || []).length === 0;
 
   return `
-    <div class="card print-break-before">
+    <div class="card print-break-before" id="card-magias">
       <div class="card-header">
         <h2>Magias</h2>
         ${soMagiasDeItens ? '' : `<div class="no-print" style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">
@@ -1035,6 +1057,7 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
           <button class="btn btn-sm btn-secondary" id="btn-add-magia-manual">Adicionar Magia</button>
         </div>`}
       </div>
+      ${linhasConjuracaoHtml()}
       ${faixaMagiasAtivasHtml()}
       ${faixaRecursosHtml}
       ${(char._slots_truque_livre || 0) > 0 && tipoConj === 'conhecidas' && !soMagiasDeItens ? `
@@ -1224,9 +1247,12 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
         // abaixo), e essa resposta por circulo esta certa.
         const _reservas = reservasDeEspacos().filter(r => r.total > 0);
         return _reservas.length > 0 ? `
-        <div style="margin-bottom:12px">
-          ${_reservas.map((data) => {
+        <div class="slots-grade">
+          ${_reservas.map((data, i) => {
             const circ = data.circulo;
+            // Conjuração e Pacto do mesmo círculo dividem um bloco, que não se parte entre as colunas.
+            const _abreCirculo = _reservas[i - 1]?.circulo !== circ;
+            const _fechaCirculo = _reservas[i + 1]?.circulo !== circ;
             // Extras de Fonte de Magia so somam em 'conjuracao' -- nunca em
             // 'pacto' (Oráculo 6, multiclasse-magias.test.mjs).
             const _extrasCirculo = data.fonte === 'conjuracao' ? ((char.espacos_magia_extras || {})[circ] || 0) : 0;
@@ -1236,9 +1262,10 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
             // "2o Circulo" identicas seriam pior que esconder uma.
             const _rotuloFonte = data.fonte === 'pacto' ? ' (Pacto)' : '';
             return `
+            ${_abreCirculo ? '<div class="slots-circulo">' : ''}
             <div class="slots-grupo">
-              <label>${circ}&ordm; Círculo${_rotuloFonte}</label>
-              <div style="display:flex;gap:4px">
+              <label data-curto="${circ}º${data.fonte === 'pacto' ? ' Pacto' : ''}">${circ}&ordm; Círculo${_rotuloFonte}</label>
+              <div class="slots-bolhas">
                 ${Array.from({ length: data.total }, (_, i) => `
                   <div class="slot-bolha ${i < data.usados ? 'usado' : ''} ${i >= _baseTotal ? 'slot-extra' : ''}" data-slot-circ="${circ}" data-slot-fonte="${data.fonte}" data-slot-idx="${i}"></div>
                 `).join('')}
@@ -1247,7 +1274,8 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
                 ${data.total - data.usados}/${data.total}
                 ${_extrasCirculo > 0 ? `<span style="color:var(--accent)">(+${_extrasCirculo} FM)</span>` : ''}
               </span>
-            </div>`;
+            </div>
+            ${_fechaCirculo ? '</div>' : ''}`;
           }).join('')}
         </div>
       ` : '';

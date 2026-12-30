@@ -8,6 +8,7 @@
 // nível, as formas que o druida conhece. A regra vive em
 // regras-forma-selvagem.js.
 // ============================================================
+import { comportamentoRolagem } from './barra-ficha.js';
 import { char, salvar } from './estado.js';
 import { seloFonte, ligarSelosFonte } from '../fontes.js';
 import { abrirModal, calcMod, escHtml, semAcento, toast } from '../utils.js';
@@ -219,7 +220,7 @@ export function iniciarFormaSelvagem() {
       renderFichaCompleta();
       toast(`Forma Selvagem ATIVA: ${r.forma}. +${r.pvTemporarios} PV temporários, por ${r.horas} h. Você não conjura magias.`, 'success');
       // Leva a tela ao card da forma ativa, que fica no topo da ficha.
-      document.getElementById('card-forma-selvagem')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('card-forma-selvagem')?.scrollIntoView({ behavior: comportamentoRolagem(), block: 'start' });
     },
   });
 }

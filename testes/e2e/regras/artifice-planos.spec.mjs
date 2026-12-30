@@ -239,7 +239,7 @@ test('Descanso Longo oferece Criar Itens Replicados', async ({ context }) => {
   const { page, erros } = await abrirFicha(context, {
     classe: 'Artífice', nivel: 6, xp: 14000, atributos: ATR, recursos: { artifice: { planos: PLANOS_SEMENTE } },
   }, 'regras-artifice-replicar-dl');
-  // #btn-descanso-longo fica num FAB oculto: só o clique por DOM (clicarBotaoFicha) o aciona; não há passo de confirmação.
+  // #btn-descanso-longo fica no menu Descansar, fechado: só o clique por DOM (clicarBotaoFicha) o aciona; não há passo de confirmação.
   await clicarBotaoFicha(page, 'btn-descanso-longo', { esperar: '#btn-replicar-dl' });
   await page.locator('#btn-replicar-dl').click();
   await page.locator('#replicar-conhecidos [data-opcao="k1"] .opcao-check').click();

@@ -176,7 +176,7 @@ export function setupEventosCompanheirosArtifice(raiz = document) {
         const pvMax = Number(btn.dataset.pvMax);
         const criatura = _criaturas.find((c) => c.id === id);
         abrirModalPVCriatura({
-          nome: criatura?.nome || 'Companheiro', tipo: dano ? 'dano' : 'cura', pvMax,
+          nome: criatura?.nome || 'Companheiro', tipo: dano ? 'dano' : 'cura',
           aoAplicar: (valor) => {
             ajustarPVCompanheiro(char, id, i, dano ? -valor : valor, pvMax);
             salvar();

@@ -57,7 +57,7 @@ export const ESCOLHAS_SUBCLASSE_APP = [
     livro: 'Classes.md:700',
     // "proficiência com armas Marciais, armaduras Médias e treinamento com
     // Escudos". `proficiencias_extra` é o campo que a ficha lê para mesclar
-    // com as proficiências base da classe (sheet/ficha.js:579-590).
+    // com as proficiências base da classe (sheet/card-proficiencias.js).
     automatica: { extras: ['Armas Marciais', 'Armadura Média', 'Escudo'] } },
   { subclasse: 'Combatente da Misericórdia', nivel: 3, caracteristica: 'Implementos de Misericórdia',
     livro: 'Classes.md:5330',

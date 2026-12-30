@@ -4,7 +4,7 @@
 // características de nível 6, 10 e 14. Todos CLICAM.
 // ============================================================
 import { test, expect } from '@playwright/test';
-import { ATRIBUTOS_REGRAS, abrirBlocosRecursos, abrirFicha, abrirSite, assentar, clicarBotaoFicha, clicarSeletorFicha, personagemSalvo } from './helpers-regras.mjs';
+import { ATRIBUTOS_REGRAS, abrirBlocosRecursos, abrirFicha, abrirSite, assentar, clicarBotaoFicha, clicarSeletorFicha, personagemSalvo, textoDefesas } from './helpers-regras.mjs';
 
 const XP_POR_NIVEL = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000];
 
@@ -79,7 +79,7 @@ test('Necromante 3: Resistência Necrótica e Convocar Familiar entram sozinhos,
   expect(p.resistencias.filter((r) => r === 'Necrótico')).toHaveLength(1);
   expect(p.grimorio.filter((m) => m.nome === 'Convocar Familiar')).toHaveLength(1);
   await abrirTudo(page);
-  await expect(page.locator('.card', { has: page.locator('h2', { hasText: 'Defesas' }) })).toContainText('Necrótico');
+  await expect.poll(() => textoDefesas(page)).toContain('Necrótico');
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
 

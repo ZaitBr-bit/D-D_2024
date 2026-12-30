@@ -109,9 +109,27 @@ const MAGO_5 = {
 };
 
 // Localiza o grupo "Armaduras:"/"Armas:" da seção de proficiências de
-// equipamento da ficha (sheet/ficha.js, .prof-equip-group).
+// equipamento da ficha (sheet/card-proficiencias.js, .prof-equip-group).
 function grupoProfEquip(page, rotulo) {
   return page.locator('.prof-equip-group', { hasText: rotulo });
+}
+
+/** Fecha o resumo da subida; classe preparadora ainda abre "Preparar Magias" em seguida. */
+async function fecharResumoDaSubida(page, { preparadora = false } = {}) {
+  await expect(page.locator('#modal-titulo')).toHaveText('Subida de Nível Concluída!');
+  await page.locator('#modal-acoes button', { hasText: 'OK' }).click();
+  if (preparadora) {
+    await expect(page.locator('#modal-titulo')).toHaveText('Preparar Magias');
+    await page.evaluate(() => window.fecharModalTodos());
+  }
+  await expect(page.locator('#modal-overlay')).toBeHidden();
+}
+
+/** Abre o card de Proficiências, que nasce recolhido. */
+async function abrirProficiencias(page) {
+  const bloco = page.locator('details[data-details-id="proficiencias-equipamento"]');
+  if ((await bloco.getAttribute('open')) === null) await bloco.locator('summary').click();
+  await expect(grupoProfEquip(page, 'Armaduras:')).toBeVisible();
 }
 
 // ============================================================
@@ -124,6 +142,7 @@ test('Mago 5 escolhe Guardião: a perícia da classe nova é exigida na Revisão
   // CONTROLE: antes da subida a ficha não mostra "Média" em armadura --
   // sem isto, uma ficha que já mostrasse Média por outro motivo (ex.:
   // proficiencias_extra) faria a asserção final passar por coincidência.
+  await abrirProficiencias(page);
   await expect(grupoProfEquip(page, 'Armaduras:'),
     'controle: um Mago 5 sozinho não tem proficiência de armadura nenhuma').not.toContainText('Média');
 
@@ -205,6 +224,8 @@ test('Mago 5 escolhe Guardião: a perícia da classe nova é exigida na Revisão
   // porque armadurasDoPersonagem (regras-multiclasse-proficiencias.js)
   // agora une as classes -- o Mago sozinho nunca daria Média, e antes da
   // Task 2 a ficha lia só o espelho `char.classe` (o Mago).
+  await fecharResumoDaSubida(page, { preparadora: true });
+  await abrirProficiencias(page);
   await expect(grupoProfEquip(page, 'Armaduras:'),
     'a ficha tem de mostrar Média (concedida pelo Guardião, não pelo Mago) na seção de proficiências de equipamento')
     .toContainText('Média');
@@ -268,6 +289,8 @@ test('Mago 5 escolhe Bárbaro: o step de proficiências não aparece, e a ficha 
   // nada aqui (o Mago já dá Simples pelo conjunto COMPLETO, então
   // "Simples" apareceria de qualquer forma) -- é a ARMADURA que prova que
   // o conjunto REDUZIDO foi o que entrou, não o completo.
+  await fecharResumoDaSubida(page);
+  await abrirProficiencias(page);
   const armaduraGroup = grupoProfEquip(page, 'Armaduras:');
   await expect(armaduraGroup,
     'o Bárbaro concede Escudo mesmo como classe nova -- sem isto a união com o Mago (que não dá armadura nenhuma) ficaria vazia')

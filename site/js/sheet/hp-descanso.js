@@ -125,10 +125,13 @@ export function quebrarConcentracaoAtiva() {
 
 // --- HP e Dados de Vida ---
 
+/** Maior número da lista de rolagem e limite dos modais de dano, cura e PV. */
+export const MAX_SELETOR = 1000;
+
 /** Gera HTML para seletor numérico com rolagem (estilo alarme iPhone) */
 export function numberPickerHtml(id, valor, min, max, label) {
-  // Limitar itens no picker para performance (campo manual cobre valores maiores)
-  const pickerMax = Math.min(max, min + 49);
+  // Valores acima do limite da lista entram pelo campo manual.
+  const pickerMax = Math.min(max, MAX_SELETOR);
   const items = [];
   for (let i = min; i <= pickerMax; i++) items.push(i);
 
@@ -173,33 +176,20 @@ export function setupNumberPicker(id) {
   const max = parseInt(input.dataset.max) || 999;
   const valor = parseInt(input.value) || min;
 
-  // Posicionar no valor inicial (clampado ao último item RENDERIZADO --
-  // a lista só tem itens até `min+49`, por performance, ver
-  // numberPickerHtml). Cosmético: só decide o que fica destacado, nunca a
-  // fonte real do valor.
+  // Posiciona no valor inicial, limitado ao último item da lista (MAX_SELETOR).
+  // Só decide o destaque; o valor continua no campo oculto.
   const idxInicial = Math.min(Math.max(0, valor - min), items.length - 1);
   requestAnimationFrame(() => {
     list.scrollTop = idxInicial * itemHeight;
     atualizarDestaque(idxInicial);
   });
 
-  // Issue #86: o listener de 'scroll' abaixo reescrevia `input.value` (a
-  // fonte real do valor) a partir do ÍNDICE DO ITEM exibido -- e um evento
-  // 'scroll' nativo dispara tanto por um gesto de verdade do usuário
-  // quanto pelo `list.scrollTop = ...` PROGRAMÁTICO logo acima (e por
-  // qualquer scroll espúrio de layout/snap do navegador). Um valor real
-  // fora do alcance renderizado (ex. PV atual 225, lista só vai até 50)
-  // ficava sobrescrito por 50 -- ou, sem posicionamento nenhum, por 1 (o
-  // primeiro item) por causa de um scroll de 1px que o próprio navegador
-  // dispara ao montar a lista, antes de qualquer clique. `interagiu` só
-  // vira `true` num gesto de ARRASTE de verdade (pointerdown/touchstart no
-  // próprio picker) -- é o único jeito de distinguir "o usuário mexeu
-  // nisto" de "o navegador reposicionou sozinho", sem depender de contar
-  // frames (medido: dois rAF de atraso ainda perdia a corrida contra o rAF
-  // que o próprio listener de 'scroll' agenda).
+  // O navegador também dispara 'scroll' ao posicionar a lista; sem gesto do usuário o valor não muda (#86).
+  // Todo gesto que rola a lista precisa estar aqui, senão ela rola e o valor fica parado.
   let interagiu = false;
-  list.addEventListener('pointerdown', () => { interagiu = true; }, { once: true });
-  list.addEventListener('touchstart', () => { interagiu = true; }, { once: true, passive: true });
+  for (const gesto of ['pointerdown', 'touchstart', 'wheel', 'keydown']) {
+    list.addEventListener(gesto, () => { interagiu = true; }, { once: true, passive: true });
+  }
 
   // Atualizar ao scrollar
   let scrollRaf;
@@ -350,7 +340,7 @@ export function setupEventosHP() {
     const podeResistirFuria = !!(furia?.ativa && temClasse(char, 'Bárbaro'));
 
     abrirModal('Dano Recebido',
-      numberPickerHtml('input-dano', 1, 1, 999, 'Valor do dano') +
+      numberPickerHtml('input-dano', 1, 1, MAX_SELETOR, 'Valor do dano') +
       (podeResistirFuria
         ? `<label class="form-check" style="justify-content:center;margin-top:8px">
              <input type="checkbox" id="input-resistencia-furia"> Aplicar Resistência da Fúria (contundente/cortante/perfurante)
@@ -389,7 +379,7 @@ export function setupEventosHP() {
 
   document.getElementById('hp-plus')?.addEventListener('click', () => {
     abrirModal('Cura',
-      numberPickerHtml('input-cura', 1, 1, pvMax, 'Valor da cura'),
+      numberPickerHtml('input-cura', 1, 1, MAX_SELETOR, 'Valor da cura'),
       '<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button><button class="btn btn-success" id="btn-aplicar-cura">Curar</button>'
     );
     setupNumberPicker('input-cura');
@@ -410,7 +400,7 @@ export function setupEventosHP() {
 
   document.getElementById('hp-temp')?.addEventListener('click', () => {
     abrirModal('PV Temporário',
-      numberPickerHtml('input-temp', char.pv_temporario || 0, 0, 999, 'Definir PV Temporário') +
+      numberPickerHtml('input-temp', char.pv_temporario || 0, 0, MAX_SELETOR, 'Definir PV Temporário') +
       `<div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px;text-align:center">PV temporário não se acumula. Use o maior valor.</div>`,
       '<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button><button class="btn btn-primary" id="btn-aplicar-temp">Aplicar</button>'
     );
@@ -428,7 +418,7 @@ export function setupEventosHP() {
     const pvAtual = char.pv_max_override || pvBase;
     abrirModal('Sobrescrever PV Máximo',
       `<div style="font-size:0.85rem;color:var(--text-muted);text-align:center;margin-bottom:8px">PV Máximo Base (fixo): <strong>${pvBase}</strong></div>` +
-      numberPickerHtml('input-pv-max', pvAtual, 1, Math.max(pvBase + 50, pvAtual + 20), 'PV Máximo Atual') +
+      numberPickerHtml('input-pv-max', pvAtual, 1, Math.max(MAX_SELETOR, pvAtual + 20), 'PV Máximo Atual') +
       `<div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px;text-align:center">
           Use para magias que aumentam PV máximo temporariamente (ex: Ajuda, Heróis do Banquete).
         </div>`,
@@ -634,12 +624,6 @@ export function setupEventosDescanso() {
     salvar();
     renderFichaCompleta();
     toast(char.inspiracao_heroica ? 'Inspiração Heroica concedida!' : 'Inspiração Heroica usada! Role um d20 adicional.', 'success');
-  });
-
-  // FAB toggle
-  document.getElementById('fab-toggle-descanso')?.addEventListener('click', () => {
-    const menu = document.getElementById('fab-menu-descanso');
-    if (menu) menu.style.display = menu.style.display === 'none' ? 'flex' : 'none';
   });
 
   document.getElementById('btn-descanso-curto')?.addEventListener('click', () => {

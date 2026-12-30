@@ -136,7 +136,7 @@ export function setupEventosMortosVivos(raiz = document) {
     } else if (acao === 'extinguir') abrirModalExtinguir();
     else if ((acao === 'dano' || acao === 'cura') && m) {
       abrirModalPVCriatura({
-        nome: m.nome, tipo: acao, pvMax: m.pv_max,
+        nome: m.nome, tipo: acao,
         aoAplicar: (valor) => { ajustarPVMortoVivo(char, id, acao === 'dano' ? -valor : valor); salvar(); renderFichaCompleta(); },
       });
     } else if (acao === 'dispensar' && m) {

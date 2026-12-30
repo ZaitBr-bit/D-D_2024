@@ -1,8 +1,8 @@
 // ============================================================
 // Issue #86 -- o modal "Sobrescrever PV Máximo" (botão "⚙ PV Max") usa o
 // scroll-picker genérico (numberPickerHtml/setupNumberPicker, sheet/
-// hp-descanso.js), que só RENDERIZA itens até `min+49` por performance
-// (ex.: min=1 -> item máximo visível é 50). O posicionamento inicial do
+// hp-descanso.js), que na época só RENDERIZAVA itens até `min+49`
+// (ex.: min=1 -> item máximo visível era 50; hoje é 1000). O posicionamento inicial do
 // scroll (para mostrar o item certo destacado) disparava o listener de
 // 'scroll' de forma assíncrona, e esse listener recalculava o valor a
 // partir do ÍNDICE DO ITEM RENDERIZADO -- sobrescrevendo silenciosamente
@@ -61,3 +61,62 @@ test('PV Max: digitar um valor acima de 50 com PV real também acima de 50 aplic
 
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
+
+const LADO = { classe: 'Guerreiro', nivel: 8, atributos: ATRIBUTOS_REGRAS, pv_max: 60, pv_atual: 60 };
+
+/** Abre um modal de PV e espera o seletor se posicionar no valor inicial. */
+async function abrirSeletor(page, botao, campo) {
+  await page.click(botao);
+  await expect(page.locator(`#${campo}-list .selected`)).toHaveCount(1);
+  await page.waitForTimeout(200);
+}
+
+/** Leva o mouse até o seletor, sem clicar, e gira a roda. */
+async function girarRoda(page, campo, distancia) {
+  await page.locator(`#${campo}-list`).hover();
+  await page.mouse.wheel(0, distancia);
+}
+
+/** Confere o número destacado, o campo "ou digite" e o valor aplicado pelo botão. */
+async function conferirValor(page, campo, valor) {
+  await expect(page.locator(`#${campo}-list .selected`)).toHaveText(String(valor));
+  await expect(page.locator(`#${campo}-manual`)).toHaveValue(String(valor));
+  await expect(page.locator(`#${campo}-val`)).toHaveValue(String(valor));
+}
+
+test('roda do mouse, sem clique antes: o dano acompanha a primeira rolagem e é aplicado', async ({ context }) => {
+  const { page, erros } = await abrirFicha(context, LADO, 'regras-picker-roda');
+  await abrirSeletor(page, '#hp-minus', 'input-dano');
+  await girarRoda(page, 'input-dano', 400);
+  await conferirValor(page, 'input-dano', 11);
+  await girarRoda(page, 'input-dano', -80);
+  await conferirValor(page, 'input-dano', 9);
+  await page.click('#btn-aplicar-dano');
+  await expect(page.locator('#modal-overlay')).toBeHidden();
+  expect((await personagemSalvo(page)).pv_atual).toBe(51);
+  expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
+});
+
+test('setas do teclado no seletor mudam o valor', async ({ context }) => {
+  const { page, erros } = await abrirFicha(context, LADO, 'regras-picker-teclado');
+  await abrirSeletor(page, '#hp-minus', 'input-dano');
+  await page.locator('#input-dano-list').focus();
+  await page.keyboard.press('End');
+  await conferirValor(page, 'input-dano', 1000);
+  expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
+});
+
+for (const [nome, botao, campo] of [
+  ['Dano', '#hp-minus', 'input-dano'],
+  ['Cura', '#hp-plus', 'input-cura'],
+  ['PV Temporário', '#hp-temp', 'input-temp'],
+  ['PV Máximo', '#hp-max-override', 'input-pv-max'],
+]) {
+  test(`${nome}: o seletor rola até 1000`, async ({ context }) => {
+    const { page, erros } = await abrirFicha(context, LADO, `regras-picker-1000-${campo}`);
+    await abrirSeletor(page, botao, campo);
+    await girarRoda(page, campo, 50000);
+    await conferirValor(page, campo, 1000);
+    expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
+  });
+}

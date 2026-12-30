@@ -3,7 +3,7 @@
 // passo de espécie e escolhas de perícia e ferramenta de Projeto Especializado.
 // ============================================================
 import { test, expect } from '@playwright/test';
-import { ATRIBUTOS_REGRAS, abrirSite, abrirFicha, abrirIdentidade, marcarCondicao, assentar, confirmarModal, satisfazerPasso, personagemEmCriacao } from './helpers-regras.mjs';
+import { ATRIBUTOS_REGRAS, abrirSite, abrirFicha, abrirIdentidade, marcarCondicao, assentar, confirmarModal, satisfazerPasso, personagemEmCriacao, textoDefesas } from './helpers-regras.mjs';
 
 /** Leva o criador até o passo de Espécie escolhendo Guerreiro (mesma semente de renascido.spec.mjs). */
 async function irAtePassoEspecie(page) {
@@ -92,7 +92,7 @@ test('ficha: Warforged mostra chip, escolhas, CA +1, resistência a Venenoso e V
   await expect(page.locator('text=Ferramenta escolhida: Ferramentas de Ladrão')).toBeVisible();
 
   expect(await lerCA(page)).toBe(caHumano + 1);
-  await expect(page.locator('#app-content')).toContainText(/Resistencias:\s*Venenoso/);
+  await expect.poll(() => textoDefesas(page)).toMatch(/Resistencias:\s*Venenoso/);
 
   await marcarCondicao(page, 'Envenenado');
   const selo = page.locator('.salva-item', { hasText: 'Constituição' }).locator('.pericia-vd-badge.vantagem');

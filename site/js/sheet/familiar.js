@@ -287,7 +287,7 @@ export function setupEventosFamiliar(raiz = document) {
       const atual = estadoFamiliar(char);
       if (!atual) return;
       abrirModalPVCriatura({
-        nome: atual.forma, tipo: acao, pvMax: atual.pv_max,
+        nome: atual.forma, tipo: acao,
         aoAplicar: (valor) => {
           const f = ajustarPVFamiliar(char, acao === 'dano' ? -valor : valor);
           if (!f) return;

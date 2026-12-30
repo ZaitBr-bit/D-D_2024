@@ -180,8 +180,8 @@ const ALVOS = [
   },
   {
     nome: 'ficha: bloco de Proficiências de Armas e Armaduras',
-    rel: 'site/js/sheet/ficha.js',
-    ancoraInicio: '<!-- Proficiencias de Armas e Armaduras -->',
+    rel: 'site/js/sheet/card-proficiencias.js',
+    ancoraInicio: 'export function renderCardProficiencias()',
     ancoraFim: 'Concedida por subclasse/talento',
     // A faixa tem hoje ~34 linhas.
     minimoLinhas: 25,

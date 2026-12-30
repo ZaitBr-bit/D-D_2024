@@ -5,7 +5,7 @@
 // fixa configurada.
 // ============================================================
 import { test, expect } from '@playwright/test';
-import { ATRIBUTOS_REGRAS, abrirFicha, marcarCondicao } from './helpers-regras.mjs';
+import { ATRIBUTOS_REGRAS, abrirFicha, marcarCondicao, textoDefesas } from './helpers-regras.mjs';
 
 const GUERREIRO_5 = {
   classe: 'Guerreiro', subclasse: '', nivel: 5, xp: 6500,
@@ -13,22 +13,19 @@ const GUERREIRO_5 = {
   pericias_proficientes: ['Atletismo', 'História'],
 };
 
-function cardDefesas(page) {
-  return page.locator('.card', { has: page.locator('h2', { hasText: 'Defesas' }) });
-}
+const BOTAO_VAZIO = '#card-combate #btn-gerenciar-defesas';
 
 test('Petrificado marcado no gerenciador de condições dá Resistência a todo dano e Imunidade a Envenenado', async ({ context }) => {
   const id = 'regras-issue94-defesas-petrificado';
   const { page, erros } = await abrirFicha(context, GUERREIRO_5, id);
 
-  await expect(cardDefesas(page)).toContainText('Nenhuma defesa configurada');
+  await expect(page.locator(BOTAO_VAZIO)).toHaveText('Defesas: nenhuma');
 
   await marcarCondicao(page, 'Petrificado');
 
-  await expect(cardDefesas(page)).toContainText('Ácido');
-  await expect(cardDefesas(page)).toContainText('Venenoso');
-  await expect(cardDefesas(page)).toContainText('(Petrificado)');
-  await expect(cardDefesas(page)).toContainText('Envenenado');
+  for (const trecho of ['Ácido', 'Venenoso', '(Petrificado)', 'Envenenado']) {
+    await expect.poll(() => textoDefesas(page)).toContain(trecho);
+  }
 
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
@@ -37,12 +34,13 @@ test('Contraste: Amedrontado marcado não altera a seção Defesas', async ({ co
   const id = 'regras-issue94-defesas-amedrontado';
   const { page, erros } = await abrirFicha(context, GUERREIRO_5, id);
 
-  await expect(cardDefesas(page)).toContainText('Nenhuma defesa configurada');
+  await expect(page.locator(BOTAO_VAZIO)).toHaveText('Defesas: nenhuma');
 
   await marcarCondicao(page, 'Amedrontado');
+  await expect(page.locator('#app-content h2', { hasText: 'Condições (1)' })).toHaveCount(1);
 
-  await expect(cardDefesas(page), 'Amedrontado não dá resistência/imunidade nenhuma -- o card tem de continuar vazio')
-    .toContainText('Nenhuma defesa configurada');
+  await expect(page.locator(BOTAO_VAZIO), 'Amedrontado não dá resistência/imunidade nenhuma -- o botão continua vazio')
+    .toHaveText('Defesas: nenhuma');
 
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });

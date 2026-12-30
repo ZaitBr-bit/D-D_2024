@@ -13,13 +13,48 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.6.1';
+export const VERSAO_ATUAL = '3.6.5';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.6.5',
+    data: '2026-12-29',
+    rotulo: 'Layout da ficha',
+    resumo: 'A ficha ficou mais compacta, com o que se usa no turno logo no começo e '
+      + 'atalhos sempre à vista.',
+    melhorias: [
+      {
+        grupo: '✨ Layout da ficha',
+        itens: [
+          'Barra fixa no topo com nome, PV e CA, e atalhos para Combate, Magias, '
+            + 'Perícias, Traços e Itens.',
+          'Card de combate compacto: PV, CA, Iniciativa, Deslocamento, Ataques e '
+            + 'descansos juntos. Editar ficha e Gerar PDF ficam em Detalhes.',
+          'Ataques ou Magias aparecem logo depois do combate, conforme a classe.',
+          'Familiar, companheiros e mortos-vivos ficam reunidos no card Em campo.',
+          'Condições e Defesas só ocupam um card quando têm conteúdo; vazias, viram '
+            + 'botões no card de combate.',
+          'CD e ataque mágico de cada classe ficam no topo do card Magias.',
+          'Espaços de magia em duas colunas, do menor círculo para o maior, com o '
+            + 'Pacto logo abaixo do seu círculo.',
+          'O seletor de dano, cura, PV Temporário e PV Máximo rola até 1000.',
+        ],
+      },
+    ],
+    correcoes: [
+      {
+        grupo: '🔧 Correções',
+        itens: [
+          'Seletor de rolagem: o valor acompanha a roda do mouse e o teclado desde a '
+            + 'primeira rolagem.',
+        ],
+      },
+    ],
+  },
   {
     versao: '3.6.1',
     data: '2026-12-29',

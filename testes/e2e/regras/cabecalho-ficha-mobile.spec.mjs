@@ -1,6 +1,6 @@
 // ============================================================
-// Cabeçalho da ficha no celular (390 px): nome e botões ficam sempre à vista,
-// os detalhes do personagem moram num bloco que nasce fechado e a tela não
+// Cabeçalho da ficha no celular (390 px): classes e Subir nível ficam à vista,
+// nome e detalhes do personagem moram num bloco que nasce fechado e a tela não
 // ganha rolagem horizontal mesmo com muita informação (multiclasse, selos,
 // idiomas).
 // ============================================================
@@ -22,18 +22,16 @@ test('celular: detalhes do personagem nascem fechados, botões à vista e sem es
   await assentar(page).catch(() => {});
   const bloco = page.locator('#card-identidade details[data-details-id="ficha-identidade"]');
   await expect(bloco, 'nasce fechado').not.toHaveAttribute('open', '');
-  await expect(page.locator('#char-nome-display')).toBeVisible();
   await expect(page.locator('#btn-editar-ficha'), 'Editar ficha mora nos detalhes').toBeHidden();
   await expect(page.locator('#btn-levelup')).toBeVisible();
   await expect(page.locator('#card-identidade').getByText('Antecedente:')).toBeHidden();
 
-  // Os botões não ficam numa coluna espremida ao lado do nome.
-  const nome = await page.locator('#char-nome-display').boundingBox();
-  const botao = await page.locator('#btn-levelup').boundingBox();
-  expect(botao.width, 'o botão de subir de nível tem largura útil').toBeGreaterThan(200);
-  expect(botao.y, 'os botões vão para baixo do nome quando não cabem ao lado').toBeGreaterThanOrEqual(nome.y);
+  // O botão de subir de nível não corta o próprio texto.
+  const cortado = await page.locator('#btn-levelup').evaluate((b) => b.scrollWidth > b.clientWidth);
+  expect(cortado, 'o botão de subir de nível mostra o texto inteiro').toBe(false);
 
   await bloco.locator('summary').click();
+  await expect(page.locator('#char-nome-display')).toBeVisible();
   await expect(page.locator('#btn-editar-ficha')).toBeVisible();
   await expect(page.locator('#btn-print')).toBeVisible();
   await expect(page.locator('#card-identidade').getByText('Antecedente:')).toBeVisible();

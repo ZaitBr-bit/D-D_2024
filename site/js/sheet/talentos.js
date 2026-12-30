@@ -145,7 +145,7 @@ export function renderSecaoTalentos() {
   }
   
   return `
-    <div class="card">
+    <div class="card" id="card-talentos">
       <div class="card-header">
         <h2>Talentos</h2>
         <button class="btn btn-sm btn-accent no-print" id="btn-add-talento">+ Talento</button>

@@ -5,7 +5,7 @@
 // ============================================================
 import { test, expect } from '@playwright/test';
 import { PASSIVOS_VERSAO } from '../../../site/js/regras-recursos-itens.js';
-import { abrirFicha, personagemSalvo, clicarBotaoFicha, marcarCondicao, assentar, ATRIBUTOS_REGRAS } from './helpers-regras.mjs';
+import { abrirFicha, personagemSalvo, clicarBotaoFicha, marcarCondicao, assentar, textoDefesas, ATRIBUTOS_REGRAS } from './helpers-regras.mjs';
 
 const GUERREIRO = { classe: 'Guerreiro', nivel: 1, atributos: ATRIBUTOS_REGRAS };
 const MAGO = { classe: 'Mago', nivel: 1, atributos: ATRIBUTOS_REGRAS };
@@ -65,13 +65,15 @@ function statDe(page, rotulo) {
 test('Cajado do Fogo: resistência Ígneo (Item) só com o item equipado e sintonizado', async ({ context }) => {
   const { page, erros } = await abrirFicha(context, MAGO, 'regras-passivos-1');
   await adicionarItemMagico(page, 'Cajado do Fogo', 'Cajado do Fogo');
-  await expect(cardDe(page, 'Defesas')).not.toContainText('Ígneo (Item)');
+  const vazio = page.locator('#card-combate #btn-gerenciar-defesas');
+  await expect(vazio).toHaveText('Defesas: nenhuma');
   // Exige sintonização: equipado sem sintonizar não vale.
   await equipar(page, 'Cajado do Fogo');
-  await expect(cardDe(page, 'Defesas')).not.toContainText('Ígneo (Item)');
+  await expect(linhaDe(page, 'Cajado do Fogo').locator('[data-sheet-equip]')).toBeChecked();
+  await expect(vazio).toHaveText('Defesas: nenhuma');
   await linhaDe(page, 'Cajado do Fogo').locator('[data-sintonizar]').check();
   await assentar(page).catch(() => {});
-  await expect(cardDe(page, 'Defesas')).toContainText('Ígneo (Item)');
+  await expect.poll(() => textoDefesas(page)).toContain('Ígneo (Item)');
 
   // Impressão (cenário 6): a folha traz a resistência do item.
   const html = await page.evaluate(async () => {
@@ -82,7 +84,7 @@ test('Cajado do Fogo: resistência Ígneo (Item) só com o item equipado e sinto
 
   await linhaDe(page, 'Cajado do Fogo').locator('[data-sheet-equip]').uncheck();
   await assentar(page).catch(() => {});
-  await expect(cardDe(page, 'Defesas')).not.toContainText('Ígneo (Item)');
+  await expect(vazio).toHaveText('Defesas: nenhuma');
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
 
@@ -90,13 +92,14 @@ test('Anel de Resistência: pede a escolha e passa a resistir ao tipo escolhido'
   const { page, erros } = await abrirFicha(context, GUERREIRO, 'regras-passivos-2');
   await adicionarItemMagico(page, 'Anel de Resistência', 'Anel de Resistência');
   await equipar(page, 'Anel de Resistência');
-  await expect(cardDe(page, 'Defesas')).toContainText('Escolha o tipo de resistência em Anel de Resistência');
+  await expect.poll(() => textoDefesas(page)).toContain('Escolha o tipo de resistência em Anel de Resistência');
 
   await linhaDe(page, 'Anel de Resistência').locator('[data-info-inv-sheet]').first().click();
   await page.selectOption('#sel-escolha-resistencia', 'Gélido');
   await assentar(page).catch(() => {});
-  await expect(cardDe(page, 'Defesas')).toContainText('Gélido (Item)');
-  await expect(cardDe(page, 'Defesas')).not.toContainText('Escolha o tipo de resistência');
+  await fecharTudo(page);
+  await expect.poll(() => textoDefesas(page)).toContain('Gélido (Item)');
+  expect(await textoDefesas(page)).not.toContain('Escolha o tipo de resistência');
   expect((await itemSalvo(page, 'Anel de Resistência')).escolhas.resistencia).toBe('Gélido');
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
@@ -185,10 +188,10 @@ test('resistência fixa da ficha não se repete com a do item (sem "(Item)")', a
   const { page, erros } = await abrirFicha(context, { ...MAGO, resistencias: ['Ígneo'] }, 'regras-passivos-10');
   await adicionarItemMagico(page, 'Cajado do Fogo', 'Cajado do Fogo');
   await equiparESintonizar(page, 'Cajado do Fogo');
-  const defesas = cardDe(page, 'Defesas');
-  await expect(defesas).toContainText('Ígneo');
-  await expect(defesas).not.toContainText('Ígneo (Item)');
-  expect(((await defesas.innerText()).match(/Ígneo/g) || []).length).toBe(1);
+  await expect.poll(() => textoDefesas(page)).toContain('Ígneo');
+  const defesas = await textoDefesas(page);
+  expect(defesas).not.toContain('Ígneo (Item)');
+  expect((defesas.match(/Ígneo/g) || []).length).toBe(1);
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
 
@@ -234,7 +237,7 @@ test('nome hostil de item equipado não vira HTML nem quebra atributo nos passiv
   const notaSab = page.locator('.salva-item', { hasText: 'Sabedoria' }).locator('.vantagem-nota');
   await expect(notaSab).toHaveAttribute('data-vd-info', `${NOME}: Vantagem contra "magias"`);
   await expect(statDe(page, 'Iniciativa').locator('div[title]')).toHaveAttribute('title', NOME);
-  await expect(cardDe(page, 'Defesas').locator('span[title]').first()).toHaveAttribute('title', NOME);
+  await expect(page.locator('#card-defesas span[title]').first()).toHaveAttribute('title', NOME);
   await expect(cardDe(page, 'Condições')).toContainText(`Imune: Amedrontado (${NOME})`);
   await expect(cardDe(page, 'Salvaguardas')).toContainText(`Imune: Amedrontado (${NOME})`);
   const badgeSalv = cardDe(page, 'Salvaguardas').locator('.badge[title]').first();
