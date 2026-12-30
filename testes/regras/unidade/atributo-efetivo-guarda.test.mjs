@@ -25,6 +25,8 @@ const LISTA_BRANCA = [
   /^site\/js\/regras-atributos\.js$/,
   // Aumento permanente: lê e grava o valor-base (Manual, Tomo, Livro).
   /^site\/js\/regras-aumento-atributo\.js$/,
+  // Concessões de talento: registra e desfaz o aumento no valor-base.
+  /^site\/js\/regras-talento-concessoes\.js$/,
 ];
 // Leitura direta: atributos.forca, atributos?.forca, atributos[...], atributos?.[...],
 // e alias do objeto inteiro (`= personagem.atributos`, `= char?.atributos || {}`).

@@ -216,7 +216,9 @@ test('Bardo: tirar a customizada não mexeu na lista da classe -- visível e tra
   const { page, erros } = await abrirFicha(context, {
     ...BARDO,
     magias_customizadas: [magiaCustom()],
-    magias_preparadas: [conhecidaDeClasse(MAGIA_CLASSE)],
+    // Limite cheio (6 no nível 3): com vaga livre a consulta deixa adicionar (issue #156).
+    magias_preparadas: [MAGIA_CLASSE, 'Enfeitiçar Pessoa', 'Sono', 'Heroísmo', 'Queda Suave', 'Palavra Curativa']
+      .map((nome) => conhecidaDeClasse(nome)),
   }, 'regras-magia-custom-conhecidas-guarda');
   await assentar(page).catch(() => {});
 

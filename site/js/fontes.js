@@ -93,10 +93,11 @@ async function abrirPopoverFonte(botao) {
   _popover = pop;
   _popoverBotao = botao;
   window.addEventListener('hashchange', fecharPopoverFonte);
+  document.addEventListener('keydown', fecharComEsc, true);
+  // Só o clique espera: o que abriu o popover ainda pode estar em curso.
   setTimeout(() => {
     if (_popover !== pop) return;
     document.addEventListener('click', fecharAoClicarFora, true);
-    document.addEventListener('keydown', fecharComEsc, true);
   }, 0);
 }
 

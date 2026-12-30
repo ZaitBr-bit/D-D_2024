@@ -49,6 +49,7 @@ export const NOTAS_VERSAO = [
             + 'resto em grupos por origem.',
           'Inventário em linhas compactas. Toque no item para remover ou mover para '
             + 'outro espaço.',
+          'Em multiclasse, o atributo primário de todas as classes fica destacado.',
           'O seletor de dano, cura, PV Temporário e PV Máximo rola até 1000.',
         ],
       },
@@ -59,6 +60,9 @@ export const NOTAS_VERSAO = [
         itens: [
           'Seletor de rolagem: o valor acompanha a roda do mouse e o teclado desde a '
             + 'primeira rolagem.',
+          'Usos de itens mágicos têm um botão Usar próprio: tocar na linha só abre os '
+            + 'detalhes, sem gastar o uso.',
+          'Selos e botões pequenos da ficha ficaram mais fáceis de acertar com o dedo.',
         ],
       },
     ],

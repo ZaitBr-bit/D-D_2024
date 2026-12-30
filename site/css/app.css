@@ -818,6 +818,14 @@ tr:hover td { background: #faf8f4; }
   #card-atributos .atributo-nome { font-size: 0.55rem; letter-spacing: 0; }
 }
 
+/* Alvos pequenos da ficha: a área de toque cresce sem mudar o desenho. */
+.pericia-vd-badge[data-vd-info], [data-ca-acao], [data-reverter-prerequisito], [data-uso-item],
+#sync-status-indicator [role="button"], #card-identidade .selo-fonte, #card-talentos .selo-fonte { position: relative; }
+.pericia-vd-badge[data-vd-info]::after, [data-ca-acao]::after, [data-reverter-prerequisito]::after, [data-uso-item]::after,
+#sync-status-indicator [role="button"]::after, #card-identidade .selo-fonte::after, #card-talentos .selo-fonte::after {
+  content: ''; position: absolute; inset: -9px -4px;
+}
+
 /* --- Inventário --- */
 .inv-item {
   display: flex; align-items: center; gap: 8px;
@@ -839,10 +847,13 @@ tr:hover td { background: #faf8f4; }
 /* Linha de peso, sobrecarga e sintonizados. */
 #secao-inventario .inv-carga { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 2px 8px; padding: 2px 0; border-bottom: 1px solid var(--border-light); margin-bottom: 2px; }
 #secao-inventario .inv-item-badges .badge { padding-block: 1px; }
+.inv-uso { display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; color: var(--text-muted); }
+.inv-uso .btn { min-height: 24px; padding: 2px 8px; font-size: 0.7rem; }
 /* "Sint." e "Eq." empilhados ao lado da quantidade. */
 #secao-inventario .inv-marcas { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 #secao-inventario .inv-marcas label { display: flex; align-items: center; gap: 3px; margin: 0; padding: 0 !important; white-space: nowrap; }
 #secao-inventario .inv-sintonia { font-size: 0.65rem; }
+#secao-inventario .inv-cargas { font-size: 0.8rem; }
 #secao-inventario .inv-qty-control { display: flex; align-items: center; gap: 2px; }
 #secao-inventario .inv-qty-control .btn-icon { width: 32px; height: 36px; padding: 0; font-size: 0.9rem; }
 #secao-inventario .inv-qty-control span { min-width: 20px; text-align: center; font-size: 0.8rem; font-weight: 700; }

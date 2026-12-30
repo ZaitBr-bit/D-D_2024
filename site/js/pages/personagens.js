@@ -309,8 +309,8 @@ function _htmlLista(personagens, registro) {
     </section>`;
 }
 
-/** Popup de nome de pasta. `salvar(nome)` devolve a mensagem de erro, ou null se gravou. */
-function _popupNome(titulo, valor, salvar) {
+/** Popup de nome de pasta. `gravar(nome)` devolve a mensagem de erro, ou null se gravou. */
+function _popupNome(titulo, valor, gravar) {
   abrirModal(
     titulo,
     `<label for="pasta-nome">Nome da pasta</label>
@@ -321,7 +321,7 @@ function _popupNome(titulo, valor, salvar) {
   );
   const campo = document.getElementById('pasta-nome');
   const confirmar = () => {
-    const erro = salvar(campo.value);
+    const erro = gravar(campo.value);
     if (erro) document.getElementById('pasta-erro').textContent = erro;
     else window.fecharModal();
   };

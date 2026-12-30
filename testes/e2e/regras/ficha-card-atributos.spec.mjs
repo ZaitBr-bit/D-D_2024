@@ -125,3 +125,27 @@ test('1440 x 900: na coluna direita os seis nomes cabem em uma linha', async ({ 
     expect(Math.min(...respiros), `${campos.classe}: marca encostada no traço`).toBeGreaterThanOrEqual(4);
   }
 });
+
+test('multiclasse: o atributo primário de cada classe fica destacado', async ({ context }) => {
+  const { page } = await abrirFicha(context, {
+    classe: 'Clérigo', nivel: 6, xp: 14000, atributos: ATRIBUTOS_REGRAS,
+    classes: [{ classe: 'Clérigo', nivel: 3 }, { classe: 'Mago', nivel: 3 }],
+  }, 'atributos-primarios-multi');
+  const destacados = page.locator('#card-atributos .atributo-box.destaque');
+  await expect.poll(() => destacados.evaluateAll((els) => els.map((e) => e.dataset.atributo))).toEqual(['inteligencia', 'sabedoria']);
+});
+
+test('390 px: selo da salvaguarda aceita toque em 32 px de altura sem mudar de tamanho', async ({ context }) => {
+  const { page } = await abrirFicha(context, {
+    classe: 'Guerreiro', nivel: 1, atributos: ATRIBUTOS_REGRAS, condicoes: ['Contido'],
+  }, 'atributos-alvo-selo');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const selo = page.locator('[data-atributo="destreza"] .pericia-vd-badge').first();
+  await selo.scrollIntoViewIfNeeded();
+  const r = await selo.evaluate((el) => {
+    const { left, top, width, height } = el.getBoundingClientRect();
+    const em = (dy) => document.elementFromPoint(left + width / 2, top + height / 2 + dy) === el;
+    return { height, acima: em(-15), abaixo: em(15) };
+  });
+  expect(r).toEqual({ height: 18, acima: true, abaixo: true });
+});

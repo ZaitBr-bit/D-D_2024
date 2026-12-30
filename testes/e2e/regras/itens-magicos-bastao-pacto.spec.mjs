@@ -62,9 +62,9 @@ function linhaDe(page, nome) {
   return page.locator('.inv-item[data-idx]', { hasText: nome });
 }
 
-/** Chip do uso diário do item. */
+/** Nome e contador do uso diário do item. */
 function chipDe(page, nome) {
-  return linhaDe(page, nome).locator('[data-uso-item]');
+  return linhaDe(page, nome).locator('[data-uso-valor]');
 }
 
 /** Abre a ficha, adiciona o item e o equipa e sintoniza. */
@@ -94,9 +94,9 @@ async function gastosDe(page, fonte, circulo) {
   return (await personagemSalvo(page)).espacos_magia?.[fonte]?.[circulo] || 0;
 }
 
-/** Clica no chip do item e espera a ficha assentar. */
+/** Clica em Usar no item e espera a ficha assentar. */
 async function clicarChip(page, nome) {
-  await chipDe(page, nome).click();
+  await linhaDe(page, nome).locator('[data-uso-item]').click();
   await assentar(page).catch(() => {});
 }
 

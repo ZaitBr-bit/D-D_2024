@@ -38,9 +38,9 @@ function linhaPerola(page) {
   return page.locator('.inv-item[data-idx]', { hasText: 'Pérola do Poder' });
 }
 
-/** Chip do uso diário da Pérola. */
+/** Nome e contador do uso diário da Pérola. */
 function chipPerola(page) {
-  return linhaPerola(page).locator('[data-uso-item]');
+  return linhaPerola(page).locator('[data-uso-valor]');
 }
 
 /** Abre a ficha, adiciona a Pérola e a equipa (e sintoniza, se pedido). */
@@ -72,9 +72,9 @@ async function gastosDe(page, fonte, circulo) {
   return (await personagemSalvo(page)).espacos_magia?.[fonte]?.[circulo] || 0;
 }
 
-/** Clica no chip e espera a ficha assentar (o chip redesenha a ficha). */
+/** Clica em Usar e espera a ficha assentar (o uso redesenha a ficha). */
 async function clicarChip(page) {
-  await chipPerola(page).click();
+  await linhaPerola(page).locator('[data-uso-item]').click();
   await assentar(page).catch(() => {});
 }
 

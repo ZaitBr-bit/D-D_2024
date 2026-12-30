@@ -238,15 +238,26 @@ test('contador manual num item comum', async ({ context }) => {
   expect(erros, `erros de console/página: ${erros.join('; ')}`).toEqual([]);
 });
 
-test('Azagaia do Relâmpago: chip não abre o detalhe, fica gasto e volta no Descanso Longo', async ({ context }) => {
+test('Azagaia do Relâmpago: tocar no nome do uso abre o detalhe; Usar gasta e volta no Descanso Longo', async ({ context }) => {
   const { page, erros } = await abrirFicha(context, GUERREIRO, 'regras-cargas-7');
   await adicionarItemMagico(page, 'Azagaia do Relâmpago', 'Azagaia do Relâmpago', 'Azagaia');
-  const chip = linhaDe(page, 'Azagaia do Relâmpago').locator('[data-uso-item]');
-  await expect(chip).toContainText('Relâmpago 1/1');
-  await chip.click();
+  const linha = linhaDe(page, 'Azagaia do Relâmpago');
+  const valor = linha.locator('[data-uso-valor]');
+  const botao = linha.locator('[data-uso-item]');
+  await expect(valor).toHaveText('Relâmpago 1/1');
+
+  // O texto do uso é parte da linha: abre o detalhe e não gasta.
+  await valor.click();
+  await expect(page.locator('#modal-titulo')).toContainText('Azagaia');
+  await fecharTudo(page);
+  await expect(valor).toHaveText('Relâmpago 1/1');
+
+  await expect(botao).toHaveText('Usar');
+  await botao.click();
   await assentar(page).catch(() => {});
   await expect(page.locator('#modal-overlay')).toBeHidden();
-  await expect(chip).toContainText('Relâmpago 0/1');
+  await expect(valor).toHaveText('Relâmpago 0/1');
+  await expect(botao).toHaveText('Devolver');
   expect((await itemSalvo(page, 'Azagaia do Relâmpago')).estado_recursos.usos['Relâmpago']).toBe(1);
   await descansoLongo(page);
   await expect.poll(async () => (await itemSalvo(page, 'Azagaia do Relâmpago')).estado_recursos.usos['Relâmpago']).toBe(0);

@@ -258,12 +258,13 @@ test.describe('importação segura de fichas', () => {
     return page;
   }
 
-  test('texto legítimo de item aparece igual na ficha', async ({ context }) => {
+  test('texto legítimo de item aparece igual no popup dele', async ({ context }) => {
     const texto = 'Corda < 15 m & "gancho"';
     const page = await abrirImportada(context, {
       inventario: [{ nome: 'Corda', tipo: 'equipamento', quantidade: 1, descricao: texto, dados: {} }],
     });
-    await expect(page.locator('[data-info-inv="0"], [data-info-inv-sheet="0"]').first()).toContainText(texto);
+    expect(await clicar(page, '[data-info-inv-sheet="0"]')).toBe(true);
+    await expect(page.locator('#modal-corpo')).toContainText(texto);
   });
 
   test('marcação e entidade digitadas no item aparecem como texto', async ({ context }) => {
@@ -271,7 +272,8 @@ test.describe('importação segura de fichas', () => {
     const page = await abrirImportada(context, {
       inventario: [{ nome: 'Corda', tipo: 'equipamento', quantidade: 1, descricao: texto, dados: {} }],
     });
-    await expect(page.locator('[data-info-inv="0"], [data-info-inv-sheet="0"]').first()).toContainText(texto);
+    expect(await clicar(page, '[data-info-inv-sheet="0"]')).toBe(true);
+    await expect(page.locator('#modal-corpo')).toContainText(texto);
   });
 
   test('condição com aspas no nome abre o popup dela', async ({ context }) => {

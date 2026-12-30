@@ -5,6 +5,7 @@
 import { ATRIBUTOS_KEYS, ATRIBUTOS_NOMES, CLASSES_INFO } from '../dados-classes.js';
 import { atributoDefinidoPorItem, atributoEfetivo, textosAtributoPorItem } from '../regras-atributos.js';
 import { bonusCancao, cancaoAtiva } from '../regras-lamina-cantante.js';
+import { classesDe } from '../regras-multiclasse.js';
 import { defesasDeItens } from '../regras-passivos-itens.js';
 import { ehProficienteEmSalvaguarda } from '../regras-salvaguardas.js';
 import { calcMod, calcSalvaguarda, conjuracoesPorClasse, escHtml, fmtMod } from '../utils.js';
@@ -96,7 +97,7 @@ function caixaAtributo(key) {
   const marcaItem = porItem
     ? `<div class="atributo-por-item" data-atributo-item="${key}" title="${escHtml(textosItem.titulo)}" style="font-size:0.6rem;color:var(--text-muted)">${escHtml(textosItem.rotulo)}</div>`
     : '';
-  const isPrimario = CLASSES_INFO[char.classe]?.atributo_primario?.includes(nome);
+  const isPrimario = classesDe(char).some(c => CLASSES_INFO[c.classe]?.atributo_primario?.includes(nome));
   // O selo 🔮 vale para o atributo de conjuração de qualquer classe do personagem (livro:2075).
   const isConjuracao = conjuracoesPorClasse(char).some(c => c.atributo === nome);
   const estilo = ATRIBUTO_ESTILO[key] || {};

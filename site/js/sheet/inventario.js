@@ -395,7 +395,10 @@ function renderSheetInvItem(item, idx) {
     }
     for (const u of _rec.usos || []) {
       const gastos = est.usos[u.nome] || 0;
-      recursosHtml += `<span class="badge badge-secondary no-print" data-uso-item="${idx}" data-uso-nome="${escHtml(u.nome)}"${dica} style="cursor:pointer${opac}${gastos >= u.max ? ';text-decoration:line-through' : ''}">${escHtml(u.nome)} ${u.max - gastos}/${u.max}</span> `;
+      const esgotado = gastos >= u.max;
+      recursosHtml += `<span class="inv-uso no-print"${dica} style="${opac.slice(1)}">
+        <span data-uso-valor${esgotado ? ' style="text-decoration:line-through"' : ''}>${escHtml(u.nome)} ${u.max - gastos}/${u.max}</span>
+        <button class="btn btn-sm btn-secondary" data-uso-item="${idx}" data-uso-nome="${escHtml(u.nome)}">${esgotado ? 'Devolver' : 'Usar'}</button></span> `;
     }
   }
 
@@ -582,7 +585,7 @@ function usarItemQueRecuperaEspaco(item, uso) {
 
 /**
  * Liga os controles de cargas e usos dos itens: − e + do contador (com a
- * pergunta da última carga), chips de uso, restaurar item destruído, botão do
+ * pergunta da última carga), botões de uso, restaurar item destruído, botão do
  * amanhecer e o preenchimento único de recursos em itens mágicos antigos.
  */
 function ligarEventosRecursosInventario() {
@@ -604,7 +607,7 @@ function ligarEventosRecursosInventario() {
     salvar();
     renderFichaCompleta();
   }));
-  // Usos: o chip alterna gasto/disponível; uso com efeito de recuperar espaço de magia, ao ser gasto, pergunta qual espaço restaurar.
+  // Usos: o botão alterna gasto/disponível; uso com efeito de recuperar espaço de magia, ao ser gasto, pergunta qual espaço restaurar.
   document.querySelectorAll('[data-uso-item]').forEach(chip => chip.addEventListener('click', (e) => {
     e.stopPropagation();
     const item = char.inventario[parseInt(chip.dataset.usoItem)];
