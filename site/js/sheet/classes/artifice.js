@@ -10,14 +10,14 @@ import {
   getPlanosArtifice, getItensMagicos, getArmas, getArmaduras,
 } from '../../db.js';
 import {
-  ITENS_FUNILEIRO, estadoArtifice, usosMaxFunileiro, usosMaxLampejo, cargasMaxArmazenar,
+  ITENS_FUNILEIRO, estadoArtifice, usosFunileiro, usosLampejo, cargasArmazenar,
   gastarUso, definirArmazenar, usarArmazenar, magiasArmazenaveis,
 } from '../../regras-artifice.js';
 import {
   resolverPlano, criarItensReplicados, carregarItem, drenarItem, transmutarItem, trapacearMorte,
   itensMagicosMax, itensReplicados, ehArmeiroAprimorado, cargasDoItem, erroCriarItens, erroTransmutarArmeiro,
 } from '../../regras-planos-artifice.js';
-import { golpeArcanoMax, usarGolpeArcano, estadoCompanheiros } from '../../regras-criaturas-artifice.js';
+import { usosGolpeArcano, usarGolpeArcano } from '../../regras-criaturas-artifice.js';
 import { nivelNa } from '../../regras-multiclasse.js';
 import { dadosDe } from '../contexto-classe.js';
 import { reservasDeEspacos, gastarEspaco, recuperarUmEspaco } from '../reservas-espacos.js';
@@ -75,8 +75,7 @@ function estaFeridoMeio() {
  */
 function controleSubclasseArtifice(f, ctx) {
   if (f.nome === 'Golpe Arcano') {
-    const max = golpeArcanoMax(char);
-    const disp = Math.max(0, max - estadoCompanheiros(char).golpe_arcano_gastos);
+    const { max, disponiveis: disp } = usosGolpeArcano(char);
     const dado = (ctx.nivelClasse || 0) >= 15 ? '4d6' : '2d6';
     return { recarga: 'longo', summary: contador(disp, max),
       body: linha(`<button class="btn btn-sm btn-accent" data-artifice-acao="golpe-arcano" ${desabilitado(disp <= 0)}>Usar Golpe Arcano</button>
@@ -102,7 +101,7 @@ function controleSubclasseArtifice(f, ctx) {
   if (ctx.subclasse === armeiro && f.nome === 'Modelo de Armadura') {
     const modelo = estadoArtifice(char).modelo || '';
     const arma = armaEspecialArmeiro(char);
-    const contadores = contadoresArmeiro(char).map((c) => `<button class="btn btn-sm btn-accent" data-artifice-acao="armeiro-contador" data-chave="${c.chave}" ${desabilitado(c.gastos >= c.max)}>${escHtml(c.nome)} (${c.max - c.gastos}/${c.max})</button>`).join('');
+    const contadores = contadoresArmeiro(char).map((c) => `<button class="btn btn-sm btn-accent" data-artifice-acao="armeiro-contador" data-chave="${c.chave}" ${desabilitado(c.gastos >= c.max)}>${escHtml(c.nome)} (${c.disponiveis}/${c.max})</button>`).join('');
     const feridoMeio = estaFeridoMeio();
     return { recarga: null, summary: '',
       body: linha(`${Object.keys(MODELOS_ARMEIRO).map((m) => `<button class="btn btn-sm ${m === modelo ? 'btn-accent' : 'btn-secondary'}" data-artifice-acao="modelo" data-modelo="${m}">${m}</button>`).join('')}
@@ -134,23 +133,20 @@ export function controleCaracteristicaArtifice(f, source, ctx) {
   if (source !== 'classe') return null;
   const e = estadoArtifice(char);
   if (f.nome === 'Magia de Funileiro') {
-    const max = usosMaxFunileiro(char);
-    const disp = Math.max(0, max - e.funileiro_gastos);
+    const { max, disponiveis: disp } = usosFunileiro(char);
     return { recarga: 'longo', summary: contador(disp, max),
       body: linha(`<button class="btn btn-sm btn-accent" data-artifice-acao="funileiro" ${desabilitado(disp <= 0)}>Criar item</button>
         <span style="font-size:0.75rem;color:var(--text-muted)">Some ao terminar um Descanso Longo</span>`) };
   }
   if (f.nome === 'Lampejo de Genialidade') {
-    const max = usosMaxLampejo(char);
-    const disp = Math.max(0, max - e.lampejo_gastos);
+    const { max, disponiveis: disp } = usosLampejo(char);
     return { recarga: (ctx.nivelClasse || 0) >= 14 ? 'curto_ou_longo' : 'longo', summary: contador(disp, max),
       body: linha(`<button class="btn btn-sm btn-accent" data-artifice-acao="lampejo" ${desabilitado(disp <= 0)}>Usar Lampejo</button>
         <span style="font-size:0.75rem;color:var(--text-muted)">Reação: + mod. Int (mín. +1) num teste ou salvaguarda que falhou</span>`) };
   }
   if (f.nome === 'Item de Armazenar Magia') {
     const a = e.armazenar;
-    const max = cargasMaxArmazenar(char);
-    const disp = a ? Math.max(0, max - a.usos_gastos) : 0;
+    const { max, disponiveis: disp } = cargasArmazenar(char);
     return { recarga: null, summary: a ? contador(disp, max) : '',
       body: linha(`${a ? `<span style="font-size:0.8rem"><strong>${escHtml(a.magia)}</strong> em ${escHtml(a.objeto)}</span>
         <button class="btn btn-sm btn-accent" data-artifice-acao="armazenar-usar" ${desabilitado(disp <= 0)}>Usar</button>` : ''}

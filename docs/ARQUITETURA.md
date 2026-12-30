@@ -138,7 +138,9 @@ no Bárbaro, `classes/barbaro.js`.
 | `condicoes.js` | Condições, defesas, sentidos e proficiências. Os cards Condições e Defesas só aparecem com conteúdo; vazios, `renderBotoesEstados` desenha o botão de cada um no card de combate |
 | `inventario.js` | Inventário em linhas compactas (Remover e Mover ficam no popup do item), arrasta-e-solta, seletores, itens personalizados |
 | `detalhes.js` | Detalhes pessoais |
-| `impressao.js` | Versão formatada para impressão |
+| `impressao.js` | Folha formatada da ficha: impressão e base do PDF; com `paraLeitura` (mestre e link) leva o quadro "Agora" no topo, os números da forma e a Fúria |
+| `quadro-agora.js` | Quadro "Agora" da folha de leitura (PV, números, forma, ataques, defesas, condições, Concentração, usos e espaços), em HTML estático; linha com erro fica de fora |
+| `usos-classe.js` | Lista dos usos de classe e subclasse, sem HTML, usada pelo quadro "Agora" |
 | `pdf.js` | Geração do PDF |
 | `classes/*.js` | Progressão e recursos de cada uma das 13 classes (as 12 do Livro do Jogador e o Artífice, de Tasha's) |
 

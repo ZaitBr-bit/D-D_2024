@@ -48,9 +48,14 @@ test('calcSalvaguarda sem item: modificador + proficiência quando proficiente',
 });
 
 test('ficha, impressão e PDF calculam a salvaguarda pela mesma função', () => {
-  for (const arq of ['site/js/sheet/card-atributos.js', 'site/js/sheet/impressao.js', 'site/js/sheet/pdf.js']) {
+  // A impressão chega a calcSalvaguarda por dadosDaSalvaguarda, do card de atributos.
+  for (const [arq, funcao] of [
+    ['site/js/sheet/card-atributos.js', 'calcSalvaguarda('],
+    ['site/js/sheet/impressao.js', 'dadosDaSalvaguarda('],
+    ['site/js/sheet/pdf.js', 'calcSalvaguarda('],
+  ]) {
     const fonte = readFileSync(resolve(RAIZ, arq), 'utf-8');
-    assert.ok(fonte.includes('calcSalvaguarda('), `${arq} não usa calcSalvaguarda`);
+    assert.ok(fonte.includes(funcao), `${arq} não usa ${funcao}`);
   }
 });
 

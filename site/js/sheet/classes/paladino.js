@@ -87,4 +87,11 @@ export function getEstadoRecursosPaladino() {
     golpesRadiantesAtivo,
     toqueRestauradorAtivo
   };
+}
+
+/** Usos da Defesa Gloriosa (mod. de Carisma, mínimo 1), sem gravar. */
+export function usosDefesaGloriosa() {
+  const max = Math.max(1, calcMod(atributoEfetivo(char, 'carisma')));
+  const gastos = char.recursos?.paladino?.subclasses?.gloria?.defesa_gloriosa_usos_gastos || 0;
+  return { max, disponiveis: Math.max(0, max - gastos) };
 }

@@ -317,18 +317,32 @@ test('tela: quem não tem conta vê nome, classes e PV, sem as anotações, a 39
   await fechar(page, leitor);
 });
 
-test('tela: ficha em Forma Selvagem aparece com os números do druida', async ({ browser }) => {
-  const { page, codigo } = await montar(browser, 'tela-forma', {
+test('tela: ficha em Forma Selvagem aparece com os números da Fera', async ({ browser }) => {
+  const { page, pid, codigo } = await montar(browser, 'tela-forma', {
     classe: 'Druida', nivel: 6, especie: 'Anão', resistencias: ['Venenoso'],
     atributos: { ...ATRIBUTOS_REGRAS, forca: 8, destreza: 14 },
     recursos: { druida: { forma_selvagem_ativa: true, forma_selvagem_atual: { forma: 'Urso Pardo', horas: 3, pv_temporarios: 6 } } },
   });
+  await page.goto(`${SITE}#ficha/${pid}`);
+  const caixa = (rotulo) => page.locator('#card-combate .combate-numeros .stat-box')
+    .filter({ has: page.locator('.stat-label', { hasText: new RegExp(`^${rotulo}$`) }) }).locator('.stat-value');
+  await expect(caixa('CA')).toBeVisible();
+  const ca = (await caixa('CA').innerText()).trim();
+  const iniciativa = (await caixa('Iniciativa').innerText()).trim();
+  const deslocamento = Number.parseFloat(await caixa('Deslocamento').innerText());
   const leitor = await abrirLink(browser, codigo);
   const folha = leitor.frameLocator('iframe.ficha-leitura').locator('body');
-  await expect(folha).toContainText(/CA\s*12/);
-  await expect(folha.locator('.print-attr-box', { hasText: 'Força' }).locator('.print-attr-val')).toHaveText('8');
-  await expect(folha).toContainText('Venenoso');
-  await expect(folha.locator('.selo-fera')).toHaveCount(0);
+  const stat = (rotulo) => folha.locator('.print-stat-box')
+    .filter({ has: leitor.frameLocator('iframe.ficha-leitura').locator('.print-stat-label', { hasText: new RegExp(`^${rotulo}$`) }) })
+    .locator('.print-stat-value');
+  await expect(stat('CA')).toHaveText(`${ca} Fera`);
+  await expect(stat('Iniciativa')).toHaveText(`${iniciativa} Fera`);
+  await expect(stat('Deslocamento')).toHaveText(new RegExp(`^${deslocamento} m.*Escalada.*Fera$`));
+  const forca = folha.locator('.print-attr-box', { hasText: 'Força' });
+  await expect(forca.locator('.print-attr-val')).toHaveText(/^17/);
+  await expect(forca.locator('.selo-fera')).toHaveText('Fera');
+  await expect(folha.locator('.print-defenses', { hasText: 'Venenoso' })).toHaveCount(0);
+  await expect(folha).toContainText('Sem efeito em Forma Selvagem');
   await expect(folha).not.toContainText('Fera não encontrada');
   await fechar(page, leitor);
 });
@@ -507,7 +521,7 @@ async function abrirComDefeito(browser, codigo, modulo, assinatura) {
 
 for (const [parte, modulo, assinatura] of [
   ['o cabeçalho', 'regras-compartilhar', 'export function fichaPublica(p) {'],
-  ['a folha de leitura', 'sheet/impressao', 'export async function gerarHtmlImpressao() {'],
+  ['a folha de leitura', 'sheet/impressao', 'export async function gerarHtmlImpressao({ paraLeitura = false } = {}) {'],
 ]) {
   test(`tela: falha ao montar ${parte} vira mensagem, sem salvar cópia`, async ({ browser }) => {
     const codigo = modulo === 'sheet/impressao' ? 'DEFEFQHAAAAA' : 'DEFECABECAAA';

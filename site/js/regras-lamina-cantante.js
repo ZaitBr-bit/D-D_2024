@@ -33,7 +33,7 @@ export function usosMaxCancao(p) {
 
 /** Usos ainda disponíveis. */
 export function usosRestantesCancao(p) {
-  return Math.max(0, usosMaxCancao(p) - estadoCancao(p).usos_gastos);
+  return Math.max(0, usosMaxCancao(p) - (p?.recursos?.mago?.subclasses?.lamina_cantante?.usos_gastos || 0));
 }
 
 /** Modificador de Inteligência em jogo, mínimo +1 (CA, concentração e dano). */

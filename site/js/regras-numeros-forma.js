@@ -76,6 +76,11 @@ export function periciaEmForma(p, bloco, nome, opcoes = {}) {
   };
 }
 
+/** Passiva em forma: 10 + a perícia em forma. `opcoes` leva a Fúria e a Força Primordial. */
+export function passivaEmForma(p, bloco, nome, opcoes = {}) {
+  return 10 + periciaEmForma(p, bloco, nome, opcoes).bonus;
+}
+
 /**
  * Salvaguarda em forma, proficiente se o personagem ou a Fera for; vale o maior entre a conta e o bloco.
  * @returns {{bonus: number, proficiente: boolean, doBloco: boolean}}

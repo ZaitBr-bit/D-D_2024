@@ -204,7 +204,6 @@ export const GATILHOS_SEM_COBERTURA = [
   'mago-subclasse-acao=terceiro_olho_usar',
   'monge-acao=gastar-ponto',
   'monge-acao=golpe-atordoante',
-  'monge-acao=metabolismo',
   'monge-subclasse-acao=integridade_usar',
   'monge-subclasse-acao=misericordia_final',
   'monge-subclasse-acao=palma_ativar',

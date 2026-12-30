@@ -163,7 +163,7 @@ test('Fera que não existe nos dados: a seção mostra as armas', async ({ conte
   semErros(erros);
 });
 
-test('somente leitura em forma: a seção mostra as armas', async ({ context }) => {
+test('somente leitura em forma: a seção mostra os ataques da Fera', async ({ context }) => {
   const { page, erros } = await ficha(context, druida('Urso Pardo'), 'forma-ataques-leitura');
   await expect(page.locator('#secao-ataques h3.card-title')).toHaveText('Ataques da Fera');
   await page.evaluate(async () => {
@@ -172,8 +172,7 @@ test('somente leitura em forma: a seção mostra as armas', async ({ context }) 
     estado.definirSomenteLeitura(true);
     tela.renderFichaCompleta();
   });
-  await expect(page.locator('#secao-ataques h3.card-title')).toHaveText('Ataques');
-  await expect(page.locator('#secao-ataques')).toContainText('Espada Curta');
-  await expect(page.locator('[data-ataque-fera]')).toHaveCount(0);
+  await expect(page.locator('#secao-ataques h3.card-title')).toHaveText('Ataques da Fera');
+  await expect(page.locator('#secao-ataques')).not.toContainText('Espada Curta');
   semErros(erros);
 });

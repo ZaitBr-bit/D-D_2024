@@ -175,3 +175,44 @@ test('abrir a ficha sem alcançar a nuvem avisa falta de conexão, não saída d
   await expect(direta.locator('#mesa-ficha-aviso')).not.toContainText('saiu da mesa');
   await context.close();
 });
+
+/** Forma Selvagem salva: a forma dada, ou fora da forma com `null`. */
+const druidaEm = (forma) => ({ druida: {
+  forma_selvagem_ativa: !!forma,
+  forma_selvagem_atual: forma ? { forma, horas: 3, pv_temporarios: 18 } : null,
+} });
+
+test('quadro Agora acompanha a forma ao vivo sem perder a rolagem', async ({ browser }) => {
+  const pid = 'ler-forma';
+  const { mestre, jogador, cid, erros } = await montarMesa(browser, 'f', pid);
+  await alterarFicha(jogador, pid, {
+    nome: 'Brisa', classe: 'Druida', subclasse: 'Círculo da Lua', nivel: 6, imagem: '', magias_preparadas: [],
+    classes: [{ classe: 'Druida', subclasse: 'Círculo da Lua', nivel: 6, ordem: 0 }], schema_versao: 2,
+  });
+  await verFicha(mestre, cid, pid);
+  const ficha = mestre.frameLocator('iframe.ficha-leitura');
+  const quadro = ficha.locator('.quadro-agora');
+  await expect(quadro.locator('.agora-usos')).toContainText('Forma Selvagem');
+  await expect(quadro.locator('.agora-forma')).toHaveCount(0);
+
+  const rolagem = () => ficha.locator('body').evaluate((el) => el.ownerDocument.scrollingElement.scrollTop);
+  await ficha.locator('body').evaluate((el) => { el.ownerDocument.scrollingElement.scrollTop = 300; });
+  expect(await rolagem()).toBe(300);
+
+  for (const forma of ['Urso Pardo', 'Lobo', null]) {
+    await alterarFicha(jogador, pid, { recursos: druidaEm(forma) });
+    if (forma) {
+      await expect(quadro.locator('.agora-forma')).toContainText(`Forma Selvagem: ${forma}`);
+      await expect(quadro.locator('.agora-ataques')).toContainText('Mordida');
+      await expect(quadro.locator('.agora-numeros')).toContainText('Fera');
+    } else {
+      await expect(quadro.locator('.agora-forma')).toHaveCount(0);
+      await expect(quadro.locator('.agora-numeros')).not.toContainText('Fera');
+    }
+    expect(await rolagem()).toBe(300);
+  }
+
+  expect(erros, erros.join('; ')).toEqual([]);
+  await mestre.context().close();
+  await jogador.context().close();
+});

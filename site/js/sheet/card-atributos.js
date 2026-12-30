@@ -76,14 +76,22 @@ function selosDaSalvaguarda(key, nome) {
   return selos;
 }
 
-/** Linha da salvaguarda dentro da caixa do atributo. */
-function linhaSalvaguarda(key, nome, forma) {
+/** Bônus, proficiência e selo "Fera" de uma salvaguarda, na forma ou fora dela. */
+export function dadosDaSalvaguarda(key, forma = formaEmJogo()) {
+  const nome = ATRIBUTOS_NOMES[key];
+  const propria = ehProficienteEmSalvaguarda(char, nome);
   const emForma = forma && salvaguardaEmForma(char, forma.bloco, key);
-  const proficiente = emForma ? emForma.proficiente : ehProficienteEmSalvaguarda(char, nome);
+  const proficiente = emForma ? emForma.proficiente : propria;
   const bonus = emForma ? emForma.bonus : calcSalvaguarda(char, key);
-  const selo = emForma && veioDaFera(key, emForma, ehProficienteEmSalvaguarda(char, nome))
+  const selo = emForma && veioDaFera(key, emForma, propria)
     ? seloFera(`Salvaguarda de ${nome} em forma (${forma.criatura.nome}): ${emForma.doBloco ? 'valor do bloco da Fera' : 'atributo da forma e os seus bônus'}. Total ${fmtMod(bonus)}.`)
     : '';
+  return { nome, bonus, proficiente, selo };
+}
+
+/** Linha da salvaguarda dentro da caixa do atributo. */
+function linhaSalvaguarda(key, nome, forma) {
+  const { bonus, proficiente, selo } = dadosDaSalvaguarda(key, forma);
   const marca = proficiente
     ? '<div class="pericia-prof ativo" role="img" aria-label="proficiente" title="proficiente"></div>'
     : '<div class="pericia-prof"></div>';
@@ -97,21 +105,27 @@ function linhaSalvaguarda(key, nome, forma) {
     </div>`;
 }
 
+/** Valor, item que o define e selo "Fera" de um atributo, na forma ou fora dela. */
+export function dadosDoAtributo(key, forma = formaEmJogo()) {
+  const p = forma?.p ?? char;
+  const val = atributoEfetivo(p, key);
+  const porItem = atributoDefinidoPorItem(p, key);
+  // Atributo físico em forma é o da Fera.
+  const substituido = !!forma && ['forca', 'destreza', 'constituicao'].includes(key);
+  const selo = substituido && !porItem
+    ? seloFera(`${ATRIBUTOS_NOMES[key]} de ${forma.criatura.nome}: ${val}. A sua é ${atributoEfetivo(char, key)}.`)
+    : '';
+  return { p, val, porItem, substituido, selo };
+}
+
 /** Caixa de um atributo: nome, modificador, valor, marcas e salvaguarda. */
 function caixaAtributo(key, forma) {
   const nome = ATRIBUTOS_NOMES[key];
-  const p = forma?.p ?? char;
-  const val = atributoEfetivo(p, key);
   // Marca o valor-base quando um item sintonizado define o atributo.
-  const porItem = atributoDefinidoPorItem(p, key);
+  const { p, val, porItem, substituido, selo } = dadosDoAtributo(key, forma);
   const textosItem = porItem ? textosAtributoPorItem(porItem) : null;
   const marcaItem = porItem
     ? `<div class="atributo-por-item" data-atributo-item="${key}" title="${escHtml(textosItem.titulo)}" style="font-size:0.6rem;color:var(--text-muted)">${escHtml(textosItem.rotulo)}</div>`
-    : '';
-  // Atributo físico em forma é o da Fera: sem as marcas de edição e ajuste do valor do druida.
-  const substituido = !!forma && ['forca', 'destreza', 'constituicao'].includes(key);
-  const selo = substituido && !porItem
-    ? seloFera(`${nome} de ${forma.criatura.nome}: ${val}. A sua é ${atributoEfetivo(char, key)}.`)
     : '';
   const isPrimario = classesDe(char).some(c => CLASSES_INFO[c.classe]?.atributo_primario?.includes(nome));
   // O selo 🔮 vale para o atributo de conjuração de qualquer classe do personagem (livro:2075).

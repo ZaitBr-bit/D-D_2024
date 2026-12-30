@@ -310,7 +310,7 @@ async function _renderSomenteLeitura(container, personagem) {
     if (!await _carregarDadosDaFicha(superada) || !await _migrarFichaAberta(superada)) return;
     await carregarDadosEquipSheet().catch(() => {});
     if (superada()) return;
-    const html = await gerarHtmlImpressao();
+    const html = await gerarHtmlImpressao({ paraLeitura: true });
     if (superada()) return;
     _mostrarNaMoldura(container, _sanearFolha(html));
   } catch (err) {

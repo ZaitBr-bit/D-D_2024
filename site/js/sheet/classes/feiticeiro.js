@@ -107,4 +107,11 @@ export function recuperarPontosFeiticaria(qtd) {
   if (!estado || qtd <= 0) return false;
   char.recursos.feiticeiro.pontos_feiticaria_gastos = Math.max(0, char.recursos.feiticeiro.pontos_feiticaria_gastos - qtd);
   return true;
+}
+
+/** Usos de Restaurar Equilíbrio (mod. de Carisma) a partir do estado do Feiticeiro. */
+export function usosRestaurarEquilibrio(estado) {
+  const max = estado.modCar;
+  const gastos = estado.subclasses.mecanica.restaurar_equilibrio_usos_gastos || 0;
+  return { max, disponiveis: Math.max(0, max - gastos) };
 }

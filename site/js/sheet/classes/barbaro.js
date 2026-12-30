@@ -298,4 +298,10 @@ export function setupEventosSubclasseBarbaro() {
       }
     });
   });
+}
+
+/** Reserva de d12 do Campeão dos Deuses (Trilha do Fanático) pelo nível de Bárbaro, sem gravar. */
+export function usosCampeaoDeuses(nivel) {
+  const max = nivel >= 17 ? 7 : nivel >= 12 ? 6 : nivel >= 6 ? 5 : 4;
+  return { max, disponiveis: Math.max(0, max - (char.recursos?.campeao_deuses_gastos || 0)) };
 }

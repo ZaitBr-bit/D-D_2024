@@ -65,15 +65,18 @@ function linhaDaPericia({ nome, atributo }, forma, opcoes) {
   return { nome, atributo, bonus: emForma.bonus, proficiente: emForma.proficiente, selo };
 }
 
-/** Perícias na ordem escolhida; o bônus é calculado uma vez e serve à ordem e à exibição. */
-function listaPericias() {
+/** Bônus das perícias na ordem padrão, com a Fúria e a forma ativas. */
+export function linhasDePericias(forma = formaEmJogo()) {
   const opcoes = { emFuria: !!getEstadoFuria()?.ativa, forcaPrimordialAtiva: forcaPrimordialAtiva() };
-  const forma = formaEmJogo();
-  const lista = ORDEM_PERICIAS_PADRAO.map(nome => {
+  return ORDEM_PERICIAS_PADRAO.map(nome => {
     const p = PERICIAS.find(x => x.nome === nome);
     return p ? linhaDaPericia(p, forma, opcoes) : null;
   }).filter(Boolean);
-  return ordenarPericias(lista, char.ordem_pericias).map(itemPericia).join('');
+}
+
+/** Perícias na ordem escolhida; o bônus é calculado uma vez e serve à ordem e à exibição. */
+function listaPericias() {
+  return ordenarPericias(linhasDePericias(), char.ordem_pericias).map(itemPericia).join('');
 }
 
 /** Card recolhível de Perícias, que nasce aberto. */

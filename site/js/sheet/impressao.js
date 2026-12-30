@@ -5,25 +5,30 @@
 import { atributoEfetivo } from '../regras-atributos.js';
 import { comQuadrados, textoComQuadrados, deslocamentoComQuadrados } from '../regras-distancia.js';
 import { textoCADaArmadura } from '../regras-ataque.js';
-import { ATRIBUTOS_KEYS, ATRIBUTOS_NOMES, PERICIAS } from '../dados-classes.js';
+import { ATRIBUTOS_KEYS, ATRIBUTOS_NOMES } from '../dados-classes.js';
+import { ORDEM_PERICIAS_PADRAO } from '../regras-ordem-pericias.js';
 import { getMagiasPorCirculo } from '../db.js';
 import { formatarCarteira, totalEmCobre } from '../moedas.js';
 import { selosDeEfeitos } from '../itens-magicos-catalogo.js';
 import { efeitosDaArma, itemAtivo } from '../regras-itens-magicos.js';
 import { magiasDeItens, rotuloConjuracao, rotuloCusto } from '../regras-magias-itens.js';
+import { tamanhoDaForma } from '../regras-familiar.js';
 import { rotuloRecursosImpressao } from '../regras-recursos-itens.js';
-import { bonusProficiencia, calcAtaqueMagia, calcCDMagia, calcBonusPericia, calcCA, calcIntuicaoPassiva, calcInvestigacaoPassiva, calcMod, calcPercepcaoPassiva, calcSalvaguarda, conjuracoesPorClasse, escHtml, fmtMod, getDeslocamento, getTamanho, mdParaHtml, blocosCirculoMagiaHtml, semAcento, toast } from '../utils.js';
+import { bonusProficiencia, calcAtaqueMagia, calcCDMagia, calcBonusPericia, calcIntuicaoPassiva, calcInvestigacaoPassiva, calcMod, calcPercepcaoPassiva, conjuracoesPorClasse, escHtml, fmtMod, getTamanho, mdParaHtml, blocosCirculoMagiaHtml, semAcento, toast } from '../utils.js';
 import { SUBTRACOS_ESPECIE, gerarTracoSinteticoEspecie } from './caracteristicas.js';
 import { extrairOpcoesInvocacoesBruxo, getEstadoRecursosBruxo } from './classes/bruxo.js';
-import { forcaPrimordialAtiva, getAtaquesPorAcao, getDeslocamentoFinal, getModIniciativa, textoDadosExtrasIniciativa } from './combate.js';
-import { visaoNoEscuroDaEspecie } from './condicoes.js';
+import { dadosDaSalvaguarda, dadosDoAtributo } from './card-atributos.js';
+import { linhasDePericias } from './card-pericias.js';
+import { getAtaquesPorAcao, textoDadosExtrasIniciativa } from './combate.js';
+import { listaDeSentidos, visaoNoEscuroDaEspecie } from './condicoes.js';
 import { defesasDeItens, ROTULO_SENTIDO, sentidosDeItens } from '../regras-passivos-itens.js';
 import { contextosDeClasse } from './contexto-classe.js';
-import { char, especiesCache, indiceMagiasCache, passivosTalentosCache, seloPrerequisitoDispensado, talentosCache } from './estado.js';
+import { char, especiesCache, indiceMagiasCache, seloPrerequisitoDispensado, talentosCache } from './estado.js';
+import { formaEmJogo, numerosDeCombate } from './forma-numeros.js';
+import { linhasDeDefesas, marcaFera, renderQuadroAgora } from './quadro-agora.js';
 import { conjuraPorAlgumaClasse } from '../regras-multiclasse-conjuracao.js';
 import { armadurasDoPersonagem, armasDoPersonagem } from '../regras-multiclasse-proficiencias.js';
 import { classesDe, reservasDadosVida, temClasse } from '../regras-multiclasse.js';
-import { ehProficienteEmSalvaguarda } from '../regras-salvaguardas.js';
 // fundirPreparadasComPersonalizadas (issues #49/#50/#54): a MESMA fusao que
 // a secao Magias da ficha usa. Esta folha tinha uma copia propria que
 // empurrava toda personalizada de circulo como "sempre preparada" e nao
@@ -224,10 +229,10 @@ function _nomeItemImpressao(item) {
  * Sem botões. Vazio quando nenhum item ativo tem magias.
  * @returns {string} HTML da seção.
  */
-function _htmlMagiasDeItensImpressao() {
+function _htmlMagiasDeItensImpressao(pEmJogo) {
   const linhas = magiasDeItens(char).filter(l => itemAtivo(l.item));
   if (!linhas.length) return '';
-  const conj = { cd: calcCDMagia(char), ataque: calcAtaqueMagia(char) };
+  const conj = { cd: calcCDMagia(pEmJogo), ataque: calcAtaqueMagia(pEmJogo) };
   return `<div class="print-section"><div class="print-section-title">Magias de Itens</div>
     ${linhas.map(({ item, magia }) => {
     const rc = rotuloConjuracao(magia, conj);
@@ -374,20 +379,86 @@ function htmlMagiaPersonalizadaImpressao(registro) {
     </div>`;
 }
 
+/** Seção Defesas da folha de leitura, com as fontes do card Defesas; vazia sem defesa. */
+function _htmlDefesasLeitura() {
+  const linhas = linhasDeDefesas();
+  if (!linhas.length) return '';
+  return `<div class="print-section"><div class="print-section-title">Defesas</div><div class="print-defenses">${
+    linhas.map(([rotulo, partes]) => `<div><strong>${rotulo}:</strong> ${partes.join(', ')}</div>`).join('')
+  }</div></div>`;
+}
+
+/** Seção Sentidos Passivos do papel: sem Fúria nem forma. */
+function _htmlSentidosPapel() {
+  const percepcao = calcPercepcaoPassiva(char);
+  const intuicao = calcIntuicaoPassiva(char);
+  const investigacao = calcInvestigacaoPassiva(char);
+  const baseVE = visaoNoEscuroDaEspecie(char, especiesCache);
+  const sentidosItem = sentidosDeItens(char, baseVE);
+  const veItem = sentidosItem.find(x => x.sentido === 'visao_no_escuro');
+  const visaoEscuro = veItem ? `${veItem.metros} m` : (baseVE > 0 ? `${baseVE} m` : '');
+  const sentidosItemExtras = sentidosItem.filter(x => x.sentido !== 'visao_no_escuro');
+  return `
+    <div class="print-section">
+      <div class="print-section-title">Sentidos Passivos</div>
+      <div class="print-senses-grid">
+        <div class="print-sense-item"><div class="print-sense-value">${percepcao}</div><div class="print-sense-label">Percepção</div></div>
+        <div class="print-sense-item"><div class="print-sense-value">${intuicao}</div><div class="print-sense-label">Intuição</div></div>
+        <div class="print-sense-item"><div class="print-sense-value">${investigacao}</div><div class="print-sense-label">Investigação</div></div>
+        ${visaoEscuro ? `<div class="print-sense-item"><div class="print-sense-value">${comQuadrados(visaoEscuro)}</div><div class="print-sense-label">Visão no Escuro</div></div>` : ''}
+        ${sentidosItemExtras.map(x => `<div class="print-sense-item"><div class="print-sense-value">${comQuadrados(`${escHtml(String(x.metros))} m`)}</div><div class="print-sense-label">${ROTULO_SENTIDO[x.sentido]}</div></div>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+/** Seção Sentidos Passivos da folha de leitura, com os mesmos valores da ficha. */
+function _htmlSentidosLeitura() {
+  return `
+    <div class="print-section">
+      <div class="print-section-title">Sentidos Passivos</div>
+      <div class="print-senses-grid">
+        ${listaDeSentidos().map(({ rotulo, valor, origem }) =>
+          `<div class="print-sense-item"${origem ? ` title="${escHtml(origem)}"` : ''}><div class="print-sense-value">${escHtml(valor)}</div><div class="print-sense-label">${rotulo}</div></div>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+/** Seção Defesas do papel: só as fixas e as de itens; vazia sem defesa. */
+function _htmlDefesasPapel() {
+  const dItens = defesasDeItens(char);
+  const resistencias = [...(char.resistencias || [])];
+  const vulnerabilidades = char.vulnerabilidades || [];
+  const imunidades = char.imunidades || [];
+  // Defesas de itens mágicos ativos (4C): sem repetir tipo já listado.
+  const resistenciasItem = dItens.resistencias.filter(r => !resistencias.includes(r.tipo));
+  const imunidadesItem = dItens.imunidades.filter(i => !imunidades.includes(i.tipo));
+  if (resistencias.length > 0 || vulnerabilidades.length > 0 || imunidades.length > 0 || resistenciasItem.length > 0 || imunidadesItem.length > 0) {
+    let html = `<div class="print-section"><div class="print-section-title">Defesas</div><div class="print-defenses">`;
+    if (resistencias.length > 0 || resistenciasItem.length > 0) html += `<div><strong>Resistencias:</strong> ${[...resistencias.map(escHtml), ...resistenciasItem.map(r => `${escHtml(r.tipo)} (Item)`)].join(', ')}</div>`;
+    if (vulnerabilidades.length > 0) html += `<div><strong>Vulnerabilidades:</strong> ${escHtml(vulnerabilidades.join(', '))}</div>`;
+    if (imunidades.length > 0 || imunidadesItem.length > 0) html += `<div><strong>Imunidades:</strong> ${[...imunidades.map(escHtml), ...imunidadesItem.map(i => `${escHtml(i.tipo)} (Item)`)].join(', ')}</div>`;
+    return `${html}</div></div>`;
+  }
+  return '';
+}
+
 /**
  * Gera o HTML completo de impressao da ficha.
+ * @param {{paraLeitura?: boolean}} [opcoes] Na leitura valem a Forma Selvagem, a Fúria e os efeitos ativos.
  */
-export async function gerarHtmlImpressao() {
+export async function gerarHtmlImpressao({ paraLeitura = false } = {}) {
+  const forma = paraLeitura ? formaEmJogo() : null;
+  const pEmJogo = forma?.p ?? char;
   const prof = bonusProficiencia(char.nivel);
-  const ca = calcCA(char, passivosTalentosCache);
-  const iniciativa = getModIniciativa();
+  const { ca, iniciativa, deslocamento: _deslocamento } = numerosDeCombate(forma);
   const ataquesPorAcao = getAtaquesPorAcao();
 
   // Dados da especie
   const _espData = especiesCache?.especies?.find(e => e.nome === char.especie);
-  const _deslocamentoBase = _espData ? getDeslocamento(_espData.texto_completo) : '9 metros';
-  const _deslocamento = getDeslocamentoFinal(_deslocamentoBase);
-  const _tamanho = char.tamanho || (_espData ? getTamanho(_espData.texto_completo) : 'Medio');
+  const _tamanhoForma = forma ? tamanhoDaForma(forma.criatura) : '';
+  const _tamanho = _tamanhoForma || char.tamanho || (_espData ? getTamanho(_espData.texto_completo) : 'Medio');
 
   // Pre-carregar descricoes de magias
   const cacheMagias = await carregarDescricoesMagias();
@@ -428,7 +499,7 @@ export async function gerarHtmlImpressao() {
           ${char.alinhamento ? ` | ${escHtml(char.alinhamento)}` : ''}
         </div>
         <div class="print-char-sub">
-          Tamanho: ${escHtml(_tamanho)}${(char.idiomas?.length) ? ' | Idiomas: ' + char.idiomas.map(escHtml).join(', ') : ''}
+          Tamanho: ${escHtml(_tamanho)}${_tamanhoForma ? marcaFera(`Tamanho de ${forma.criatura.nome}.`) : ''}${(char.idiomas?.length) ? ' | Idiomas: ' + char.idiomas.map(escHtml).join(', ') : ''}
         </div>
       </div>
     </div>
@@ -443,7 +514,7 @@ export async function gerarHtmlImpressao() {
       </div>
       <div class="print-hp-item">
         <div class="print-hp-label">PV Max</div>
-        <div class="print-hp-value">${char.pv_max ?? 0}</div>
+        <div class="print-hp-value">${char.pv_max_override || char.pv_max || 0}</div>
       </div>
       <div class="print-hp-item">
         <div class="print-hp-label">PV Temporario</div>
@@ -473,10 +544,11 @@ export async function gerarHtmlImpressao() {
   `;
 
   // --- Stats de combate ---
+  const marcaCombate = forma ? marcaFera(`Número em forma (${forma.criatura.nome}).`) : '';
   let statsHtml = `
-    <div class="print-stat-box"><div class="print-stat-label">CA</div><div class="print-stat-value">${ca}</div></div>
-    <div class="print-stat-box"><div class="print-stat-label">Iniciativa</div><div class="print-stat-value">${fmtMod(iniciativa.valor)}${escHtml(textoDadosExtrasIniciativa(iniciativa))}</div></div>
-    <div class="print-stat-box"><div class="print-stat-label">Deslocamento</div><div class="print-stat-value">${deslocamentoComQuadrados(_deslocamento)}</div></div>
+    <div class="print-stat-box"><div class="print-stat-label">CA</div><div class="print-stat-value">${ca}${marcaCombate}</div></div>
+    <div class="print-stat-box"><div class="print-stat-label">Iniciativa</div><div class="print-stat-value">${fmtMod(iniciativa.valor)}${escHtml(textoDadosExtrasIniciativa(iniciativa))}${marcaCombate}</div></div>
+    <div class="print-stat-box"><div class="print-stat-label">Deslocamento</div><div class="print-stat-value">${deslocamentoComQuadrados(_deslocamento)}${marcaCombate}</div></div>
     <div class="print-stat-box"><div class="print-stat-label">Ataques</div><div class="print-stat-value">${ataquesPorAcao}</div></div>
     <div class="print-stat-box"><div class="print-stat-label">Proficiência</div><div class="print-stat-value">+${prof}</div></div>
   `;
@@ -487,7 +559,7 @@ export async function gerarHtmlImpressao() {
   // classe conjuradora só, o HTML é o mesmo de antes -- o nome da classe
   // entra no rótulo apenas quando há mais de uma.
   {
-    const conjuracoes = conjuracoesPorClasse(char);
+    const conjuracoes = conjuracoesPorClasse(pEmJogo);
     const sufixo = conjuracoes.length > 1;
     for (const c of conjuracoes) {
       const rotulo = sufixo ? ` (${escHtml(c.classe)})` : '';
@@ -542,13 +614,15 @@ export async function gerarHtmlImpressao() {
       <div class="print-attr-grid">
         ${ATRIBUTOS_KEYS.map(key => {
           const nome = ATRIBUTOS_NOMES[key];
-          const val = atributoEfetivo(char, key);
+          const { val, selo } = dadosDoAtributo(key, forma);
           const mod = calcMod(val);
+          const marca = selo
+            ? marcaFera(`${nome} de ${forma.criatura.nome}: ${val}. A sua é ${atributoEfetivo(char, key)}.`) : '';
           return `
             <div class="print-attr-box">
               <div class="print-attr-name">${nome}</div>
               <div class="print-attr-mod">${fmtMod(mod)}</div>
-              <div class="print-attr-val">${val}</div>
+              <div class="print-attr-val">${val}${marca}</div>
             </div>`;
         }).join('')}
       </div>
@@ -562,57 +636,24 @@ export async function gerarHtmlImpressao() {
       <div class="print-saves-grid">
         ${ATRIBUTOS_KEYS.map(key => {
           const nome = ATRIBUTOS_NOMES[key];
-          // Mesma fonte única da ficha (sheet/ficha.js).
-          const proficiente = ehProficienteEmSalvaguarda(char, nome);
-          const bonus = calcSalvaguarda(char, key);
+          // Mesma fonte única da ficha (sheet/card-atributos.js).
+          const { proficiente, bonus, selo } = dadosDaSalvaguarda(key, forma);
+          const marca = selo
+            ? marcaFera(`Salvaguarda de ${nome} em forma (${forma.criatura.nome}).`) : '';
           return `
             <div class="print-save-item">
               <div class="print-save-prof ${proficiente ? 'ativo' : ''}"></div>
               <span class="print-save-bonus">${fmtMod(bonus)}</span>
-              <span>${nome}</span>
+              <span>${nome}</span>${marca}
             </div>`;
         }).join('')}
       </div>
     </div>
   `;
 
-  // --- Sentidos passivos ---
-  const percepcao = calcPercepcaoPassiva(char);
-  const intuicao = calcIntuicaoPassiva(char);
-  const investigacao = calcInvestigacaoPassiva(char);
-  const baseVE = visaoNoEscuroDaEspecie(char, especiesCache);
-  const sentidosItem = sentidosDeItens(char, baseVE);
-  const veItem = sentidosItem.find(x => x.sentido === 'visao_no_escuro');
-  const visaoEscuro = veItem ? `${veItem.metros} m` : (baseVE > 0 ? `${baseVE} m` : '');
-  const sentidosItemExtras = sentidosItem.filter(x => x.sentido !== 'visao_no_escuro');
-  pag1 += `
-    <div class="print-section">
-      <div class="print-section-title">Sentidos Passivos</div>
-      <div class="print-senses-grid">
-        <div class="print-sense-item"><div class="print-sense-value">${percepcao}</div><div class="print-sense-label">Percepção</div></div>
-        <div class="print-sense-item"><div class="print-sense-value">${intuicao}</div><div class="print-sense-label">Intuição</div></div>
-        <div class="print-sense-item"><div class="print-sense-value">${investigacao}</div><div class="print-sense-label">Investigação</div></div>
-        ${visaoEscuro ? `<div class="print-sense-item"><div class="print-sense-value">${comQuadrados(visaoEscuro)}</div><div class="print-sense-label">Visão no Escuro</div></div>` : ''}
-        ${sentidosItemExtras.map(x => `<div class="print-sense-item"><div class="print-sense-value">${comQuadrados(`${escHtml(String(x.metros))} m`)}</div><div class="print-sense-label">${ROTULO_SENTIDO[x.sentido]}</div></div>`).join('')}
-      </div>
-    </div>
-  `;
-
-  // --- Defesas ---
-  const dItens = defesasDeItens(char);
-  const resistencias = [...(char.resistencias || [])];
-  const vulnerabilidades = char.vulnerabilidades || [];
-  const imunidades = char.imunidades || [];
-  // Defesas de itens mágicos ativos (4C): sem repetir tipo já listado.
-  const resistenciasItem = dItens.resistencias.filter(r => !resistencias.includes(r.tipo));
-  const imunidadesItem = dItens.imunidades.filter(i => !imunidades.includes(i.tipo));
-  if (resistencias.length > 0 || vulnerabilidades.length > 0 || imunidades.length > 0 || resistenciasItem.length > 0 || imunidadesItem.length > 0) {
-    pag1 += `<div class="print-section"><div class="print-section-title">Defesas</div><div class="print-defenses">`;
-    if (resistencias.length > 0 || resistenciasItem.length > 0) pag1 += `<div><strong>Resistencias:</strong> ${[...resistencias.map(escHtml), ...resistenciasItem.map(r => `${escHtml(r.tipo)} (Item)`)].join(', ')}</div>`;
-    if (vulnerabilidades.length > 0) pag1 += `<div><strong>Vulnerabilidades:</strong> ${escHtml(vulnerabilidades.join(', '))}</div>`;
-    if (imunidades.length > 0 || imunidadesItem.length > 0) pag1 += `<div><strong>Imunidades:</strong> ${[...imunidades.map(escHtml), ...imunidadesItem.map(i => `${escHtml(i.tipo)} (Item)`)].join(', ')}</div>`;
-    pag1 += `</div></div>`;
-  }
+  // --- Sentidos passivos e Defesas ---
+  pag1 += paraLeitura ? _htmlSentidosLeitura() : _htmlSentidosPapel();
+  pag1 += paraLeitura ? _htmlDefesasLeitura() : _htmlDefesasPapel();
 
   // --- Pericias ---
   const ordemAtributos = ['Forca', 'Destreza', 'Constituicao', 'Inteligencia', 'Sabedoria', 'Carisma'];
@@ -620,15 +661,16 @@ export async function gerarHtmlImpressao() {
     <div class="print-section">
       <div class="print-section-title">Perícias</div>
       <div class="print-skills-grid">
-        ${['Percepção','Intuição','Investigação','Religião','História','Prestidigitação','Furtividade','Persuasão','Atletismo','Medicina','Acrobacia','Enganação','Arcanismo','Sobrevivência','Natureza','Atuação','Intimidação','Lidar com Animais'].map(nome => {
-          const p = PERICIAS.find(x => x.nome === nome);
-          if (!p) return '';
-          const proficiente = (char.pericias_proficientes || []).includes(p.nome);
+        ${(paraLeitura ? linhasDePericias(forma) : ORDEM_PERICIAS_PADRAO.map(nome => ({
+          nome,
+          proficiente: (char.pericias_proficientes || []).includes(nome),
+          // O papel não aplica Fúria nem forma.
+          bonus: calcBonusPericia(char, nome, { emFuria: false, forcaPrimordialAtiva: false }),
+          selo: '',
+        }))).map(p => {
+          const { proficiente, bonus } = p;
           const expertise = (char.pericias_expertise || []).includes(p.nome);
-          const bonus = calcBonusPericia(char, p.nome, {
-            emFuria: false,
-            forcaPrimordialAtiva: false
-          });
+          const marca = p.selo ? marcaFera(`${p.nome} em forma (${forma.criatura.nome}).`) : '';
           let profClass = '';
           if (expertise) profClass = 'expertise';
           else if (proficiente) profClass = 'ativo';
@@ -636,7 +678,7 @@ export async function gerarHtmlImpressao() {
             <div class="print-skill-item">
               <div class="print-skill-prof ${profClass}"></div>
               <span class="print-skill-bonus">${fmtMod(bonus)}</span>
-              <span class="print-skill-name">${p.nome}</span>
+              <span class="print-skill-name">${p.nome}</span>${marca}
             </div>`;
         }).join('')}
       </div>
@@ -774,7 +816,8 @@ export async function gerarHtmlImpressao() {
     });
 
     if (tracosMostrar.length > 0) {
-      pag2 += `<div class="print-section"><div class="print-section-title">Traços de Espécie &mdash; ${escHtml(char.especie)}</div><div class="print-multi-col">`;
+      const semEfeito = forma ? ' <span class="tracos-sem-efeito">Sem efeito em Forma Selvagem</span>' : '';
+      pag2 += `<div class="print-section"><div class="print-section-title">Traços de Espécie &mdash; ${escHtml(char.especie)}${semEfeito}</div><div class="print-multi-col">`;
       tracosMostrar.forEach(t => {
         pag2 += `
           <div class="print-feature">
@@ -810,20 +853,6 @@ export async function gerarHtmlImpressao() {
         pagMagias += `<div style="text-align:center"><div style="font-weight:700;font-size:10pt">${r.disponiveis}/${r.total}</div><div style="font-size:6.5pt;color:#666">${r.circulo}º Círculo${rotuloFonte}</div></div>`;
       });
       pagMagias += `</div></div>`;
-    }
-
-    // Bruxo: slots de pacto
-    // temClasse, nao o espelho `char.classe`: ele vale a classe INICIAL,
-    // entao um Mago 5/Bruxo 3 perdia este bloco da folha inteira.
-    if (temClasse(char, 'Bruxo')) {
-      const estadoBruxo = getEstadoRecursosBruxo();
-      if (estadoBruxo) {
-        const slotsBruxo = estadoBruxo.slotsTotal || 0;
-        const usadosBruxo = char.bruxo_slots_usados || 0;
-        const restBruxo = slotsBruxo - usadosBruxo;
-        const circBruxo = estadoBruxo.slotsCirculo || 1;
-        pagMagias += `<div style="font-size:8pt;margin-bottom:2mm"><strong>Espaços de Pacto:</strong> ${restBruxo}/${slotsBruxo} (${circBruxo}º Círculo)</div>`;
-      }
     }
 
     // Truques - usar layout em colunas para melhor aproveitamento
@@ -921,7 +950,7 @@ export async function gerarHtmlImpressao() {
   }
 
   // Magias conjuradas por itens ativos: valem para qualquer personagem, conjurador ou não.
-  pagMagias += _htmlMagiasDeItensImpressao();
+  pagMagias += _htmlMagiasDeItensImpressao(pEmJogo);
 
   // ===================== ULTIMAS PAGINAS (Inventario + Detalhes) =====================
   let pagFinal = '';
@@ -973,8 +1002,9 @@ export async function gerarHtmlImpressao() {
   }
 
   // ===================== MONTAR PAGINAS =====================
-  // Pagina 1 sempre sozinha
-  let html = `<div class="print-page">${pag1}</div>`;
+  // Pagina 1 sempre sozinha; na leitura, o quadro "Agora" vem antes dela.
+  let html = paraLeitura ? await renderQuadroAgora() : '';
+  html += `<div class="print-page">${pag1}</div>`;
 
   // Magias vem antes de talentos/caracteristicas para referencia rapida
   if (pagMagias) {

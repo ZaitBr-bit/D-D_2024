@@ -22,6 +22,8 @@ test('abrir a ficha mantém o atualizado_em; editar de verdade muda', async ({ c
   const semeado = (await personagemSalvo(page)).atualizado_em;
   await page.waitForTimeout(20);
   await page.goto(`${NOVO}#ficha/regras-issue-122-a`, { waitUntil: 'domcontentloaded' });
+  // Antes do primeiro desenho a ficha ainda está abrindo, e uma edição não carimba.
+  await page.waitForSelector('#card-identidade', { state: 'attached', timeout: 20_000 });
   await assentar(page).catch(() => {});
   // A abertura roda as migracoes e grava: o carimbo semeado tem de sobreviver.
   const b = (await personagemSalvo(page)).atualizado_em;

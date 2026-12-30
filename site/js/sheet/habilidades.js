@@ -12,7 +12,7 @@ import { comQuadrados } from '../regras-distancia.js';
 import { abrirModal, bonusProficiencia, calcMod, coletarCAsAlternativas, detectarRecarga, ehHabilidadeAtiva, equipamentoDeCA, escHtml, escolherCAAlternativa, fmtMod, getDeslocamento, mdParaHtml, semAcento, toast } from '../utils.js';
 import { featureConcedeUsoGratisSemEspaco, obterMagiasAutomaticasDoPersonagem, obterTodasMagiasSemprePreparadas, trocarTerrenoCirculoTerra } from '../levelup.js';
 import { contagemUsosGratisDaFeature, featureTemUsoGratisPorRecursoDedicado } from '../regras-usos-gratis-magia.js';
-import { _abrirEscolhaAnimalFuria, getEstadoFuria } from './classes/barbaro.js';
+import { _abrirEscolhaAnimalFuria, getEstadoFuria, usosCampeaoDeuses } from './classes/barbaro.js';
 import { getEstadoInspiracaoBardo } from './classes/bardo.js';
 import { abrirSelecaoFamiliar, interceptarConvocarFamiliar, registrarFamiliarPendente } from './familiar.js';
 import { aplicarResilienciaSepulcral } from './necromante.js';
@@ -22,15 +22,15 @@ import { dispensarFamiliar } from '../regras-familiar.js';
 import { abrirModalArmaPacto, abrirModalPactoDoTomo, encerrarVinculoArmaPacto, abrirModalProtetores, abrirModalRecursosBruxo, alternarDisparoProtetores, conjurarPorInvocacao, getEstadoRecursosBruxo, recuperarEspacosMagiaBruxo, usarPunicaoMistica, usarSorvedouroVida } from './classes/bruxo.js';
 import { getEstadoRecursosClerigo, getEstadoSubclassesClerigo, getProgressaoClerigo } from './classes/clerigo.js';
 import { consumirUsoFormaSelvagem, getEstadoRecursosDruida } from './classes/druida.js';
-import { gastarPontosFeiticaria, getEstadoRecursosFeiticeiro, recuperarPontosFeiticaria } from './classes/feiticeiro.js';
+import { gastarPontosFeiticaria, getEstadoRecursosFeiticeiro, recuperarPontosFeiticaria, usosRestaurarEquilibrio } from './classes/feiticeiro.js';
 import { getEstadoRecursosGuardiao } from './classes/guardiao.js';
 import { getEstadoRecursosGuerreiro } from './classes/guerreiro.js';
 import { getEstadoRecursosLadino } from './classes/ladino.js';
-import { getEstadoRecursosMago } from './classes/mago.js';
+import { dadosDeProdigio, getEstadoRecursosMago, usosAssinatura } from './classes/mago.js';
 import { abrirEscolhaMagiasFixasMago, mostrarTrocaMagiaConhecida } from './grimorio.js';
 import { controleCaracteristicaArtifice } from './classes/artifice.js';
 import { getEstadoRecursosMonge } from './classes/monge.js';
-import { getEstadoRecursosPaladino } from './classes/paladino.js';
+import { getEstadoRecursosPaladino, usosDefesaGloriosa } from './classes/paladino.js';
 import { ataqueImprudenteAtivo, formatarMetros, getDeslocamentoFinal, parseMetros, temArmaduraPesadaEquipada } from './combate.js';
 import { char, definirMagiasSempre, especiesCache, indiceMagiasCache, salvar } from './estado.js';
 import { renderFichaCompleta } from './ficha.js';
@@ -2992,8 +2992,10 @@ export function lerUsoHabilidade(key, usosMax, temMultiplosUsos) {
  *   bloco esta sendo renderizado. Sem ele, a funcao leria os espelhos, que
  *   apontam para a classe INICIAL, e o bloco da segunda classe receberia a
  *   identidade da primeira.
+ * @param {(valor: string, nome?: string) => void} [aoContar] Recebe `disponíveis/total` do
+ *   contador genérico ou de uso grátis e, quando difere, o nome do benefício (sheet/usos-classe.js).
  */
-export function renderFeatureItem(f, source, ctx) {
+export function renderFeatureItem(f, source, ctx, aoContar) {
   let recarga = detectarRecarga(f.descricao);
   // Features that are purely descriptive should always be passive
   const nomeNorm = semAcento(f.nome);
@@ -3153,6 +3155,7 @@ export function renderFeatureItem(f, source, ctx) {
   const ehPontosFoco = ehMonge && f.nome === 'Foco do Monge';
   const ehDesviarAtaques = ehMonge && (f.nome === 'Defletir Ataques' || f.nome === 'Defletir Energia');
   const ehGolpeAtordoante = ehMonge && f.nome === 'Golpe Atordoante';
+  const ehMetabolismo = ehMonge && f.nome === 'Metabolismo Incomum';
   const estadoMonge = ehMonge ? getEstadoRecursosMonge() : null;
   // Subclasses de Monge
   const ehSubclasseMonge = ehMonge && source === 'subclasse';
@@ -3422,10 +3425,9 @@ export function renderFeatureItem(f, source, ctx) {
   } else if (ehCampeaoDeuses) {
     // Campeão dos Deuses (Fanático nv3): pool de d12 cura
     const nivel = ctx.nivelClasse || 1;
-    const dadosMax = nivel >= 17 ? 7 : nivel >= 12 ? 6 : nivel >= 6 ? 5 : 4;
     if (!char.recursos) char.recursos = {};
     if (typeof char.recursos.campeao_deuses_gastos !== 'number') char.recursos.campeao_deuses_gastos = 0;
-    const dadosDisp = Math.max(0, dadosMax - char.recursos.campeao_deuses_gastos);
+    const { max: dadosMax, disponiveis: dadosDisp } = usosCampeaoDeuses(nivel);
     usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${dadosDisp}/${dadosMax} d12</span>`;
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
@@ -4396,12 +4398,11 @@ export function renderFeatureItem(f, source, ctx) {
       </div>
     `;
   } else if (ehRestaurarEquilibrio && estadoFeiticeiro) {
-    const max = estadoFeiticeiro.modCar;
-    const gastos = estadoFeiticeiro.subclasses.mecanica.restaurar_equilibrio_usos_gastos || 0;
-    usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${Math.max(0, max - gastos)}/${max}</span>`;
+    const { max, disponiveis } = usosRestaurarEquilibrio(estadoFeiticeiro);
+    usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${disponiveis}/${max}</span>`;
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
-        <button class="btn btn-sm btn-primary" data-feiticeiro-acao="restaurar-equilibrio" ${gastos >= max ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Usar Restaurar Equilíbrio</button>
+        <button class="btn btn-sm btn-primary" data-feiticeiro-acao="restaurar-equilibrio" ${disponiveis <= 0 ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Usar Restaurar Equilíbrio</button>
       </div>
     `;
   } else if (ehBastiaoLei && estadoFeiticeiro) {
@@ -4906,8 +4907,7 @@ export function renderFeatureItem(f, source, ctx) {
     if (!char.recursos.paladino.subclasses.gloria) char.recursos.paladino.subclasses.gloria = {};
     const rg = char.recursos.paladino.subclasses.gloria;
     if (typeof rg.defesa_gloriosa_usos_gastos !== 'number') rg.defesa_gloriosa_usos_gastos = 0;
-    const modCar = Math.max(1, calcMod(atributoEfetivo(char, 'carisma')));
-    const dispDefesa = Math.max(0, modCar - rg.defesa_gloriosa_usos_gastos);
+    const { max: modCar, disponiveis: dispDefesa } = usosDefesaGloriosa();
     usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${dispDefesa}/${modCar}</span>`;
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
@@ -5080,6 +5080,15 @@ export function renderFeatureItem(f, source, ctx) {
         <span style="font-size:0.75rem;color:var(--text-muted)">Salvaguarda Constituição CD ${estadoMonge.cdFoco}</span>
       </div>
     `;
+  } else if (ehMetabolismo && estadoMonge) {
+    const usado = estadoMonge.metabolismoUsado;
+    usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${usado ? 'Usado' : 'Disponível'}</span>`;
+    usosHtmlBody = `
+      <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
+        <button class="btn btn-sm ${usado ? 'btn-secondary' : 'btn-accent'}" data-monge-acao="metabolismo" ${usado ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ''}>Usar Metabolismo Incomum</button>
+        <span style="font-size:0.75rem;color:var(--text-muted)">Recupera todos os Pontos de Foco | 1x/Descanso Longo</span>
+      </div>
+    `;
   } else if (ehEspalmadaIntegridade && estadoMongeSub && estadoMongeSub.integridadeAtiva) {
     const disp = estadoMongeSub.integridadeDisponiveis;
     const max = estadoMongeSub.integridadeMax;
@@ -5160,17 +5169,13 @@ export function renderFeatureItem(f, source, ctx) {
   } else if (ehAssinaturaMagica && estadoMago && estadoMago.assinaturaMagicaAtiva) {
     // As duas assinaturas são magias ESCOLHIDAS do livro de magias; antes
     // os botões existiam sem nunca perguntar quais eram.
-    const escolhidas = [
-      { nome: estadoMago.assinatura1, usada: estadoMago.assinatura1Usada, acao: 'assinatura-1' },
-      { nome: estadoMago.assinatura2, usada: estadoMago.assinatura2Usada, acao: 'assinatura-2' }
-    ];
-    const definidas = escolhidas.filter(a => a.nome);
-    usosHtmlSummary = definidas.length < 2
-      ? `<span style="font-size:0.7rem;font-weight:600;margin-left:auto;color:var(--warning)">${definidas.length}/2 escolhidas</span>`
-      : `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${escolhidas.filter(a => !a.usada).length}/2 prontas</span>`;
+    const { definidas, prontas } = usosAssinatura(estadoMago);
+    usosHtmlSummary = definidas < 2
+      ? `<span style="font-size:0.7rem;font-weight:600;margin-left:auto;color:var(--warning)">${definidas}/2 escolhidas</span>`
+      : `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${prontas}/2 prontas</span>`;
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:6px;padding:4px 0 4px 16px;flex-wrap:wrap">
-        <button class="btn btn-sm btn-accent" data-mago-acao="definir-assinaturas">${definidas.length ? 'Trocar Magias' : 'Escolher Magias'}</button>
+        <button class="btn btn-sm btn-accent" data-mago-acao="definir-assinaturas">${definidas ? 'Trocar Magias' : 'Escolher Magias'}</button>
         ${/* Ações escritas LITERALMENTE (e não `${a.acao}`): o motor que cobra
              teste por gatilho varre o código atrás desses literais, e uma ação
              interpolada some do inventário -- ver gatilhos-ui-cobertos.test.mjs */''}
@@ -5231,14 +5236,8 @@ export function renderFeatureItem(f, source, ctx) {
       </div>
     `;
   } else if (ehAdivinhadorProdigio && estadoMagoSub) {
-    const n = estadoMagoSub.numDadosProdigio;
-    const dados = [
-      { valor: estadoMagoSub.prodigioDado1, usado: estadoMagoSub.prodigioDado1Usado },
-      { valor: estadoMagoSub.prodigioDado2, usado: estadoMagoSub.prodigioDado2Usado }
-    ];
-    if (n >= 3) dados.push({ valor: estadoMagoSub.prodigioDado3, usado: estadoMagoSub.prodigioDado3Usado });
+    const { dados, total: n, disponiveis } = dadosDeProdigio(estadoMagoSub);
     const todosRolados = dados.every(d => d.valor > 0);
-    const disponiveis = dados.filter(d => d.valor > 0 && !d.usado).length;
     usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${disponiveis} / ${n} disponíveis</span>`;
     usosHtmlBody = `
       <div class="no-print" style="display:flex;flex-direction:column;gap:6px;padding:4px 0 4px 16px">
@@ -5358,6 +5357,7 @@ export function renderFeatureItem(f, source, ctx) {
     // é só leitura; o gasto continua no botão "Grátis" da lista de Magias.
     const contagemGratis = contagemUsosGratisDaFeature(f.nome);
     if (contagemGratis && contagemGratis.max > 0) {
+      aoContar?.(`${contagemGratis.disponiveis}/${contagemGratis.max}`);
       usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto" title="Usos grátis restantes. O gasto é no botão &quot;Grátis&quot; da lista de Magias">${contagemGratis.disponiveis}/${contagemGratis.max}</span>`;
       usosHtmlBody = `
         <div style="padding:4px 0 4px 16px;font-size:0.8rem;color:var(--text-muted)">
@@ -5369,6 +5369,7 @@ export function renderFeatureItem(f, source, ctx) {
   } else if (controleArtifice) {
     // Artífice: o controle (ou a ausência dele) já foi decidido acima; o card genérico não acrescenta contador nem toggle.
   } else if (!usosHtmlBody && temMultiplosUsos) {
+    aoContar?.(`${usosMax - usosAtual}/${usosMax}`);
     usosHtmlSummary = `<span style="font-size:0.7rem;font-weight:600;margin-left:auto">${usosMax - usosAtual}/${usosMax}</span>`;
     usosHtmlBody = `
       <div class="no-print" style="display:flex;align-items:center;gap:4px;padding:4px 0 4px 16px">
@@ -5377,11 +5378,15 @@ export function renderFeatureItem(f, source, ctx) {
         </button>
       </div>
     `;
-  } else if (!usosHtmlBody && ativa && recarga) {
+  } else if (!usosHtmlBody && ativa && recarga && !(ctx.classe === 'Bardo' && f.nome === 'Fonte de Inspiração')) {
+    // Fonte de Inspiração cita o descanso da Inspiração de Bardo e não tem limite próprio.
+    // Em Arquidruida, só o benefício Natureza Xamânica é limitado.
+    const beneficio = ctx.classe === 'Druida' && f.nome === 'Arquidruida' ? 'Natureza Xamânica' : undefined;
+    aoContar?.(usado ? '0/1' : '1/1', beneficio);
     usosHtmlBody = `
       <div class="no-print" style="padding:4px 0 4px 16px">
         <button class="btn btn-sm" style="padding:2px 8px;font-size:0.7rem;${usado ? 'opacity:0.5' : ''}" data-toggle-uso="${key}">
-          ${usado ? '✗ Usado' : '✓ Disponível'}
+          ${beneficio ? `${beneficio}: ` : ''}${usado ? '✗ Usado' : '✓ Disponível'}
         </button>
       </div>
     `;

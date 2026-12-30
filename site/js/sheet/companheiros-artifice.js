@@ -11,7 +11,7 @@ import { modInt } from '../regras-artifice.js';
 import { comQuadrados } from '../regras-distancia.js';
 import {
   companheirosDisponiveis, estadoCompanheiros, estatisticasCriatura, maxInstancias, criarCompanheiro,
-  dispensarCompanheiro, ajustarPVCompanheiro, usarRepararDefensor, reviverDefensor, vagasCanhao,
+  dispensarCompanheiro, ajustarPVCompanheiro, usarRepararDefensor, reviverDefensor, usosRepararDefensor, vagasCanhao,
 } from '../regras-criaturas-artifice.js';
 import { consumirEspacoMagiaDisponivel } from './magias.js';
 import { reservasDeEspacos } from './reservas-espacos.js';
@@ -65,14 +65,14 @@ function abrirFichaCompanheiro(id, i) {
   const inst = (estadoCompanheiros(char).companheiros[id] || [])[i];
   if (!criatura || !inst) return;
   const est = estatisticasCriatura(criatura, personagemDaTela(), { circulo: circuloServo(inst) });
-  const restantes = Math.max(0, 3 - estadoCompanheiros(char).reparar_defensor_gastos);
+  const { max: maxReparar, disponiveis: restantes } = usosRepararDefensor(char);
   const corpo = `
     ${criatura.deslocamento ? `<p style="color:var(--text-muted)">${escHtml(comQuadrados(criatura.deslocamento))}</p>` : ''}
     ${est.acoes.filter((a) => !a.nome.startsWith('Reparar')).map((a) => `<p><strong>${escHtml(a.nome)}.</strong> ${escHtml(a.texto)}</p>`).join('')}
     ${(criatura.tracos || []).map((t) => `<p><strong>${escHtml(t.nome)}.</strong> ${escHtml(t.descricao)}</p>`).join('')}
     ${est.reacoes.map((t) => `<p><strong>${escHtml(t.nome)} (Reação).</strong> ${escHtml(t.texto)}</p>`).join('')}`;
   const acoes = `
-    ${id === 'defensor-de-aco' && !estaDestruido(id, inst) ? `<button class="btn btn-sm btn-accent" data-artifice-acao="defensor-reparar"${restantes ? '' : ' disabled'}>Reparar (${restantes}/3)</button>` : ''}
+    ${id === 'defensor-de-aco' && !estaDestruido(id, inst) ? `<button class="btn btn-sm btn-accent" data-artifice-acao="defensor-reparar"${restantes ? '' : ' disabled'}>Reparar (${restantes}/${maxReparar})</button>` : ''}
     ${id === 'canhao-mistico' && (nivelNa(char, 'Artífice') || 0) >= 9 ? `<button class="btn btn-sm btn-danger" data-artifice-acao="canhao-detonar" data-i="${i}">Detonar</button>` : ''}
     <button class="btn btn-sm btn-secondary" data-artifice-acao="companheiro-dispensar" data-companheiro="${escHtml(id)}" data-i="${i}">Dispensar</button>`;
   abrirPopupCriatura(nomeInstancia(criatura, i, inst), corpo, acoes, setupEventosCompanheirosArtifice);

@@ -4,7 +4,7 @@
 // ============================================================
 import { defesasDeItens, ROTULO_SENTIDO, sentidosDeItens, TIPOS_DANO } from '../regras-passivos-itens.js';
 import { getMagia } from '../db.js';
-import { periciaEmForma } from '../regras-numeros-forma.js';
+import { passivaEmForma } from '../regras-numeros-forma.js';
 import { resistenciasDaEspecie } from '../regras-resistencias-especie.js';
 import { classesDe } from '../regras-multiclasse.js';
 import { linhasDaSubclasseNoNivel } from '../regras-subclasse-escolhas.js';
@@ -85,8 +85,13 @@ const CONDICOES_DESCRICAO = {
   'Surdo': 'Nao pode ouvir. Falha automatica em testes que dependam de audicao.'
 };
 
+/** Nome do efeito sem o complemento entre parênteses; efeito sem nome vira "Magia". */
+function fonteDoEfeito(efeito) {
+  return String(efeito.nome || 'Magia').replace(/ \(.*\)$/, '');
+}
+
 /** Reúne o conteúdo do card Condições, usado pelo desenho e por condicoesVazias(). */
-function coletarCondicoes() {
+export function coletarCondicoes() {
   const condicoes = char.condicoes || [];
   const temCondicao = condicoes.length > 0;
 
@@ -108,13 +113,13 @@ function coletarCondicoes() {
   // Imunidades e efeitos de magias ativas
   const efMag = char.efeitos_magicos || [];
   // Uma por condição; ordem de precedência: Fúria/Auras, magia, item (a primeira fonte vale).
-  const imunidadesMagia = efMag.filter(e => e.tipo === 'imunidade_condicao').map(e => ({ condicao: e.condicao, fonte: e.nome.replace(/ \(.*\)$/, '') }))
+  const imunidadesMagia = efMag.filter(e => e.tipo === 'imunidade_condicao').map(e => ({ condicao: e.condicao, fonte: fonteDoEfeito(e) }))
     .concat(defesasDeItens(personagemDaTela()).imunidadesCondicao.map(i => ({ condicao: i.condicao, fonte: i.origem })))
     .concat((char.imunidades_condicao || []).map(c => ({ condicao: c, fonte: 'Característica de classe' })))
     .filter(im => !condicoesDeFuriaEAuras.has(im.condicao))
     .filter((im, idx, lista) => lista.findIndex(x => x.condicao === im.condicao) === idx);
-  const condicoesMagia = efMag.filter(e => e.tipo === 'condicao').map(e => ({ condicao: e.condicao, fonte: e.nome, rotulo: e.rotulo }));
-  const efeitosAtivos = efMag.filter(e => ['penalidade_ataque_contra_mim', 'protecao_bem_e_mal', 'buff_d20', 'buff_arma', 'deslocamento', 'bonus_pericia', 'reflexos', 'dano_reativo', 'pv_temp_por_turno', 'buff_save_condicao', 'vantagem_sg_condicoes', 'desv_ataques_contra_mim', 'protecao_pv_max', 'penalidade_d20', 'modificador_manual'].includes(e.tipo));
+  const condicoesMagia = efMag.filter(e => e.tipo === 'condicao').map(e => ({ condicao: e.condicao, fonte: e.nome || 'Magia', rotulo: e.rotulo }));
+  const efeitosAtivos = efMag.filter(e => e.nome && ['penalidade_ataque_contra_mim', 'protecao_bem_e_mal', 'buff_d20', 'buff_arma', 'deslocamento', 'bonus_pericia', 'reflexos', 'dano_reativo', 'pv_temp_por_turno', 'buff_save_condicao', 'vantagem_sg_condicoes', 'desv_ataques_contra_mim', 'protecao_pv_max', 'penalidade_d20', 'modificador_manual'].includes(e.tipo));
   // Deduplicar por nome base
   const efeitosVistos = new Set();
   const efeitosUnicos = efeitosAtivos.filter(e => { const base = e.nome.replace(/ \(.*\)$/, ''); if (efeitosVistos.has(base)) return false; efeitosVistos.add(base); return true; });
@@ -213,8 +218,17 @@ function resistenciasDaSubclasse(p) {
     .flatMap(l => l.automatica?.resistencias || []);
 }
 
+/** Separa as resistências de coletarDefesas() por origem, sem repetir tipo. */
+export function resistenciasPorOrigem({ resistencias: fixas, resistenciasFuriaAtivas, resistenciasPetrificadoAtivas, resistenciasMagicas, resistenciasItem }) {
+  const furia = resistenciasFuriaAtivas.filter(r => !fixas.includes(r));
+  const petrificado = resistenciasPetrificadoAtivas.filter(r => !fixas.includes(r) && !furia.includes(r));
+  const magia = resistenciasMagicas.filter(r => !fixas.includes(r) && !furia.includes(r) && !petrificado.includes(r));
+  const item = resistenciasItem.filter(r => !fixas.includes(r.tipo) && !furia.includes(r.tipo) && !petrificado.includes(r.tipo) && !magia.includes(r.tipo));
+  return { furia, petrificado, magia, item };
+}
+
 /** Reúne as defesas, usadas pelo card Defesas e pelo botão do card de combate. */
-function coletarDefesas() {
+export function coletarDefesas() {
   // Em forma saem as resistências de espécie e entram as da Fera.
   const forma = formaEmJogo();
   const daEspecie = forma
@@ -252,7 +266,7 @@ function coletarDefesas() {
       e.tipos_dano.forEach(t => { if (!resistenciasTotais.includes(t) && !resistenciasMagicas.includes(t)) resistenciasMagicas.push(t); });
     }
     if (e.tipo === 'imunidade_condicao') {
-      const txt = `${e.condicao} (${e.nome.replace(/ \(.*\)$/, '')})`;
+      const txt = `${e.condicao} (${fonteDoEfeito(e)})`;
       if (!imunidadesMagicas.includes(txt)) imunidadesMagicas.push(txt);
     }
   });
@@ -280,8 +294,9 @@ function coletarDefesas() {
 
 /** Card Defesas, com a origem de cada uma; sem conteúdo devolve '', e o botão fica no card de combate. */
 export function renderSecaoDefesas() {
-  const { resistencias, resistenciasDaFera, nomeDaFera, vulnerabilidades, imunidades, resistenciasTotais, resistenciasFuriaAtivas, resistenciasPetrificadoAtivas,
-    resistenciasMagicas, imunidadesMagicas, resistenciasItem, imunidadesItem, dItens, vazia } = coletarDefesas();
+  const defesas = coletarDefesas();
+  const { resistencias, resistenciasDaFera, nomeDaFera, vulnerabilidades, imunidades, resistenciasTotais,
+    imunidadesMagicas, imunidadesItem, dItens, vazia } = defesas;
   if (vazia) return '';
 
   // A origem vai em texto além do title, que não aparece no toque.
@@ -290,9 +305,7 @@ export function renderSecaoDefesas() {
 
   if (resistenciasTotais.length > 0) {
     const fixas = resistencias;
-    const temporariasFuria = resistenciasFuriaAtivas.filter(r => !fixas.includes(r));
-    const temporariasPetrificado = resistenciasPetrificadoAtivas.filter(r => !fixas.includes(r) && !temporariasFuria.includes(r));
-    const temporariasMagia = resistenciasMagicas.filter(r => !fixas.includes(r) && !temporariasFuria.includes(r) && !temporariasPetrificado.includes(r));
+    const { furia: temporariasFuria, petrificado: temporariasPetrificado, magia: temporariasMagia, item: itensSemRepetir } = resistenciasPorOrigem(defesas);
     const partes = [];
     if (fixas.length > 0) partes.push(escHtml(fixas.join(', ')));
     if (resistenciasDaFera.length > 0) {
@@ -307,7 +320,6 @@ export function renderSecaoDefesas() {
     if (temporariasMagia.length > 0) {
       partes.push(temporariasMagia.map(r => `<span style="color:var(--accent);font-weight:600" title="Efeito mágico">${escHtml(r)} (Magia)</span>`).join(', '));
     }
-    const itensSemRepetir = resistenciasItem.filter(r => !fixas.includes(r.tipo) && !temporariasFuria.includes(r.tipo) && !temporariasPetrificado.includes(r.tipo) && !temporariasMagia.includes(r.tipo));
     if (itensSemRepetir.length > 0) {
       partes.push(itensSemRepetir.map(deItem).join(', '));
     }
@@ -377,7 +389,7 @@ export function listaDeSentidos() {
   const p = forma?.p ?? char;
   // Em forma as passivas usam as perícias da forma.
   const opcoes = { emFuria: !!getEstadoFuria()?.ativa, forcaPrimordialAtiva: forcaPrimordialAtiva() };
-  const passiva = (nome, calcular) => (forma ? 10 + periciaEmForma(char, forma.bloco, nome, opcoes).bonus : calcular(char));
+  const passiva = (nome, calcular) => (forma ? passivaEmForma(char, forma.bloco, nome, opcoes) : calcular(char));
   const percepcao = passiva('Percepção', calcPercepcaoPassiva);
   const intuicao = passiva('Intuição', calcIntuicaoPassiva);
   const investigacao = passiva('Investigação', calcInvestigacaoPassiva);

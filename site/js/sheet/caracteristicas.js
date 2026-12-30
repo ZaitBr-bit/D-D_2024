@@ -10,11 +10,12 @@ import { contextosDeClasse } from './contexto-classe.js';
 import { detectarUsosMaximos, lerUsoHabilidade, renderFeatureItem } from './habilidades.js';
 
 /**
- * Grupo de caracteristicas de UMA classe, filtrado pelo nivel NAQUELA classe.
+ * Caracteristicas de UMA classe ate o nivel nela, sem as que aparecem na
+ * secao da subclasse.
  * @param {{classe, subclasse, nivelClasse, dados}} ctx
- * @returns {Array<{id, titulo, linhas}>} um grupo, ou lista vazia.
+ * @returns {Array<object>}
  */
-function grupoDeUmaClasse(ctx) {
+export function caracteristicasDaClasse(ctx) {
   const dados = ctx.dados;
   if (!dados?.caracteristicas?.length) return [];
   let feats = dados.caracteristicas.filter(c => c.nivel <= ctx.nivelClasse);
@@ -41,6 +42,24 @@ function grupoDeUmaClasse(ctx) {
       feats = feats.filter(f => !featsSC.has(`${f.nivel}|${f.nome}`));
     }
   }
+
+  return feats;
+}
+
+/** Caracteristicas da subclasse de UMA classe ate o nivel nela. */
+export function caracteristicasDaSubclasse(ctx) {
+  const sc = ctx.dados?.subclasses?.find(s => s.nome === ctx.subclasse);
+  return (sc?.caracteristicas || []).filter(c => c.nivel <= ctx.nivelClasse);
+}
+
+/**
+ * Grupo de caracteristicas de UMA classe, filtrado pelo nivel NAQUELA classe.
+ * @param {{classe, subclasse, nivelClasse, dados}} ctx
+ * @returns {Array<{id, titulo, linhas}>} um grupo, ou lista vazia.
+ */
+function grupoDeUmaClasse(ctx) {
+  if (!ctx.dados?.caracteristicas?.length) return [];
+  const feats = caracteristicasDaClasse(ctx);
 
   // Issue #60: a separação em duas seções (Ativas/Passivas) é vocabulário
   // do APP, não do livro -- e reordenava a lista por classificação em vez
@@ -73,7 +92,7 @@ function grupoDaSubclasse(ctx) {
   if (!ctx.subclasse || !ctx.dados?.subclasses?.length) return [];
   const sc = ctx.dados.subclasses.find(s => s.nome === ctx.subclasse);
   if (!sc?.caracteristicas?.length) return [];
-  const feats = sc.caracteristicas.filter(c => c.nivel <= ctx.nivelClasse);
+  const feats = caracteristicasDaSubclasse(ctx);
 
   // Mesmo motivo do bloco de classe, acima (issue #60): lista única,
   // ordenada por nível -- o selo por card já diz Ativa/Passiva.

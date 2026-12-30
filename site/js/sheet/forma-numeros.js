@@ -4,21 +4,27 @@
 // ============================================================
 import { lerBlocoFera } from '../regras-bloco-fera.js';
 import { estadoFormaSelvagem } from '../regras-forma-selvagem.js';
-import { personagemEmJogo } from '../regras-numeros-forma.js';
-import { escHtml } from '../utils.js';
-import { getDeslocamentoFinal } from './combate.js';
-import { char, emSomenteLeitura } from './estado.js';
+import { caEmForma, personagemEmJogo } from '../regras-numeros-forma.js';
+import { calcCA, escHtml, getDeslocamento } from '../utils.js';
+import { getDeslocamentoFinal, getModIniciativa } from './combate.js';
+import { char, especiesCache, passivosTalentosCache } from './estado.js';
 import { criaturasApendice } from './familiar.js';
 
 const FISICOS = ['forca', 'destreza', 'constituicao'];
 
-/** Forma ativa com a criatura, o bloco e a cópia em jogo; null fora da forma, sem a Fera nos dados ou em somente leitura. */
+/** Forma ativa com a criatura, o bloco e a cópia em jogo; null fora da forma ou sem a Fera nos dados. */
 export function formaEmJogo() {
-  const estado = !emSomenteLeitura() && estadoFormaSelvagem(char);
+  const estado = estadoFormaSelvagem(char);
   const criatura = estado && criaturasApendice().find((c) => c.nome === estado.forma);
   if (!criatura) return null;
   const bloco = lerBlocoFera(criatura);
   return { criatura, bloco, p: personagemEmJogo(char, bloco) };
+}
+
+/** Nome da forma ativa que não existe nos dados; '' fora da forma ou com a Fera presente. */
+export function formaIndisponivel() {
+  const nome = estadoFormaSelvagem(char)?.forma;
+  return nome && !criaturasApendice().some((c) => c.nome === nome) ? nome : '';
 }
 
 /** Personagem cujos números a tela mostra: a cópia em forma, senão o real. */
@@ -46,4 +52,21 @@ export function deslocamentoEmForma(forma) {
   return getDeslocamentoFinal(forma.bloco.deslocamento, forma.p, {
     velocidades: forma.bloco.velocidades, ignorarSobrecarga: true,
   });
+}
+
+/** CA, iniciativa e deslocamento que valem agora, na forma ou fora dela. */
+export function numerosDeCombate(forma = formaEmJogo()) {
+  if (forma) {
+    return {
+      ca: caEmForma(char, forma.criatura, passivosTalentosCache),
+      iniciativa: getModIniciativa(forma.p, { base: forma.bloco.iniciativa }),
+      deslocamento: deslocamentoEmForma(forma),
+    };
+  }
+  const especie = especiesCache?.especies?.find((e) => e.nome === char.especie);
+  return {
+    ca: calcCA(char, passivosTalentosCache),
+    iniciativa: getModIniciativa(),
+    deslocamento: getDeslocamentoFinal(especie ? getDeslocamento(especie.texto_completo) : '9 metros'),
+  };
 }

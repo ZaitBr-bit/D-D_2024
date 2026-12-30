@@ -97,6 +97,28 @@ export function cargasMaxArmazenar(p) {
   return (nivelNa(p, CLASSE_ARTIFICE) || 0) >= 11 ? Math.max(2, 2 * modInt(p)) : 0;
 }
 
+/** Máximo e restantes de um contador; restantes nunca negativo. */
+export function contagem(max, gastos) {
+  return { max, disponiveis: Math.max(0, max - gastos) };
+}
+
+/** Usos da Magia de Funileiro. */
+export function usosFunileiro(p) {
+  return contagem(usosMaxFunileiro(p), estadoArtifice(p).funileiro_gastos);
+}
+
+/** Usos do Lampejo de Genialidade. */
+export function usosLampejo(p) {
+  return contagem(usosMaxLampejo(p), estadoArtifice(p).lampejo_gastos);
+}
+
+/** Cargas do Item de Armazenar Magia; 0 restantes sem magia armazenada. */
+export function cargasArmazenar(p) {
+  const a = estadoArtifice(p).armazenar;
+  const max = cargasMaxArmazenar(p);
+  return a ? contagem(max, a.usos_gastos) : { max, disponiveis: 0 };
+}
+
 /** Gasta um uso de 'funileiro' ou 'lampejo'; false quando esgotado. */
 export function gastarUso(p, chave) {
   const e = estadoArtifice(p);

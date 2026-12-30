@@ -9,7 +9,7 @@ const XSS = '<img src=x onerror="window.__xss=1">';
 const AVISO = /mestre verá a ficha inteira, inclusive as anotações/;
 const MAGO = {
   nome: 'Elora', classe: 'Mago', nivel: 3, atributos: ATRIBUTOS_REGRAS, pv_max: 20, pv_atual: 12,
-  pv_temporario: 4, condicoes: ['Caído'], exaustao: 2,
+  pv_temporario: 4, condicoes: ['Caído', 'Exaustão'], exaustao: 2,
   efeitos_magicos: [{ nome: 'Teia', tipo: 'concentracao_generica', concentracao: true }],
   anotacoes: 'segredo do mago',
 };
@@ -612,6 +612,129 @@ test('atualização ao vivo não recria o cartão igual nem tira o foco, e os bo
   await mestre.locator('#modal-acoes .btn-secondary').click();
   await b.locator('[data-ficha-mesa-acao="ver"]').click();
   await expect(mestre).toHaveURL(/#mesaficha\/[^/]+\/foco-b$/);
+  expect(erros, erros.join('; ')).toEqual([]);
+  await fechar(mestre, jogador);
+});
+
+/** Ficha de druida (classe e nível por classe) na forma dada. */
+function emForma(nome, forma, classes, extra = {}) {
+  return {
+    nome, classe: classes[0][0], subclasse: classes[0][2] || '', nivel: classes.reduce((s, c) => s + c[1], 0),
+    classes: classes.map(([classe, nivel, subclasse = ''], ordem) => ({ classe, nivel, subclasse, ordem })),
+    schema_versao: 2, atributos: { ...ATRIBUTOS_REGRAS, forca: 8, destreza: 10, sabedoria: 10 },
+    pericias_proficientes: ['Percepção'], pv_max: 40, pv_atual: 40,
+    ...extra,
+    recursos: { ...extra.recursos, druida: { forma_selvagem_ativa: true,
+      forma_selvagem_atual: { forma, horas: 3, pv_temporarios: 18 } } },
+  };
+}
+
+/** Bárbaro 3/Druida 3 em Fúria na forma: a Percepção passiva usa Força (Conhecimento Primordial). */
+const FURIOSO = emForma('Grok', 'Urso Pardo', [['Bárbaro', 3], ['Druida', 3]], { recursos: { furia_ativa: true } });
+const URSINA = emForma('Brisa', 'Urso Pardo', [['Druida', 6, 'Círculo da Lua']]);
+const FERAS = '**/dados/apendices/criaturas.json*';
+
+/** Retém ou derruba a carga das Feras no contexto; devolve os pedidos vistos e o `liberar`. */
+async function interceptarFeras(page, falhar = false) {
+  const pedidos = [];
+  let abrir;
+  const porta = new Promise((resolver) => { abrir = resolver; });
+  await page.context().route(FERAS, async (rota) => {
+    pedidos.push(rota.request().url());
+    if (falhar) return rota.abort();
+    await porta;
+    return rota.fallback().catch(() => {});
+  });
+  return { pedidos, liberar: abrir };
+}
+
+/** CA e Percepção do cartão do mestre. */
+const numerosDoCartao = async (cartao) => ({
+  ca: (await cartao.locator('.mesa-ca b').innerText()).trim(),
+  percepcao: (await cartao.locator('.mesa-percepcao b').innerText()).trim(),
+});
+
+test('cartão em forma: CA e Percepção iguais às do quadro Agora, com o destaque antes das condições', async ({ browser }) => {
+  const { mestre, jogador, erros, cid } = await mesaComFichas(browser, 'forma',
+    [['forma-ursina', { ...URSINA, condicoes: ['Caído'] }], ['forma-furioso', FURIOSO]]);
+  const vistos = {};
+  for (const pid of ['forma-ursina', 'forma-furioso']) {
+    const cartao = cartaoDe(mestre, pid);
+    await expect(cartao.locator('.mesa-ca b')).toHaveText(/^\d+$/);
+    await expect(cartao.locator('.mesa-destaques > span').first()).toHaveText('Forma Selvagem: Urso Pardo');
+    vistos[pid] = await numerosDoCartao(cartao);
+  }
+  await expect(cartaoDe(mestre, 'forma-ursina').locator('.mesa-destaques > span'))
+    .toHaveText(['Forma Selvagem: Urso Pardo', 'Caído']);
+  // Fúria: Força +3 e proficiência +3 sobre 10.
+  expect(vistos['forma-furioso'].percepcao).toBe('16');
+
+  for (const [pid, numeros] of Object.entries(vistos)) {
+    await cartaoDe(mestre, pid).locator('[data-ficha-mesa-acao="ver"]').click();
+    await expect(mestre).toHaveURL(new RegExp(`#mesaficha/${cid}/${pid}$`));
+    const quadro = mestre.frameLocator('iframe.ficha-leitura').locator('.quadro-agora .agora-numeros .agora-item strong');
+    await expect(quadro.nth(0)).toHaveText(numeros.ca);
+    await expect(quadro.nth(3)).toHaveText(numeros.percepcao);
+    await mestre.locator('#btn-voltar').click();
+    await expect(mestre).toHaveURL(new RegExp(`#campanha/${cid}$`));
+  }
+  expect(erros, erros.join('; ')).toEqual([]);
+  await fechar(mestre, jogador);
+});
+
+test('carga das Feras: "—" enquanto espera, números ao chegar, sem perder o foco', async ({ browser }) => {
+  const { mestre, jogador, erros, uid } = await mesaComFichas(browser, 'espera', [['espera-simples', SIMPLES]]);
+  const feras = await interceptarFeras(mestre);
+  const cartao = cartaoDe(mestre, 'espera-simples');
+  // Sem ninguém em forma não há pedido.
+  await mestre.reload();
+  await expect(cartao.locator('.mesa-ca b')).toHaveText(/^\d+$/);
+  expect(feras.pedidos).toEqual([]);
+
+  await semearPersonagem(jogador, URSINA, 'espera-ursina');
+  await colocarPelaTela(jogador, 'espera-ursina');
+  const ursina = cartaoDe(mestre, 'espera-ursina');
+  await expect(ursina.locator('.mesa-destaques')).toContainText('Forma Selvagem: Urso Pardo');
+  await expect(ursina.locator('.mesa-ca b')).toHaveText('—');
+  await expect(ursina.locator('.mesa-percepcao b')).toHaveText('—');
+  await expect(ursina).not.toContainText('indisponíveis');
+  await ursina.locator('[data-ficha-mesa-acao="ver"]').focus();
+  feras.liberar();
+  await expect(ursina.locator('.mesa-ca b')).toHaveText(/^\d+$/);
+  await expect(ursina.locator('.mesa-percepcao b')).toHaveText(/^\d+$/);
+  expect(await focoNoCartao(mestre)).toEqual({ pid: 'espera-ursina', acao: 'ver' });
+
+  // Atualização seguinte não repete o pedido; nome de forma com HTML aparece como texto.
+  await gravarDoc(`users/${uid}/personagens/espera-ursina`, {
+    recursos: { mapValue: { fields: { druida: { mapValue: { fields: { forma_selvagem_atual: { mapValue: {
+      fields: { forma: { stringValue: XSS } } } } } } } } } },
+  });
+  await expect(ursina.locator('.mesa-destaques')).toContainText(`Forma Selvagem: ${XSS} · números da Fera indisponíveis`);
+  await expect(ursina.locator('.mesa-destaques img')).toHaveCount(0);
+  expect(await mestre.evaluate(() => window.__xss)).toBeUndefined();
+  expect(feras.pedidos.length).toBe(1);
+  expect(erros, erros.join('; ')).toEqual([]);
+  await fechar(mestre, jogador);
+});
+
+test('carga das Feras com erro: quem está em forma fica com os números do druida e o aviso', async ({ browser }) => {
+  const { mestre, jogador, erros } = await mesaComFichas(browser, 'falha',
+    [['falha-a', URSINA], ['falha-b', FURIOSO], ['falha-fora', MAGO]]);
+  const fora = cartaoDe(mestre, 'falha-fora');
+  await expect(cartaoDe(mestre, 'falha-a').locator('.mesa-ca b')).toHaveText(/^\d+$/);
+  const antes = await numerosDoCartao(fora);
+  await interceptarFeras(mestre, true);
+  await mestre.reload();
+  // Sem a Fera valem os números do druida; o Bárbaro soma Constituição (Defesa sem Armadura).
+  for (const [pid, ca] of [['falha-a', '10'], ['falha-b', '12']]) {
+    const cartao = cartaoDe(mestre, pid);
+    await expect(cartao.locator('.mesa-destaques'))
+      .toContainText('Forma Selvagem: Urso Pardo · números da Fera indisponíveis');
+    await expect(cartao.locator('.mesa-ca b')).toHaveText(ca);
+  }
+  await expect(cartaoDe(mestre, 'falha-a').locator('.mesa-percepcao b')).toHaveText('13');
+  await expect(fora).not.toContainText(/Forma Selvagem|indisponíveis/);
+  expect(await numerosDoCartao(fora)).toEqual(antes);
   expect(erros, erros.join('; ')).toEqual([]);
   await fechar(mestre, jogador);
 });

@@ -264,6 +264,14 @@ function corrigirEscolhas(p, corrigidos) {
   }
 }
 
+/** Dá nome ao efeito ativo sem nome em texto: a ficha o usa para exibir, agrupar e remover. */
+function corrigirEfeitos(p, corrigidos) {
+  const semNome = (p.efeitos_magicos || []).filter((e) => typeof e.nome !== 'string' || !e.nome.trim());
+  if (!semNome.length) return;
+  for (const efeito of semNome) efeito.nome = 'Efeito sem nome';
+  corrigidos.push('efeitos_magicos');
+}
+
 /** Remove `campanha_id` e `campanha_dono` que não são ids e filtra `mesas_anteriores`. */
 function corrigirMesa(p, corrigidos) {
   /** Diz se o valor é um id de documento. */
@@ -306,6 +314,7 @@ export function sanearFicha(p) {
   }
   for (const campo of LISTAS_DE_OBJETOS) corrigirLista(p, campo, ehObjeto, corrigidos);
 
+  corrigirEfeitos(p, corrigidos);
   if (Array.isArray(p.inventario)) {
     p.inventario.forEach((item, i) => {
       corrigirNumero(item, 'quantidade', 1, `inventario.${i}.quantidade`, corrigidos);

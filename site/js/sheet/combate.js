@@ -575,11 +575,12 @@ export function textoDadosExtrasIniciativa(ini) {
   return (ini?.dadosExtras || []).map((d) => ` +${String(d).split(' ')[0]}`).join('');
 }
 
-export function forcaPrimordialAtiva() {
+/** Se o personagem tem Conhecimento Primordial; `p` permite avaliar a ficha de outra conta. */
+export function forcaPrimordialAtiva(p = char) {
   // Conhecimento Primordial e caracteristica de BARBARO 3
   // (Classes.md:109): durante a Furia, pericias escolhidas podem ser
   // testadas como Forca. O nivel que manda e o de Barbaro.
-  return nivelNa(char, 'Bárbaro') >= 3;
+  return nivelNa(p, 'Bárbaro') >= 3;
 }
 
 export function ataqueImprudenteAtivo() {

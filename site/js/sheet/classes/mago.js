@@ -159,6 +159,20 @@ export function getEstadoRecursosMago() {
   };
 }
 
+/** Dados de Prodígio do Adivinhador e quantos estão rolados e sem uso. */
+export function dadosDeProdigio(estado) {
+  const dados = [1, 2, 3].slice(0, estado.numDadosProdigio)
+    .map((i) => ({ valor: estado[`prodigioDado${i}`], usado: estado[`prodigioDado${i}Usado`] }));
+  return { dados, total: estado.numDadosProdigio, disponiveis: dados.filter((d) => d.valor > 0 && !d.usado).length };
+}
+
+/** Magias de Assinatura Mágica escolhidas e quantas delas estão sem uso. */
+export function usosAssinatura(estado) {
+  const escolhidas = [[estado.assinatura1, estado.assinatura1Usada], [estado.assinatura2, estado.assinatura2Usada]]
+    .filter(([nome]) => nome);
+  return { definidas: escolhidas.length, prontas: escolhidas.filter(([, usada]) => !usada).length };
+}
+
 /**
  * Issue #68: diz se UMA magia de Maestria de Magias/Assinatura Mágica tem
  * uso gratuito disponível AGORA, lendo a mesma fonte que o painel de

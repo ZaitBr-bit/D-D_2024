@@ -48,6 +48,12 @@ export function getEstadoRecursosMonge() {
   const r = char.recursos.monge;
   if (typeof r.pontos_foco_gastos !== 'number') r.pontos_foco_gastos = 0;
   if (typeof r.metabolismo_usado !== 'boolean') r.metabolismo_usado = false;
+  // Fichas antigas gravavam o uso também no contador genérico da característica.
+  const usoAntigo = 'classe_Metabolismo Incomum';
+  if (char.usos_habilidades && usoAntigo in char.usos_habilidades) {
+    if (char.usos_habilidades[usoAntigo]) r.metabolismo_usado = true;
+    delete char.usos_habilidades[usoAntigo];
+  }
 
   const nivel = nivelNa(char, 'Monge') || 1;
   const prog = getProgressaoMonge() || { dado: 6, pontosMax: 0, bonusMovimento: 0 };

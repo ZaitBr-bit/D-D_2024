@@ -126,7 +126,7 @@ function _montarDadosCartao() {
 
   const stats = [
     { label: 'CA', value: String(ca) },
-    { label: 'PV', value: `${char.pv_atual ?? 0}/${char.pv_max ?? 0}` },
+    { label: 'PV', value: `${char.pv_atual ?? 0}/${char.pv_max_override || char.pv_max || 0}` },
     { label: 'Iniciativa', value: `${fmtMod(ini.valor)}${textoDadosExtrasIniciativa(ini)}` },
     { label: 'Deslocam.', value: deslocamentoComQuadrados(desloc) },
     { label: 'Prof.', value: `+${prof}` },

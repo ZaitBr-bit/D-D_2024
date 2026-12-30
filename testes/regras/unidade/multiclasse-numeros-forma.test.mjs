@@ -188,6 +188,21 @@ test('calcCA: o piso entra antes do escudo e dos bônus; sem piso nada muda', ()
   assert.equal(utils.calcCA(p, null, { caBaseMinima: 5 }), 13);
 });
 
+test('passivaEmForma é 10 + a perícia em forma, com classe única e com Fúria em multiclasse', () => {
+  const druida = personagem([['Druida', 6, LUA]], { sab: 18, pericias_proficientes: ['Percepção'] });
+  assert.equal(N.passivaEmForma(druida, BLOCO_URSO, 'Percepção'), 10 + N.periciaEmForma(druida, BLOCO_URSO, 'Percepção').bonus);
+  assert.equal(N.passivaEmForma(druida, BLOCO_URSO, 'Percepção'), 17);
+
+  const misto = personagem([['Bárbaro', 3], ['Druida', 3]], { pericias_proficientes: ['Percepção'] });
+  const opcoes = { emFuria: true, forcaPrimordialAtiva: true };
+  for (const escolha of [{}, opcoes]) {
+    assert.equal(N.passivaEmForma(misto, BLOCO_URSO, 'Percepção', escolha),
+      10 + N.periciaEmForma(misto, BLOCO_URSO, 'Percepção', escolha).bonus);
+  }
+  assert.equal(N.passivaEmForma(misto, BLOCO_URSO, 'Percepção'), 13);
+  assert.equal(N.passivaEmForma(misto, BLOCO_URSO, 'Percepção', opcoes), 16);
+});
+
 test('lembretes de ataque por nível de Druida', () => {
   const de = (classes) => N.lembretesDeAtaque(personagem(classes)).join('\n');
   assert.deepEqual(N.lembretesDeAtaque(personagem([['Druida', 6, TERRA]])), []);

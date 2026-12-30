@@ -13,13 +13,45 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.6.6';
+export const VERSAO_ATUAL = '3.6.7';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.6.7',
+    data: '2026-12-30',
+    rotulo: 'Visão do mestre',
+    resumo: 'A ficha vista pelo mestre ou pelo link abre com um resumo do momento do personagem.',
+    melhorias: [
+      {
+        grupo: '✨ Ficha do mestre e do link',
+        itens: [
+          'Quadro "Agora" no topo, com PV, CA, ataques, defesas, condições, concentração, '
+            + 'usos de classe e espaços de magia. A ficha completa continua logo abaixo.',
+          'Em Forma Selvagem, o quadro, a ficha lida e o cartão da mesa mostram os números '
+            + 'da Fera. A impressão e o PDF continuam com os do druida.',
+        ],
+      },
+    ],
+    correcoes: [
+      {
+        grupo: '🔧 Correções',
+        itens: [
+          'Impressão, PDF e ficha lida consideram o aumento temporário do PV máximo e não '
+            + 'mostram mais a linha errada de Espaços de Pacto.',
+          'Metabolismo Incomum: o botão da característica recupera os Pontos de Foco e '
+            + 'marca o mesmo uso do quadro de recursos.',
+          'Fonte de Inspiração não mostra mais um limite de uso que o livro não dá, e o uso '
+            + 'de Arquidruida aparece como Natureza Xamânica.',
+          'O cartão da mesa não repete mais a Exaustão.',
+          'Ficha com efeito ativo sem nome volta a abrir, e o efeito pode ser removido.',
+        ],
+      },
+    ],
+  },
   {
     versao: '3.6.6',
     data: '2026-12-30',

@@ -80,10 +80,9 @@ test('impressao: os espacos de Pacto saem na folha do Bruxo multiclasse', async 
 
   const html = await htmlDeImpressao(page);
   expect(html, 'a folha precisa ter sido gerada').toBeTruthy();
-  // "Espacos de Pacto:" e emitido SO por este bloco. Procurar por /Pacto/i
-  // casava com "Pacto do Tomo" da lista de invocacoes e nascia verde.
+  // Procura o rótulo da coluna: /Pacto/i casaria com "Pacto do Tomo" das invocações.
   expect(html, 'os espacos de Magia de Pacto somem da impressao quando o Bruxo nao e a inicial')
-    .toContain('Espaços de Pacto:');
+    .toContain('2º Círculo (Pacto)');
 });
 
 test('impressao: o Livro das Sombras sai na folha do Bruxo multiclasse', async ({ context }) => {

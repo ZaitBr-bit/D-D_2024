@@ -1805,7 +1805,7 @@ const MAGIAS_EFEITO = {
 // Retorna o nome da magia de concentracao ativa (ou null)
 export function getConcentracaoAtiva() {
   const efMag = char.efeitos_magicos || [];
-  const ef = efMag.find(e => e.concentracao);
+  const ef = efMag.find(e => e.concentracao && e.nome);
   return ef ? ef.nome.replace(/ \(.*\)$/, '') : null;
 }
 

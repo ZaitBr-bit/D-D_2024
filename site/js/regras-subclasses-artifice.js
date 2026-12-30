@@ -140,7 +140,8 @@ export function contadoresArmeiro(p) {
   const [chave, nome, nivelMin] = m.contador;
   if ((nivelNa(p, 'Artífice') || 0) < nivelMin) return [];
   const gastos = estadoArtifice(p).armeiro_gastos[chave] || 0;
-  return [{ chave, nome, max: Math.max(1, modInt(p)), gastos }];
+  const max = Math.max(1, modInt(p));
+  return [{ chave, nome, max, gastos, disponiveis: Math.max(0, max - gastos) }];
 }
 
 /** Gasta um uso do contador `chave`; false quando esgotado ou inexistente. */

@@ -15,7 +15,7 @@ import { mostrarDetalheItemSheet } from './inventario.js';
 import { armaPactoAtiva } from '../regras-pacto-lamina.js';
 
 /** Armas equipadas (ativas) do personagem, na ordem do inventário. */
-function armasEquipadas() {
+export function armasEquipadas() {
   return (char.inventario || []).filter(i => i.equipado && !i.destruido && (i.quantidade ?? 1) > 0 && ehArmaDeAtaque(i) && i.dados);
 }
 

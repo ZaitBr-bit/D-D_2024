@@ -310,21 +310,162 @@ test('resistência que a subclasse também concede continua em forma', async ({ 
   semErros(erros);
 });
 
-test('ficha em somente leitura não mostra números da Fera', async ({ context }) => {
-  const { page, erros } = await ficha(context, druida({ recursos: emForma('Urso Pardo') }), 'forma-numeros-leitura');
-  await page.evaluate(async () => {
-    const estado = await import(new URL('./js/sheet/estado.js', location.href).href);
-    const tela = await import(new URL('./js/sheet/ficha.js', location.href).href);
-    estado.definirSomenteLeitura(true);
-    tela.renderFichaCompleta();
+/** Números da folha gerada para a ficha aberta, em somente leitura quando é para leitura. */
+const lerFolha = (page, paraLeitura) => page.evaluate(async (paraLeitura) => {
+  const estado = await import(new URL('./js/sheet/estado.js', location.href).href);
+  const { gerarHtmlImpressao } = await import(new URL('./js/sheet/impressao.js', location.href).href);
+  estado.definirSomenteLeitura(paraLeitura);
+  const html = await gerarHtmlImpressao(paraLeitura ? { paraLeitura } : undefined);
+  estado.definirSomenteLeitura(false);
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const marcados = [...doc.querySelectorAll('.selo-fera')].length;
+  const comMarca = (item, rotulo) => [...doc.querySelectorAll(item)]
+    .filter((b) => b.querySelector('.selo-fera')).map((b) => b.querySelector(rotulo).textContent.trim()).sort();
+  const marcas = {
+    atributos: comMarca('.print-attr-box', '.print-attr-name'),
+    salvas: comMarca('.print-save-item', 'span:not(.print-save-bonus)'),
+    pericias: comMarca('.print-skill-item', '.print-skill-name'),
+  };
+  // Lido antes de tirar as marcas: a linha do tamanho leva "Fera" em forma.
+  const tamanho = [...doc.querySelectorAll('.print-char-sub')].map((l) => l.textContent.replace(/\s+/g, ' ').trim())
+    .find((t) => t.startsWith('Tamanho:'));
+  doc.querySelectorAll('.selo-fera').forEach((s) => s.remove());
+  const pares = (item, rotulo, valor) => Object.fromEntries([...doc.querySelectorAll(item)]
+    .map((b) => [b.querySelector(rotulo).textContent.trim(), b.querySelector(valor).textContent.trim()]));
+  return {
+    marcados,
+    marcas,
+    tamanho,
+    stats: pares('.print-stat-box', '.print-stat-label', '.print-stat-value'),
+    atributos: pares('.print-attr-box', '.print-attr-name', '.print-attr-val'),
+    salvas: pares('.print-save-item', 'span:not(.print-save-bonus)', '.print-save-bonus'),
+    pericias: pares('.print-skill-item', '.print-skill-name', '.print-skill-bonus'),
+    sentidos: pares('.print-sense-item', '.print-sense-label', '.print-sense-value'),
+    magiasDeItens: [...doc.querySelectorAll('.print-item-magia .print-inv-effect')].map((e) => e.textContent.trim()),
+    texto: doc.body.textContent.replace(/\s+/g, ' '),
+  };
+}, paraLeitura);
+
+/** Perícias, salvaguardas e sentidos que a ficha do jogador mostra. */
+const lerTela = (page) => page.evaluate(() => {
+  const texto = (el, s) => el.querySelector(s).textContent.trim();
+  const nomes = { forca: 'Força', destreza: 'Destreza', constituicao: 'Constituição', inteligencia: 'Inteligência', sabedoria: 'Sabedoria', carisma: 'Carisma' };
+  return {
+    pericias: Object.fromEntries([...document.querySelectorAll('#card-pericias .pericia-item')]
+      .map((i) => [texto(i, '.pericia-nome'), texto(i, '.pericia-bonus')])),
+    salvas: Object.fromEntries([...document.querySelectorAll('#card-atributos [data-atributo]')]
+      .filter((c) => c.querySelector('.salva-item'))
+      .map((c) => [nomes[c.dataset.atributo], texto(c, '.salva-item .pericia-bonus')])),
+    sentidos: Object.fromEntries([...document.querySelectorAll('.pericias-passivas .sentido-item')]
+      .map((i) => [texto(i, '.sentido-nome'), texto(i, '.pericia-bonus')])),
+    marcados: document.querySelectorAll('#card-pericias .selo-fera, #card-atributos .selo-fera').length,
+    marcas: {
+      atributos: [...document.querySelectorAll('#card-atributos [data-atributo]')]
+        .filter((c) => c.querySelector('.atributo-valor .selo-fera')).map((c) => nomes[c.dataset.atributo]).sort(),
+      salvas: [...document.querySelectorAll('#card-atributos [data-atributo]')]
+        .filter((c) => c.querySelector('.salva-item .selo-fera')).map((c) => nomes[c.dataset.atributo]).sort(),
+      pericias: [...document.querySelectorAll('#card-pericias .pericia-item')]
+        .filter((i) => i.querySelector('.selo-fera')).map((i) => texto(i, '.pericia-nome')).sort(),
+    },
+  };
+});
+
+/** Exige perícias, salvaguardas e sentidos iguais na folha de leitura e na ficha. */
+async function conferirIgualdade(page) {
+  const tela = await lerTela(page);
+  const folha = await lerFolha(page, true);
+  expect(Object.keys(tela.pericias)).toHaveLength(18);
+  expect(Object.keys(tela.salvas)).toHaveLength(6);
+  expect(folha.pericias).toEqual(tela.pericias);
+  expect(folha.salvas).toEqual(tela.salvas);
+  expect(folha.marcas).toEqual(tela.marcas);
+  expect(folha.sentidos).toEqual(tela.sentidos);
+  return { tela, folha };
+}
+
+test('folha de leitura em forma traz os números da Fera; sem a opção, os do druida', async ({ context }) => {
+  const { page, erros } = await ficha(context, druida({ tamanho: 'Médio', recursos: emForma('Urso Pardo') }), 'forma-numeros-leitura');
+  const leitura = await lerFolha(page, true);
+  expect(leitura.tamanho).toMatch(/^Tamanho: Grande Fera( \||$)/);
+  expect(leitura.stats.CA).toBe('17');
+  expect(leitura.stats.Iniciativa).toBe('+1');
+  expect(leitura.stats.Deslocamento).toMatch(/^12 m.*Escalada 9 ?m/);
+  expect(leitura.atributos['Força']).toBe('17');
+  expect(leitura.atributos['Sabedoria']).toBe('18');
+  expect(leitura.marcados).toBeGreaterThan(3);
+  expect(leitura.texto).toContain('Sem efeito em Forma Selvagem');
+  const papel = await lerFolha(page, false);
+  expect(papel.tamanho).toMatch(/^Tamanho: Médio( \||$)/);
+  expect(papel.stats.CA).toBe('12');
+  expect(papel.atributos['Força']).toBe('8');
+  expect(papel.marcados).toBe(0);
+  expect(papel.texto).not.toContain('Sem efeito em Forma Selvagem');
+  semErros(erros);
+});
+
+for (const [nome, campos, emFera] of [
+  ['em forma', druida({ recursos: emForma('Urso Pardo') }), true],
+  ['fora da forma', druida(), false],
+  ['Druida como segunda classe', duasClasses('Guerreiro', 'Mestre da Batalha', 3, { recursos: emForma('Urso Pardo') }), true],
+]) {
+  test(`folha de leitura igual à ficha: ${nome}`, async ({ context }) => {
+    const { page, erros } = await ficha(context, campos, `forma-folha-${nome.replace(/\W+/g, '-')}`);
+    const { tela, folha } = await conferirIgualdade(page);
+    expect(tela.marcados > 0).toBe(emFera);
+    expect(folha.marcados > 0).toBe(emFera);
+    if (emFera) expect(folha.atributos['Força']).toBe('17');
+    semErros(erros);
   });
-  await expect(valorDe(page, 'CA')).toHaveText('12');
-  await expect(atributo(page, 'forca').locator('.atributo-valor')).toHaveText('8');
-  await expect(page.locator('.selo-fera')).toHaveCount(0);
-  const card = page.locator('#card-forma-selvagem');
-  await expect(card).toContainText('CA 17');
-  await expect(card).toContainText(/12 m.*Escalada 9 m/);
-  await expect(card).not.toContainText('Fera não encontrada');
+}
+
+/** Bastão com bônus de CD e ataque de magia e uma magia própria, que usa a CD de quem o porta. */
+const BASTAO = itemMagico('Bastão', [{ alvo: 'cd_magia', valor: 2 }, { alvo: 'ataque_magia', valor: 2 }]);
+BASTAO.dados.magias = [{ nome: 'Teia', circulo_base: 2, custo: 'livre', conjuracao: 'sua' }];
+
+test('CD e ataque de magia na folha de leitura em forma não contam item fundido', async ({ context }) => {
+  const { page, erros } = await ficha(context, druida({
+    recursos: emForma('Urso Pardo'), inventario: [TIARA, BASTAO],
+    magias_preparadas: [{ nome: 'Emaranhar', circulo: 1, classe: 'Druida' }],
+  }), 'forma-folha-cd');
+  const tela = await page.evaluate(() => {
+    const caixas = [...document.querySelectorAll('.conjuracao-linha .stat-value')].map((v) => v.textContent.trim());
+    return { cd: caixas[0], ataque: caixas[1], item: document.querySelector('.magias-de-itens .magia-item').textContent };
+  });
+  expect(tela.cd).toBe('15');
+  const folha = await lerFolha(page, true);
+  expect(folha.stats['CD Magia']).toBe(tela.cd);
+  expect(folha.stats['Atq Magia']).toBe(tela.ataque);
+  expect(folha.magiasDeItens).toHaveLength(1);
+  expect(folha.magiasDeItens[0]).toContain(`CD ${tela.cd}`);
+  expect(tela.item).toContain(`CD ${tela.cd}`);
+  semErros(erros);
+});
+
+test('Fera que não existe nos dados: a folha de leitura traz os números do druida', async ({ context }) => {
+  const { page, erros } = await ficha(context, druida({ recursos: emForma('Inexistente') }), 'forma-folha-sem-fera');
+  const leitura = await lerFolha(page, true);
+  expect(leitura.marcados).toBe(0);
+  expect(leitura.stats.CA).toBe('12');
+  expect(leitura.atributos['Força']).toBe('8');
+  const nomes = await page.evaluate(async () => {
+    const { formaIndisponivel } = await import(new URL('./js/sheet/forma-numeros.js', location.href).href);
+    return formaIndisponivel();
+  });
+  expect(nomes).toBe('Inexistente');
+  semErros(erros);
+});
+
+test('Bárbaro em Fúria: a leitura traz as perícias da ficha, o papel as de sempre', async ({ context }) => {
+  const { page, erros } = await ficha(context, {
+    classe: 'Bárbaro', nivel: 3, especie: 'Humano', atributos: { ...ATRIBUTOS, forca: 18, destreza: 10 },
+    pv_max: 30, pv_atual: 30, recursos: { furia_ativa: true },
+  }, 'forma-folha-furia');
+  const { folha } = await conferirIgualdade(page);
+  const papel = await lerFolha(page, false);
+  expect(folha.pericias['Furtividade']).toBe('+4');
+  expect(papel.pericias['Furtividade']).toBe('+0');
+  expect(folha.texto).toContain('Cortante (Fúria)');
+  expect(papel.texto).not.toContain('(Fúria)');
   semErros(erros);
 });
 
@@ -389,7 +530,7 @@ for (const equipamento of ['fundido', 'usado']) {
   });
 }
 
-test('inventário em somente leitura com a forma ativa: a arma mantém os números e não há aviso de uso', async ({ context }) => {
+test('inventário em somente leitura com a forma ativa: a arma fica sem números e há o aviso de uso', async ({ context }) => {
   const { page, erros } = await ficha(context, druida({
     inventario: [ESPADA], recursos: emForma('Urso Pardo', { equipamento: 'usado' }),
   }), 'forma-numeros-inventario-leitura');
@@ -399,8 +540,8 @@ test('inventário em somente leitura com a forma ativa: a arma mantém os númer
     estado.definirSomenteLeitura(true);
     tela.renderFichaCompleta();
   });
-  await expect(linhaEspada(page)).toContainText('Atq');
-  await expect(page.getByText(AVISO_USADO)).toHaveCount(0);
+  await expect(linhaEspada(page)).not.toContainText('Atq');
+  await expect(page.getByText(AVISO_USADO)).toHaveCount(1);
   semErros(erros);
 });
 

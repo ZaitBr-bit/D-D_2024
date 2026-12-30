@@ -34,7 +34,10 @@ export async function buscarPreferencia() {
 export async function salvarPreferencia(nome, dados, carimboLido) {
   await esperar();
   if (nuvem.erro) throw new Error(nuvem.erro);
-  if (nuvem.travar) return new Promise(() => {});
+  if (nuvem.travar) {
+    nuvem.presos = (nuvem.presos || 0) + 1;
+    return new Promise(() => {});
+  }
   nuvem.antesDeGravar?.();
   nuvem.antesDeGravar = null;
   if ((nuvem.doc?.atualizado_em ?? '') !== carimboLido) return { gravado: false };
@@ -66,6 +69,15 @@ const registro = (nomes, atualizado_em) => ({
   ordem: { criterio: 'nome', invertida: false },
   atualizado_em,
 });
+
+/** Espera a condição, em vez de um tempo fixo, que falha com a máquina carregada. */
+async function ate(condicao) {
+  const limite = Date.now() + 10_000;
+  while (!condicao()) {
+    if (Date.now() > limite) throw new Error('condição não atendida em 10 s');
+    await new Promise((r) => setTimeout(r, 5));
+  }
+}
 
 /** Nomes das pastas guardadas no aparelho. */
 const noAparelho = () => pastas.lerPastas().pastas.map((p) => p.nome);
@@ -218,13 +230,14 @@ test('envio preso ao sair da conta não impede a sincronização seguinte', asyn
   await preparar();
   await pastas.sincronizarPastas();
   nuvem.travar = true;
+  nuvem.presos = 0;
   nova('Presa');
-  await new Promise((r) => setTimeout(r, ATRASO_MS * 3));
+  await ate(() => nuvem.presos === 1);
 
   pastas.restaurarPastasLocais();
   nuvem.travar = false;
   nova('Depois');
-  await new Promise((r) => setTimeout(r, ATRASO_MS * 5));
+  await ate(() => nuvem.doc?.pastas.some((p) => p.nome === 'Depois'));
 
   assert.deepEqual(nuvem.doc.pastas.map((p) => p.nome), ['Depois']);
 });

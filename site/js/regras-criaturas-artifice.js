@@ -5,7 +5,7 @@
 // ============================================================
 import { bonusProficiencia } from './utils.js';
 import { nivelNa, subclasseDe, nivelTotal } from './regras-multiclasse.js';
-import { estadoArtifice, modInt } from './regras-artifice.js';
+import { contagem, estadoArtifice, modInt } from './regras-artifice.js';
 
 /** Valor de um termo de fórmula: número literal, 'mod_int', 'mod_int_min1' ou 'circulo_magia'. */
 export function valorTermo(t, p, extra = {}) {
@@ -129,10 +129,15 @@ export function reviverDefensor(p, pvMax) {
   return true;
 }
 
-/** Reparar do Defensor de Aço: 3 por Descanso Longo. */
+/** Usos de Reparar do Defensor de Aço: 3 por Descanso Longo. */
+export function usosRepararDefensor(p) {
+  return contagem(3, estadoCompanheiros(p).reparar_defensor_gastos);
+}
+
+/** Gasta um Reparar do Defensor de Aço; false quando esgotado. */
 export function usarRepararDefensor(p) {
   const e = estadoCompanheiros(p);
-  if (e.reparar_defensor_gastos >= 3) return false;
+  if (usosRepararDefensor(p).disponiveis <= 0) return false;
   e.reparar_defensor_gastos += 1;
   return true;
 }
@@ -140,6 +145,11 @@ export function usarRepararDefensor(p) {
 /** Usos de Golpe Arcano (Ferreiro de Batalha 9+): mod. Int, mínimo 1. */
 export function golpeArcanoMax(p) {
   return subclasseDe(p, 'Artífice') === 'Ferreiro de Batalha' && (nivelNa(p, 'Artífice') || 0) >= 9 ? Math.max(1, modInt(p)) : 0;
+}
+
+/** Máximo e restantes de Golpe Arcano. */
+export function usosGolpeArcano(p) {
+  return contagem(golpeArcanoMax(p), estadoCompanheiros(p).golpe_arcano_gastos);
 }
 
 /** Gasta um Golpe Arcano; false quando esgotado. */

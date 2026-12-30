@@ -8,7 +8,7 @@ import { renderFichaCompleta } from './ficha.js';
 import { gastarEspaco, reservasDeEspacos } from './reservas-espacos.js';
 import {
   bonusCancao, cancaoAtiva, ehLaminaCantante, encerrarCancao, impedimentoCancao, iniciarCancao,
-  podeCancaoDefesa, reducaoCancaoDefesa, usosMaxCancao,
+  podeCancaoDefesa, reducaoCancaoDefesa, usosMaxCancao, usosRestantesCancao,
 } from '../regras-lamina-cantante.js';
 import { nivelNa } from '../regras-multiclasse.js';
 
@@ -23,7 +23,7 @@ export function renderSecaoLaminaCantante() {
   const ativa = cancaoAtiva(char);
   const motivo = impedimentoCancao(char);
   // Leitura sem criar estado: o render não grava na ficha.
-  const restantes = Math.max(0, usosMaxCancao(char) - (char.recursos?.mago?.subclasses?.lamina_cantante?.usos_gastos || 0));
+  const restantes = usosRestantesCancao(char);
   const bonus = bonusCancao(char);
   const nivel = nivelNa(char, 'Mago') || 0;
   const efeitos = [`CA +${bonus}`, 'Deslocamento +3 m', 'Vantagem em Acrobacia', `+${bonus} na Concentração`];

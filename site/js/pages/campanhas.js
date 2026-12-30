@@ -9,7 +9,12 @@ import {
 } from '../campanha.js';
 import { renderSheet, encerrarLeitura } from './sheet.js';
 import { resumoDoPersonagem, ordenarParaMestre, linkDeConvite } from '../regras-campanha.js';
-import { classesDe } from '../regras-multiclasse.js';
+import { classesDe, temClasse } from '../regras-multiclasse.js';
+import { estadoFormaSelvagem } from '../regras-forma-selvagem.js';
+import { lerBlocoFera } from '../regras-bloco-fera.js';
+import { caEmForma, passivaEmForma } from '../regras-numeros-forma.js';
+import { forcaPrimordialAtiva } from '../sheet/combate.js';
+import { carregarCriaturasFamiliar, criaturasApendice } from '../sheet/familiar.js';
 import { migrarEspacosDeMagia } from '../regras-multiclasse-conjuracao.js';
 import { montarReservasDeEspacos } from '../sheet/reservas-espacos.js';
 import { resolverPassivosTalentos } from '../talentos-effects.js';
@@ -692,6 +697,7 @@ function _acompanharMestre(corpo, cid, atual, aplicarConvite) {
   const lista = corpo.querySelector('#mesa-fichas');
   const aviso = corpo.querySelector('#mesa-aviso');
   const classes = new Map();
+  const feras = { pedidas: false, concluidas: false };
   let fichas = null;
   let perfis = [];
   let caiu = false;
@@ -738,7 +744,7 @@ function _acompanharMestre(corpo, cid, atual, aplicarConvite) {
       return;
     }
     const semRede = caiu || navigator.onLine === false;
-    itens = fichas.map((f) => _itemDoMestre(f, perfis, classes, semRede || f.doCache));
+    itens = fichas.map((f) => _itemDoMestre(f, perfis, classes, feras, semRede || f.doCache));
     _atualizarItens(lista, 'pid', 'ficha-mesa-acao',
       ordenarParaMestre(itens).map((i) => ({ chave: i.pid, html: i.html })));
   };
@@ -765,6 +771,7 @@ function _acompanharMestre(corpo, cid, atual, aplicarConvite) {
     desenhar();
     // Os espaços de magia dependem do JSON da classe: redesenha quando ele chega.
     _carregarClasses(recebidas, classes).then((novas) => { if (novas) desenhar(); });
+    _carregarFeras(recebidas, feras)?.then(desenhar);
   }, (mensagem) => {
     caiu = true;
     aviso.innerHTML = _erro(`A atualização ao vivo parou: ${mensagem}`);
@@ -819,8 +826,35 @@ async function _carregarClasses(fichas, classes) {
   return nomes.some((nome) => classes.has(nome));
 }
 
+/** Nome da forma ativa da ficha alheia; '' fora da forma ou com dado inesperado. */
+function _nomeDaForma(ficha) {
+  const nome = ficha && estadoFormaSelvagem(ficha)?.forma;
+  return typeof nome === 'string' ? nome : '';
+}
+
+/**
+ * Pede as Feras uma vez por tela, só quando há ficha em forma. Devolve a promessa do pedido,
+ * resolvida com sucesso ou erro; undefined se não houve pedido agora.
+ */
+function _carregarFeras(fichas, feras) {
+  if (feras.pedidas || !fichas.some((f) => _nomeDaForma(f.ficha))) return undefined;
+  feras.pedidas = true;
+  return carregarCriaturasFamiliar()
+    .catch((err) => console.warn('Mesa: Feras não carregadas:', err?.message))
+    .then(() => { feras.concluidas = true; });
+}
+
+/** Situação da forma no cartão: null fora dela; `estado` é 'carregando', 'pronta' ou 'indisponivel'. */
+function _forma(ficha, feras) {
+  const nome = _nomeDaForma(ficha);
+  if (!nome) return null;
+  const criatura = criaturasApendice().find((c) => c.nome === nome);
+  if (criatura) return { nome, estado: 'pronta', criatura };
+  return { nome, estado: feras.concluidas ? 'indisponivel' : 'carregando' };
+}
+
 /** Monta o cartão de uma ficha; o erro de uma não afeta as outras. */
-function _itemDoMestre(entrada, perfis, classes, semConfirmacao) {
+function _itemDoMestre(entrada, perfis, classes, feras, semConfirmacao) {
   const perfil = perfis.find((p) => p.pid === entrada.pid);
   const nome = perfil?.nome || 'Ficha';
   const nota = semConfirmacao
@@ -845,27 +879,37 @@ function _itemDoMestre(entrada, perfis, classes, semConfirmacao) {
   if (!entrada.ficha) return falha('Carregando a ficha…');
   try {
     const resumo = resumoDoPersonagem(entrada.ficha);
-    return { ...resumo, pid: entrada.pid, html: cartao(_resumoHtml(entrada.ficha, resumo, classes), true) };
+    return { ...resumo, pid: entrada.pid, html: cartao(_resumoHtml(entrada.ficha, resumo, classes, _forma(entrada.ficha, feras)), true) };
   } catch (err) {
     console.warn('Mesa: cartão não montado:', err?.message);
     return falha('A ficha tem dados inesperados.');
   }
 }
 
-/** CA pelo cálculo da ficha; '—' quando os dados não permitem. */
-function _ca(ficha) {
+/** CA pelo cálculo da ficha ou da forma; '—' carregando a Fera ou quando os dados não permitem. */
+function _ca(ficha, forma) {
+  if (forma?.estado === 'carregando') return '—';
   try {
-    const ca = Number(calcCA(ficha, resolverPassivosTalentos(ficha)));
+    const passivos = resolverPassivosTalentos(ficha);
+    const ca = Number(forma?.estado === 'pronta'
+      ? caEmForma(ficha, forma.criatura, passivos) : calcCA(ficha, passivos));
     return Number.isFinite(ca) ? ca : '—';
   } catch {
     return '—';
   }
 }
 
-/** Percepção passiva pelo cálculo da ficha; '—' quando os dados não permitem. */
-function _percepcao(ficha) {
+/** Percepção passiva pelo cálculo da ficha ou da forma; '—' como em `_ca`. */
+function _percepcao(ficha, forma) {
+  if (forma?.estado === 'carregando') return '—';
   try {
-    const valor = Number(calcPercepcaoPassiva(ficha));
+    // Mesmas opções de `listaDeSentidos()`: Fúria e Conhecimento Primordial.
+    const valor = Number(forma?.estado === 'pronta'
+      ? passivaEmForma(ficha, lerBlocoFera(forma.criatura), 'Percepção', {
+        emFuria: temClasse(ficha, 'Bárbaro') && ficha.recursos?.furia_ativa === true,
+        forcaPrimordialAtiva: forcaPrimordialAtiva(ficha),
+      })
+      : calcPercepcaoPassiva(ficha));
     return Number.isFinite(valor) ? valor : '—';
   } catch {
     return '—';
@@ -927,11 +971,15 @@ function _quando(iso) {
 }
 
 /** Conteúdo do cartão do mestre; destaques e espaços só aparecem quando existem. */
-function _resumoHtml(ficha, resumo, classes) {
+function _resumoHtml(ficha, resumo, classes, forma) {
   const exaustao = Number(ficha.exaustao) || 0;
-  const condicoes = [...resumo.condicoes, ...(exaustao > 0 ? [`Exaustão ${exaustao}`] : [])];
+  const condicoes = exaustao > 0
+    ? [...resumo.condicoes.filter((c) => c !== 'Exaustão'), `Exaustão ${exaustao}`]
+    : resumo.condicoes;
   const concentracao = _concentracao(ficha);
+  const aviso = forma?.estado === 'indisponivel' ? ' · números da Fera indisponíveis' : '';
   const destaques = [
+    ...(forma ? [`<span>Forma Selvagem: ${escHtml(forma.nome)}${aviso}</span>`] : []),
     ...(concentracao ? [`<span class="concentracao">Concentração: ${escHtml(concentracao)}</span>`] : []),
     ...condicoes.map((c) => `<span>${escHtml(c)}</span>`),
   ].join('');
@@ -945,8 +993,8 @@ function _resumoHtml(ficha, resumo, classes) {
         <div class="char-detalhe">${escHtml(resumo.classe)}</div>
       </div>
       <div class="mesa-numeros">
-        <div class="mesa-ca"><span>CA</span> <b>${_ca(ficha)}</b></div>
-        <div class="mesa-percepcao" title="Percepção passiva"><span>Percep. pass.</span> <b>${_percepcao(ficha)}</b></div>
+        <div class="mesa-ca"><span>CA</span> <b>${_ca(ficha, forma)}</b></div>
+        <div class="mesa-percepcao" title="Percepção passiva"><span>Percep. pass.</span> <b>${_percepcao(ficha, forma)}</b></div>
       </div>
     </div>
     ${_pvHtml(ficha)}

@@ -381,3 +381,13 @@ test('forma selvagem: a marca de mantida só aceita booleano', () => {
     assert.ok(r.corrigidos.includes('recursos.druida.forma_selvagem_atual.mantida'));
   }
 });
+
+test('efeito ativo sem nome em texto recebe um nome, e o jogador consegue removê-lo', () => {
+  const bom = { nome: 'Bênção', tipo: 'buff_d20' };
+  for (const nome of [undefined, null, 7, '  ', {}]) {
+    const r = sanearFicha({ efeitos_magicos: [bom, { nome, tipo: 'condicao', condicao: 'Caído' }] });
+    assert.deepEqual(r.ficha.efeitos_magicos.map((e) => e.nome), ['Bênção', 'Efeito sem nome'], String(nome));
+    assert.deepEqual(r.corrigidos.map(rotuloCampo), ['Efeitos ativos']);
+  }
+  assert.deepEqual(sanearFicha({ efeitos_magicos: [bom] }).corrigidos, []);
+});
