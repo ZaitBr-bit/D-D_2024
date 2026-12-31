@@ -1,6 +1,6 @@
 # Backlog de Issues — ZaitBr-bit/D-D_2024
 
-> Revalidado em 2026-12-28, a partir da API do GitHub (issues abertas, sem PRs).
+> Revalidado em 2026-12-30, a partir da API do GitHub (issues abertas, sem PRs).
 > Ordenado por **tipo** (Bug / Melhoria) e depois por **complexidade**. Ticket
 > aqui é a issue do GitHub — ver [`TRIAGEM-ISSUES.md`](TRIAGEM-ISSUES.md) para
 > o procedimento de investigar e corrigir.
@@ -175,6 +175,15 @@
 >
 > **Depois, ainda em 2026-12-28** (commit `a3f1d97`, versão 3.5.0): fechada a
 > **#137** pelo commit, com `Closes`.
+>
+> **Mais tarde em 2026-12-30** (commit `fdd4a91`, versão 3.6.8): fechadas no
+> GitHub pelo commit, com `Closes`, **#14, #65 e #69**; a **#56** foi fechada
+> pelo dono como concluída, sem commit. **25 issues abertas** (contagem conferida
+> na API, lista batendo uma a uma). Não há bug aberto. Última versão publicada:
+> 3.6.8. Ordem sugerida: **#164**; a **#168** é decisão do dono (P4).
+>
+> **Em 2026-12-31** (versão 3.6.9): fechada a **#164** pelo commit, com `Closes`.
+> **24 issues abertas**. Não há bug aberto. A **#168** é decisão do dono (P4).
 
 ---
 
@@ -196,14 +205,12 @@ _(nenhuma nesta faixa no momento — ver notas de manutenção)_
 
 ### Média
 
-- [ ] **#164** (NOVA, 2026-12-18, **P3**) — Artífice Artilheiro: marcar a Arma de Fogo Arcana e somar 1d8 ao dano. Investigado: a característica só aparece como texto (`dados/tasha/artifice/classe.json:459`). Pelo livro, o bônus vale para magia **de Artífice** conjurada pela arma e entra em **uma** das rolagens de dano, não em todas como o pedido diz. Exige vincular o item (Bastão, Cajado, Varinha ou arma Marcial à Distância); o vínculo do Pacto da Lâmina (`regras-pacto-lamina.js`) serve de modelo.
 - [ ] **#22** + **#136** — Modo escuro. **Consolidar as duas** (#136 é o mesmo pedido). Nenhum `prefers-color-scheme`/`data-theme` hoje; exige tokenizar cores em CSS custom properties. Ao fazer, revisar `COR_MOEDA` (`moedas.js`), calibrada contra fundo branco.
 - [ ] **#107** (2026-09-21, **P3**) — Aba de registro de campanha: missões realizadas, histórico de XP (comentário acrescenta criaturas encontradas). Investigado: hoje só existe `char.xp` numérico (editado em `sheet/edicao.js`), sem histórico. Seção nova de diário com entradas datadas; o log de XP pode alimentar `char.xp`.
 - [ ] **#126** — Passar magias e itens de uma ficha para outra (hoje é um a um). Os dois comentários pedem compartilhar magias/itens **personalizados** entre as fichas da conta.
 
 ### Alta
 
-- [ ] **#69** + **#65** + **#14** — Reduzir/retroceder nível com histórico de progressão. **Consolidar as três** — #14 já propõe o desenho técnico (snapshot por nível).
 - [ ] **#38** + **#52** — Talentos customizados/criação de talentos. **Consolidar as duas.**
 - [ ] **#41** + **#140** — Antecedentes customizados (concede atributo + perícia + talento de origem + equipamento — 4 integrações no criador). **Consolidar as duas**: #140 (2026-10-13) pede o mesmo, citando a regra do livro (3 atributos, 1 ferramenta, 2 perícias, 1 talento de origem).
 - [ ] **#53** — Montaria na ficha (entidade nova, bloco de estatísticas de criatura). `dados/monstros/criaturas.json` (3.3.0) já traz blocos de criatura que podem servir de base.
@@ -263,11 +270,13 @@ Wanderer, Spirit Medium).
 
 - [ ] **#149** + **#153** + **#154** (2026-11-05 a 11-29, **P4**) — Níveis 21 a 40 e atributo sem limite. **Consolidar as três**: a #153 e a #154 são do mesmo autor e pedem atributo acima de 30. A #154 veio como bug, mas é pedido de regra da casa. A edição manual aceita até 30 (`TETO_ATRIBUTO_MANUAL`, `site/js/ficha-edicao-validacoes.js:42`), o máximo do livro. Níveis 21 a 40 e aumento de atributo além do máximo (20). O livro termina no nível 20 e as tabelas de classe, espaços de magia e proficiência do app também; seria regra da casa em todas as classes (progressão, dado de vida, conjuração, bônus de proficiência), no peso da #40. Decisão do dono: recusar, ou aceitar como homebrew (#47).
 
-- [ ] **#56** — Compatibilidade com iOS 15. Falta diagnóstico: precisa saber qual API/recurso quebra no dispositivo antes de estimar. O dono pediu os detalhes ao autor em 2026-12-10, sem resposta até 2026-12-28.
-
 ---
 
 ## Notas de manutenção
+
+- **Fechadas em 2026-12-30** (#14, #65, #69; commit `fdd4a91`, versão 3.6.8): **voltar de nível**. Cada subida guarda uma foto da ficha em `char.historico_niveis`, e o botão "↩ Níveis" volta para qualquer nível com foto. Itens, dinheiro, XP, PV atual e textos são mantidos (`CAMPOS_QUE_FICAM`, `regras-historico-niveis.js`); o que foi ganho com o nível ou fora dele (magias copiadas, talentos dados pelo mestre) sai, com aviso antes. Subir de novo substitui as fotos acima. Níveis subidos antes da 3.6.8 não têm foto. Tela em `sheet/historico-niveis.js`. Ficam como estão: o Artífice que perde níveis mantém itens sintonizados acima do novo limite, e os elixires e itens do Funileiro duram até o próximo Descanso Longo. Testes: `historico-niveis.test.mjs` e `historico-niveis.spec.mjs`. Spec e plano em `docs/superpowers/` (não versionados).
+
+- **Fechada em 2026-12-30** (#56, iOS 15): fechada pelo dono no GitHub como concluída, sem commit. O autor não respondeu aos dados pedidos em 2026-12-10.
 
 - **Fechada em 2026-12-28** (#137; commit `a3f1d97`, versão 3.5.0): a tela inicial passa a ter os cartões Personagens, Mesas e HomeBrew, e a lista de fichas vai para `#personagens`, com pastas e ordenação (`pastas.js`, `regras-pastas.js`, `arrastar.js`, `conta.js`). As pastas ficam em `users/{uid}/preferencias/pastas`, que precisa estar liberado nas regras do Firestore. Testes: `pastas*.test.mjs`, `tela-inicial.spec.mjs` e `pastas-*.spec.mjs`. A campanha (#168) usa o cartão Mesas; spec e plano em `docs/superpowers/` (não versionados).
 

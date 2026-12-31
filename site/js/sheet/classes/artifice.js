@@ -4,7 +4,7 @@
 // As regras ficam em site/js/regras-artifice.js.
 // ============================================================
 import { char, salvar } from '../estado.js';
-import { abrirModal, escHtml, toast } from '../../utils.js';
+import { abrirModal, escHtml, mdParaHtml, toast } from '../../utils.js';
 import {
   getEquipamentoAventura, getMagiasClasse, getIndiceMagias,
   getPlanosArtifice, getItensMagicos, getArmas, getArmaduras,
@@ -19,6 +19,7 @@ import {
 } from '../../regras-planos-artifice.js';
 import { usosGolpeArcano, usarGolpeArcano } from '../../regras-criaturas-artifice.js';
 import { nivelNa } from '../../regras-multiclasse.js';
+import { armaArcana, encerrarArmaArcana, podeSerArmaArcana, vincularArmaArcana } from '../../regras-arma-arcana.js';
 import { dadosDe } from '../contexto-classe.js';
 import { reservasDeEspacos, gastarEspaco, recuperarUmEspaco } from '../reservas-espacos.js';
 import { renderFichaCompleta } from '../ficha.js';
@@ -42,7 +43,7 @@ const CARACTERISTICAS_PASSIVAS = new Set([
 // Canhão e Defensor de Aço vivem na seção "Companheiros do Artífice"; Golpe Arcano tem controle próprio.
 const PASSIVAS_SUBCLASSE = {
   'Ferreiro de Batalha': new Set(['Ferramentas da Profissão', 'Magias de Ferreiro de Batalha', 'Pronto para a Batalha', 'Defensor de Aço', 'Ataque Extra', 'Defensor Aprimorado']),
-  'Artilheiro': new Set(['Ferramentas da Profissão', 'Magias de Artilheiro', 'Canhão Místico', 'Arma de Fogo Arcana', 'Canhão Explosivo', 'Posição Fortificada']),
+  'Artilheiro': new Set(['Ferramentas da Profissão', 'Magias de Artilheiro', 'Canhão Místico', 'Canhão Explosivo', 'Posição Fortificada']),
   'Alquimista': new Set(['Ferramentas da Profissão', 'Magias de Alquimista', 'Perito em Alquimia', 'Reagentes Restauradores', 'Maestria Química']),
   'Armeiro': new Set(['Ferramentas da Profissão', 'Magias de Armeiro', 'Ataque Extra', 'Armeiro Aprimorado', 'Armadura Perfeita']),
   'Cartógrafo': new Set(['Ferramentas da Profissão', 'Magias de Cartógrafo', 'Magia de Mapeamento', 'Precisão Guiada', 'Movimento Engenhoso', 'Atlas Superior']),
@@ -67,6 +68,45 @@ function desabilitado(cond) {
 function estaFeridoMeio() {
   const pvMax = char.pv_max_override || char.pv_max || 0;
   return (char.pv_atual || 0) <= Math.floor(pvMax / 2);
+}
+
+/** Controle da Arma de Fogo Arcana: objeto atual e botões de escolher e encerrar. */
+function controleArmaArcana() {
+  const arma = armaArcana(char);
+  const atual = arma ? `<strong>${escHtml(arma.nome)}</strong>${arma.equipado ? '' : ' (desequipada: sem o bônus)'}` : 'nenhuma';
+  return { recarga: null, summary: '',
+    body: linha(`<span style="font-size:0.8rem" data-arma-arcana-atual>Objeto: ${atual}</span>
+      <button class="btn btn-sm btn-accent" data-artifice-acao="arma-arcana">Arma de fogo</button>
+      ${arma ? '<button class="btn btn-sm btn-secondary" data-artifice-acao="arma-arcana-encerrar">Encerrar vínculo</button>' : ''}`) };
+}
+
+/** Popup de escolha do objeto entalhado, em cards dos itens do inventário que servem. */
+function abrirArmaArcana() {
+  const opcoes = (char.inventario || []).map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => podeSerArmaArcana(item))
+    .map(({ item, idx }) => ({
+      id: String(idx), nome: item.nome,
+      resumo: [item.dados?.dano, item.equipado ? 'Equipada' : 'Desequipada'].filter(Boolean).join(' · '),
+      detalhe: mdParaHtml([item.descricao, item.dados?.descricao_magica || item.dados?.descricao].filter(Boolean).join('\n\n')),
+    }));
+  const atual = armaArcana(char);
+  let escolhida = atual ? String(char.inventario.indexOf(atual)) : null;
+  abrirModal('Arma de Fogo Arcana', `
+    <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:6px">Os sigilos são entalhados ao terminar um Descanso Longo. O bônus vale com o objeto equipado.</div>
+    ${opcoes.length ? '' : '<div class="text-muted" data-arma-arcana-vazio style="font-size:0.75rem">Adicione ao inventário um Bastão, Cajado, Varinha ou arma Marcial à Distância (item personalizado: com a palavra no nome).</div>'}
+    <div id="arma-arcana-lista"></div>`,
+    `<button class="btn btn-secondary" onclick="fecharModal()">Voltar</button>
+     <button class="btn btn-primary" id="btn-confirmar-arma-arcana">Confirmar</button>`);
+  montarSeletor(document.getElementById('arma-arcana-lista'), {
+    opcoes, selecionadas: escolhida ? [escolhida] : [], max: 1, busca: false,
+    aoMudar: (sel) => { escolhida = sel[0] || null; },
+  });
+  document.getElementById('btn-confirmar-arma-arcana')?.addEventListener('click', () => {
+    if (!escolhida || !vincularArmaArcana(char, char.inventario[Number(escolhida)])) { toast('Escolha um objeto.', 'error'); return; }
+    salvar();
+    window.fecharModal();
+    renderFichaCompleta();
+  });
 }
 
 /**
@@ -118,6 +158,9 @@ function controleSubclasseArtifice(f, ctx) {
       body: linha(`<button class="btn btn-sm btn-accent" data-artifice-acao="atlas">${atlas?.ativo ? 'Recriar atlas' : 'Criar atlas'}</button>
         <span style="font-size:0.75rem;color:var(--text-muted)">Portadores: +1d4 na Iniciativa</span>`) };
   }
+  // Constante pelo mesmo motivo das anteriores.
+  const artilheiro = 'Artilheiro';
+  if (ctx.subclasse === artilheiro && f.nome === 'Arma de Fogo Arcana') return controleArmaArcana();
   if (PASSIVAS_SUBCLASSE[ctx.subclasse]?.has(f.nome)) return { recarga: null, summary: '', body: '' };
   return null;
 }
@@ -475,6 +518,13 @@ export function setupEventosArtifice() {
       if (acao === 'armazenar-definir') return abrirArmazenar();
       if (acao === 'elixir-criar') return abrirCriarElixir();
       if (acao === 'atlas') return abrirAtlas();
+      if (acao === 'arma-arcana') return abrirArmaArcana();
+      if (acao === 'arma-arcana-encerrar') {
+        encerrarArmaArcana(char);
+        salvar();
+        renderFichaCompleta();
+        return;
+      }
       if (acao === 'elixir-definir') return abrirDefinirElixir(Number(btn.dataset.i));
       const chave = btn.dataset.conhecido;
       if (acao === 'replicar-criar') return abrirCriarItensReplicados();

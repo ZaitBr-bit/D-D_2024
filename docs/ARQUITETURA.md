@@ -187,6 +187,7 @@ sem navegador. A tela chama essas funções e só desenha o resultado.
 | Ordem da ficha | `regras-ordem-ficha.js` (classe principal, perfil e ordem dos blocos do turno) |
 | Resumo da ficha | `regras-resumo-ficha.js` (faixa e percentual de PV, atalho marcado) |
 | Histórico de níveis | `regras-historico-niveis.js` (foto antes de cada subida, volta a um nível, itens que o nível não sustenta) |
+| Arma de Fogo Arcana | `regras-arma-arcana.js` (objeto do Artilheiro e magias que recebem o 1d8; a lista de magias com dano é fixa) |
 | Traços da ficha | `regras-tracos-ficha.js` (linha com uso fica à vista; as demais vão para o grupo da origem) |
 
 ## Ordem da ficha

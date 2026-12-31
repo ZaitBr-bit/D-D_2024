@@ -13,13 +13,31 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.6.8';
+export const VERSAO_ATUAL = '3.6.9';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.6.9',
+    data: '2026-12-31',
+    rotulo: 'Arma Arcana',
+    resumo: 'O Artilheiro agora escolhe o objeto que vira Arma de Fogo Arcana, e a ficha marca as magias que ganham +1d8.',
+    melhorias: [
+      {
+        grupo: '✨ Artífice Artilheiro',
+        itens: [
+          'Botão "Arma de fogo" na característica Arma de Fogo Arcana: escolha um Bastão, Cajado, '
+            + 'Varinha, Cetro ou arma Marcial à Distância.',
+          'Com o objeto equipado, as magias de Artífice com dano mostram "+1d8 arma arcana". O dado '
+            + 'vale para uma rolagem de dano por conjuração e é rolado na mesa.',
+        ],
+      },
+    ],
+    correcoes: [],
+  },
   {
     versao: '3.6.8',
     data: '2026-12-30',

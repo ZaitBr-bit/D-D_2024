@@ -4,6 +4,7 @@
 // Tambem cobre as magias personalizadas do jogador.
 // Extraido de site/js/pages/sheet.js sem alteracao de comportamento.
 // ============================================================
+import { magiaRecebeArmaArcana } from '../regras-arma-arcana.js';
 import { atributoEfetivo } from '../regras-atributos.js';
 import { comQuadrados, textoComQuadrados } from '../regras-distancia.js';
 import { duracaoDeUmMinutoOuMais, textosMetamagia } from '../regras-metamagia.js';
@@ -666,7 +667,7 @@ function prioridadeConjuracao(nomeMagia) {
 }
 
 // Retorna badges HTML compactos com metadados da magia (tipo, tempo, alcance, duração)
-export function badgesMagiaRapidos(nomeMagia) {
+export function badgesMagiaRapidos(nomeMagia, entrada = null) {
   if (!indiceMagiasCache?.length) return '';
   const info = indiceMagiasCache.find(m => m.nome === nomeMagia);
   if (!info) return '';
@@ -708,6 +709,11 @@ export function badgesMagiaRapidos(nomeMagia) {
     if (alc === 'pessoal') label = 'Pessoal';
     else if (alc === 'toque') label = 'Toque';
     badges.push(`<span class="magia-tag tag-alcance">${label}</span>`);
+  }
+
+  // Arma de Fogo Arcana: depende da entrada (a classe da magia decide).
+  if (magiaRecebeArmaArcana(char, entrada)) {
+    badges.push('<span class="magia-tag tag-arma-arcana" data-selo-arma-arcana title="Arma de Fogo Arcana: conjurada como magia de Artífice, +1d8 em uma das rolagens de dano">+1d8 arma arcana</span>');
   }
 
   return `<div class="magia-tags">${badges.join('')}</div>`;
@@ -1373,7 +1379,7 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
                     <div class="magia-nome">
                       ${ehEspecial ? `<span class="badge-dominio">&#9733;</span> ` : ''}${escHtml(m.nome)}
                     </div>
-                    ${badgesMagiaRapidos(m.nome)}
+                    ${badgesMagiaRapidos(m.nome, m)}
                     ${marca.selo}
                     ${ehEspecial ? `<div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">${origemLabel}${superficies.length > 1 && m.classe ? ` · ${escHtml(m.classe)}` : ''}</div>` : ''}
                     ${(!ehEspecial && superficies.length > 1) ? `<div style="font-size:0.65rem;color:var(--text-muted);margin-top:1px" title="Classe desta magia preparada">${m.classe ? escHtml(m.classe) : 'Sem classe conhecida'}</div>` : ''}
@@ -1413,7 +1419,7 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${escHtml(m.nome)}</div>
-                    ${badgesMagiaRapidos(m.nome)}
+                    ${badgesMagiaRapidos(m.nome, m)}
                     ${marca.selo}
                     <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">Espécie</div>
                   </div>
@@ -1430,7 +1436,7 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${escHtml(m.nome)}</div>
-                    ${badgesMagiaRapidos(m.nome)}
+                    ${badgesMagiaRapidos(m.nome, m)}
                     ${marca.selo}
                     <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">${rotuloOrigemMagia(m)}</div>
                   </div>
@@ -1447,7 +1453,7 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${escHtml(m.nome)}</div>
-                    ${badgesMagiaRapidos(m.nome)}
+                    ${badgesMagiaRapidos(m.nome, m)}
                     ${marca.selo}
                     <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">${rotuloOrigemMagia(m)}</div>
                   </div>
@@ -1464,7 +1470,7 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div class="magia-nome"><span class="badge-dominio">&#9733;</span> ${escHtml(m.nome)}</div>
-                    ${badgesMagiaRapidos(m.nome)}
+                    ${badgesMagiaRapidos(m.nome, m)}
                     ${marca.selo}
                     <div style="font-size:0.65rem;color:var(--secondary);font-weight:600;margin-top:1px">Subclasse</div>
                   </div>
@@ -1485,7 +1491,7 @@ export function renderSecaoMagias(faixaRecursosHtml = '') {
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div class="magia-nome">${mods.length > 0 ? '<span class="badge-dominio">&#9889;</span> ' : ''}${escHtml(m.nome)}</div>
-                    ${badgesMagiaRapidos(m.nome)}
+                    ${badgesMagiaRapidos(m.nome, m)}
                     ${modHtml}
                     ${marca.selo}
                   </div>

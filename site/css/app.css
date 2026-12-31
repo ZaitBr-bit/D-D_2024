@@ -1089,6 +1089,7 @@ tr:hover td { background: #faf8f4; }
 .tag-inst { background: #f3e5f5; color: #6a1b9a; border-color: #e1bee7; }
 .tag-dur { background: #fce4ec; color: #ad1457; border-color: #f8bbd0; }
 .tag-alcance { background: #ede7f6; color: #5e35b1; border-color: #d1c4e9; }
+.tag-arma-arcana { background: #e0f2f1; color: #00695c; border-color: #b2dfdb; }
 
 /* Layout legado mantido para ficha / impressão */
 .magia-item {
