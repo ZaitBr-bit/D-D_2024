@@ -359,6 +359,21 @@ humana, no momento em que a entrada foi escrita. Se a curadoria errou (leu mal
 o livro ou mal o código), o teste passa dos dois lados e o erro não é pego
 aqui.
 
+## Specs das telas do criador (passos 1 a 4)
+
+Rodam em 390 × 844 e preenchem os passos pelos auxiliares de `../e2e/regras/criador-helpers.mjs`:
+`abrirCard` (abre "Trocar" antes de clicar na grade), `marcarOpcoes` e `opcoesOferecidas` (listas em
+cards dos popups) e `marcarBonus` (botões do bônus do antecedente).
+
+| Spec | O que confronta |
+|---|---|
+| `criador-escolhas.spec.mjs` | Perícia, ferramenta e talento em cards nos popups de espécie e de antecedente: popup sem marcar, busca, contador, opção de outra fonte fora da lista e cancelar |
+| `criador-escolha-topo.spec.mjs` | Escolha no topo nos passos Classe, Espécie e Antecedente, cards de informação, "Trocar", "a escolher", "Bom para {classe}" e os botões de bônus |
+| `criador-atributos.spec.mjs` | Passo Atributos: conta visível nas caixas, barra de métodos, perícias em cards, altura das perícias e 360/390 px sem rolagem lateral |
+
+As regras puras dessas telas (`regras-criacao-apresentacao.js`) e os exemplos de uso das perícias ficam
+em `unidade/criacao-apresentacao.test.mjs`.
+
 ## Por que os specs Playwright vivem em `testes/e2e/regras/`
 
 `testes/regras/` guarda catálogo e motores de `node:test` — zero dependência

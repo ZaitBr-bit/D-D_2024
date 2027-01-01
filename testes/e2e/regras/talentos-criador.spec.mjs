@@ -10,6 +10,7 @@
 //      escolha) -- teste dedicado no fim do arquivo.
 // ============================================================
 import { test, expect } from '@playwright/test';
+import { abrirCard, marcarOpcoes, opcoesOferecidas } from './criador-helpers.mjs';
 import { CATALOGO_TALENTOS } from '../../regras/catalogo/talentos.mjs';
 import { lacuna } from '../../regras/lacunas-conhecidas.mjs';
 import {
@@ -70,14 +71,26 @@ async function irAteEspecies(page) {
   return page.locator('[data-especie]').count() > 0;
 }
 
+/** Número de escolhas que a lista do popup pede, pelo contador "n de m"; 0 sem lista. */
+async function maximoDeEscolhas(page, id) {
+  const contagem = page.locator(`#${id} .opcao-contagem`).first();
+  return await contagem.count() ? Number((await contagem.innerText()).split(' de ')[1]) : 0;
+}
+
+/** Marca todas as escolhas da lista e devolve as marcadas, distintas por construção. */
+async function preencherLista(page, id) {
+  await marcarOpcoes(page, id);
+  return page.locator(`#${id} [data-opcao].selecionada`).evaluateAll((els) => els.map((e) => e.dataset.opcao));
+}
+
 /**
  * Iniciado em Magia é o único talento do catálogo com `escolhas` mas SEM
- * select genérico na popup do antecedente -- `talentoExigeEscolhas` só
+ * lista de escolhas no popup do antecedente -- `talentoExigeEscolhas` só
  * reconhece Habilidoso/Artifista/Músico (site/js/creator/comum.js:196-198).
  * Suas escolhas reais (lista, atributo de conjuração, 2 truques, 1 magia de
  * 1º círculo) vivem no passo "Magias" do wizard
  * (site/js/creator/passo-magias.js:290-548), então é lá que este helper as
- * verifica -- a ausência de select na popup do antecedente NÃO é lacuna, é
+ * verifica -- a ausência da lista no popup do antecedente NÃO é lacuna, é
  * o desenho do app (confirmado empiricamente abaixo: o passo de Magias
  * oferece, valida e persiste a escolha).
  */
@@ -154,13 +167,13 @@ for (const { antecedente, talento, entrada } of CASOS) {
     const escolhaAntCard = page.locator('[data-escolha-ant]').first();
     if (await escolhaAntCard.count()) await escolhaAntCard.click();
 
-    // 1. O popup de confirmação oferece os selects de escolha do talento.
-    const selects = page.locator('.escolha-talento-antecedente');
+    // 1. O popup de confirmação oferece a lista de escolhas do talento.
+    const lista = 'escolha-talento-antecedente';
     const esperado = entrada.escolhas
       .filter((e) => ['pericia', 'ferramenta', 'pericia_ou_ferramenta',
                       'instrumento', 'ferramenta_artesao'].includes(e.tipo))
       .reduce((s, e) => s + e.qtd, 0);
-    expect(await selects.count(),
+    expect(await maximoDeEscolhas(page, lista),
       `${talento}: livro exige ${JSON.stringify(entrada.escolhas)} ao adquirir`)
       .toBeGreaterThanOrEqual(esperado);
 
@@ -198,22 +211,13 @@ for (const { antecedente, talento, entrada } of CASOS) {
     //
     // Clique DIRETO no botão (não `confirmarModal`): o auto-preenchedor
     // genérico de ../helpers.mjs marca o primeiro `.selection-card` NÃO
-    // selecionado antes de sequer tocar em selects (helpers.mjs:127-129) --
+    // selecionado antes de sequer tocar em listas (helpers.mjs:127-129) --
     // e a escolha de ferramenta/instrumento de Artesão/Artista É um
     // `.selection-card` (passo-antecedente.js:91). Usado aqui, ele supriria
     // sozinho um requisito que este teste já satisfez de propósito (e
     // fecharia o modal por um motivo que o teste não estabeleceu) -- mesmo
     // achado que corrigiu o passo 2 na revisão anterior deste spec.
-    const n = await selects.count();
-    const escolhidos = [];
-    for (let i = 0; i < n; i++) {
-      const s = selects.nth(i);
-      const valores = await s.locator('option').evaluateAll(
-        (ops) => ops.map((o) => o.value).filter(Boolean));
-      const valor = valores[i % valores.length];
-      await s.selectOption(valor);
-      escolhidos.push(valor);
-    }
+    const escolhidos = await preencherLista(page, lista);
     await page.click('#popup-confirmar-antecedente');
     await page.waitForTimeout(300);
     expect(await page.locator('#modal-overlay').isVisible(),
@@ -221,7 +225,7 @@ for (const { antecedente, talento, entrada } of CASOS) {
 
     // 4. As escolhas REALMENTE persistiram no personagem em construção --
     // não basta o modal ter fechado sem erro: um app que renderiza e
-    // valida os selects mas descarta `personagem.escolhas_talento
+    // valida a lista mas descarta `personagem.escolhas_talento
     // .antecedente` (onde passo-antecedente.js:166-167 as grava, e de onde
     // passo-atributos.js:582-592/wizard.js:583-597 as leem depois para
     // aplicar as proficiências) passaria pelas asserções 1-3 sem cumprir a
@@ -260,10 +264,9 @@ test('criador: Versátil (Humano) concede Habilidoso com escolhas', async ({ con
   // (site/js/creator/passo-especie.js:356-365). Satisfazer aqui evita ler o
   // toast errado no passo negativo abaixo -- mesmo cuidado do teste do
   // antecedente com Artesão/Artista.
-  const opcoesPericia = await page.locator('#select-pericia-especie option')
-    .evaluateAll((ops) => ops.map((o) => o.value).filter(Boolean));
-  expect(opcoesPericia.length, 'select da perícia de Hábil não ofereceu opções').toBeGreaterThan(0);
-  await page.selectOption('#select-pericia-especie', opcoesPericia[0]);
+  const opcoesPericia = await opcoesOferecidas(page, 'escolha-pericia-especie');
+  expect(opcoesPericia.length, 'a lista da perícia de Hábil não ofereceu opções').toBeGreaterThan(0);
+  await marcarOpcoes(page, 'escolha-pericia-especie', [opcoesPericia[0]]);
 
   // A lista de talentos de Versátil é populada ASSINCRONAMENTE (getTalentos,
   // passo-especie.js) -- espera o card existir antes de clicar (Task 13: o
@@ -274,11 +277,11 @@ test('criador: Versátil (Humano) concede Habilidoso com escolhas', async ({ con
   await cardHabilidoso.locator('.opcao-check').click();
   await page.waitForTimeout(300);
 
-  // 1. Escolher Habilidoso no combo injeta os 3 selects de escolha do
-  // talento (renderEscolhasTalentoHtml, passo-especie.js:326-329).
-  const selects = page.locator('.escolha-talento-versatil');
-  expect(await selects.count(),
-    'Habilidoso via Versátil: livro exige 3 perícias/ferramentas, popup não ofereceu selects')
+  // 1. Escolher Habilidoso abre a lista de escolhas do talento
+  // (renderEscolhasTalentoHtml, passo-especie.js).
+  const lista = 'escolha-talento-versatil';
+  expect(await maximoDeEscolhas(page, lista),
+    'Habilidoso via Versátil: livro exige 3 perícias/ferramentas, popup não ofereceu a lista')
     .toBeGreaterThanOrEqual(3);
 
   // 2. Confirmar sem preencher é recusado, citando o talento
@@ -295,16 +298,7 @@ test('criador: Versátil (Humano) concede Habilidoso com escolhas', async ({ con
   // 3. Preenche opções distintas e confirma com sucesso (clique direto no
   // botão -- mesmo motivo do teste do antecedente: não usar o
   // auto-preenchedor genérico aqui).
-  const n = await selects.count();
-  const escolhidos = [];
-  for (let i = 0; i < n; i++) {
-    const s = selects.nth(i);
-    const valores = await s.locator('option').evaluateAll(
-      (ops) => ops.map((o) => o.value).filter(Boolean));
-    const valor = valores[i % valores.length];
-    await s.selectOption(valor);
-    escolhidos.push(valor);
-  }
+  const escolhidos = await preencherLista(page, lista);
   await page.click('#popup-confirmar-especie');
   await page.waitForTimeout(300);
   expect(await page.locator('#modal-overlay').isVisible(),
@@ -343,9 +337,8 @@ test('criador: Versátil (Humano) com talento NÃO repetível sobrevive a reabri
 
   await page.click('[data-especie="Humano"]');
   await page.waitForTimeout(400);
-  const opcoesPericia = await page.locator('#select-pericia-especie option')
-    .evaluateAll((ops) => ops.map((o) => o.value).filter(Boolean));
-  await page.selectOption('#select-pericia-especie', opcoesPericia[0]);
+  const [pericia] = await opcoesOferecidas(page, 'escolha-pericia-especie');
+  await marcarOpcoes(page, 'escolha-pericia-especie', [pericia]);
 
   const cardAlerta = page.locator('#versatil-talento-lista .opcao-card[data-opcao="Alerta"]');
   await cardAlerta.waitFor({ state: 'visible', timeout: 10_000 });
@@ -362,7 +355,7 @@ test('criador: Versátil (Humano) com talento NÃO repetível sobrevive a reabri
 
   // REABRE clicando de novo em "Humano" -- o mesmo card, mesmo fluxo que um
   // jogador usaria para revisar ou trocar a escolha da espécie.
-  await page.click('[data-especie="Humano"]');
+  await abrirCard(page, 'especie', 'Humano');
   await page.waitForTimeout(400);
   await cardAlerta.waitFor({ state: 'visible', timeout: 10_000 });
   await page.waitForTimeout(200);
@@ -394,9 +387,7 @@ test('criador: Versátil (Humano) com talento NÃO repetível sobrevive a reabri
   // num estado consistente (sem duplicar "Alerta" em `talentos`).
   await cardAlerta.locator('.opcao-check').click();
   await page.waitForTimeout(150);
-  const opcoesPericia2 = await page.locator('#select-pericia-especie option')
-    .evaluateAll((ops) => ops.map((o) => o.value).filter(Boolean));
-  await page.selectOption('#select-pericia-especie', opcoesPericia2[0]);
+  await marcarOpcoes(page, 'escolha-pericia-especie', [pericia]);
   await page.click('#popup-confirmar-especie');
   await page.waitForTimeout(300);
 

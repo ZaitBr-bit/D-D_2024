@@ -1220,6 +1220,12 @@ button.chip-magia-ativa { cursor: pointer; }
 .arrastar-alvo { outline: 2px dashed var(--primary); outline-offset: 2px; border-radius: var(--radius); }
 .modal-corpo strong, .modal-corpo .opcao-nome { overflow-wrap: anywhere; }
 .modal-corpo .opcao-card { min-width: 0; }
+/* Listas de perícia e ferramenta dos popups de criação: duas colunas em 390 px. */
+.escolha-proficiencia { margin: 8px 0; }
+.escolha-proficiencia .opcao-grid.densa { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.escolha-proficiencia .opcao-grupo span:last-child { display: none; }
+/* A posição da lista tocada é ajustada em creator/seletor-proficiencias.js, sem a ancoragem do navegador. */
+.modal-container:has(.escolha-proficiencia) { overflow-anchor: none; }
 #pasta-erro { color: var(--danger); font-size: 0.85rem; margin-top: 8px; }
 @media (max-width: 480px) {
   .char-card { flex-wrap: wrap; }
@@ -1769,6 +1775,94 @@ button.chip-magia-ativa { cursor: pointer; }
   color: var(--text-muted);
   margin-top: 2px;
 }
+
+/* Barra de opções: o radio transparente cobre o rótulo, continuando acessível por teclado. */
+.segmentado {
+  display: flex; margin: 8px 0 12px; overflow: hidden;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.segmentado label { position: relative; display: flex; flex: 1; min-width: 0; cursor: pointer; }
+.segmentado input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segmentado span {
+  display: flex; flex: 1; align-items: center; justify-content: center; min-height: 44px; padding: 4px 6px;
+  font-size: 0.85rem; font-weight: 600; text-align: center;
+}
+.segmentado input:checked + span { background: var(--primary); color: #fff; }
+.segmentado input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: -3px; }
+
+/* Bônus de atributos do antecedente */
+.bonus-cabecalho { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.bonus-situacao { font-size: 0.8rem; font-weight: 600; color: var(--accent); }
+.bonus-rotulo { margin: 8px 0 4px; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); }
+.bonus-opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.bonus-opcao {
+  flex: 1 1 auto; min-height: 44px; padding: 6px 8px; cursor: pointer;
+  font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--text);
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.bonus-opcao[hidden] { display: none; }
+.bonus-opcao[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+.bonus-opcao:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.bonus-fixo { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; font-weight: 600; }
+
+/* Passo Atributos do criador; o escopo protege o .atributo-box da ficha. */
+.criador-atributos h3 { margin-bottom: 4px; }
+.criador-atributos .segmentado { margin: 4px 0 8px; }
+.atributos-instrucao { margin-bottom: 8px; font-size: 0.85rem; }
+.atributos-instrucao.excedido { color: #7c6200; font-weight: 700; }
+.atributos-acoes { display: flex; gap: 6px; margin-bottom: 8px; }
+.atributos-sugestao { margin-bottom: 8px; white-space: normal; }
+.criador-atributos .atributos-grid { gap: 6px; }
+.criador-atributos .atributo-box { min-width: 0; padding: 6px 2px; }
+/* Abaixo de 740 px o conteúdo das caixas não cabe em seis colunas. */
+@media (max-width: 740px) { .criador-atributos .atributos-grid { grid-template-columns: repeat(3, 1fr); } }
+/* Menos, valor, mais e modificador não cabem em três colunas no celular. */
+@media (max-width: 480px) { .criador-atributos .atributos-grid:has(.counter) { grid-template-columns: repeat(2, 1fr); } }
+.atributo-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin: 2px 0; }
+.criador-atributos .atributo-mod { min-width: 26px; font-size: 1.2rem; }
+.atributo-conta { font-size: 0.75rem; color: var(--text-muted); }
+.criador-atributos .atributos-grid .form-select { width: 62px; min-height: 40px; padding: 4px 18px 4px 6px; background-position: right 5px center; font-size: 0.9rem; }
+.criador-atributos .atributos-grid .form-input { width: 54px; min-height: 40px; padding: 4px; text-align: center; font-size: 1rem; font-weight: 700; }
+.criador-atributos .atributos-grid .btn-sm { padding: 6px 8px; }
+.criador-atributos .counter { gap: 2px; }
+.criador-atributos .counter-btn { width: 28px; height: 28px; flex-shrink: 0; }
+.atributo-pontos { min-width: 18px; font-weight: 700; }
+.atributo-custo { font-size: 0.65rem; color: var(--text-muted); }
+.atributo-dados { display: flex; justify-content: center; gap: 2px; margin-top: 2px; }
+.atributo-dado { width: 20px; line-height: 20px; border-radius: 4px; background: var(--bg-input); font-size: 0.75rem; font-weight: 700; }
+.atributo-dado.descartado { background: #fee; color: #c00; text-decoration: line-through; opacity: 0.5; }
+.pericias-cabecalho { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 0 4px; }
+.pericias-cabecalho h4 { font-size: 0.95rem; color: var(--primary); }
+.pericias-situacao { font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+.pericias-seletor > .opcao-contagem { display: none; }
+.pericias-origem { margin-top: 4px; font-size: 0.8rem; color: var(--text-muted); }
+
+/* Passos Classe, Espécie e Antecedente do criador: escolha no topo e grade em "Trocar". */
+.escolha-titulo { margin-bottom: 12px; }
+.escolha-titulo + .selecao-resumo { margin-top: 0; }
+.selecao-resumo .resumo-info { min-width: 0; overflow-wrap: anywhere; }
+.escolha-dados { margin: 12px 0; }
+.escolha-linha {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px;
+  padding: 6px 0; border-bottom: 1px solid var(--border-light); font-size: 0.85rem; overflow-wrap: anywhere;
+}
+.escolha-linha dt { font-weight: 700; }
+.escolha-linha dd { margin: 0; }
+.escolha-linha .a-escolher { color: var(--primary); font-weight: 700; font-style: italic; }
+.cards-info { display: grid; gap: 6px; margin: 6px 0 12px; }
+.card-info {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; min-height: 44px; padding: 8px 12px; text-align: left; cursor: pointer;
+  font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--text);
+  background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius-sm);
+}
+.card-info:hover { border-color: var(--primary-light); }
+.card-info-seta { color: var(--text-muted); font-size: 1.2rem; }
+.escolha-trocar { margin-top: 16px; }
+.escolha-trocar > summary { min-height: 44px; gap: 8px; font-weight: 700; }
+.escolha-total { font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
+.escolha-trocar > .opcao-grid { margin-top: 8px; }
+.opcao-card .opcao-bom { color: var(--success); font-weight: 700; }
 
 /* Modal melhorado p/ desktop (centralizado) */
 @media (min-width: 769px) {

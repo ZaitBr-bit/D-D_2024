@@ -2,11 +2,16 @@
 // Passo 3: escolha de antecedente
 // Extraido de site/js/pages/creator.js sem alteracao de comportamento.
 // ============================================================
-import { getAntecedentes } from '../db.js';
-import { abrirModal, escHtml, toast } from '../utils.js';
-import { ANTECEDENTES_ESCOLHAS, configurarSelectsExclusivos, renderEscolhasTalentoHtml, talentoExigeEscolhas, talentoNumEscolhas } from './comum.js';
+import { CLASSES_INFO } from '../dados-classes.js';
+import { getAntecedentes, getTalentos } from '../db.js';
+import { antecedenteBomPara } from '../regras-criacao-apresentacao.js';
+import { nomeBaseTalento } from '../regras-criacao-troca.js';
+import { abrirModal, toast } from '../utils.js';
+import { ANTECEDENTES_ESCOLHAS, ESPECIES_ESCOLHAS, listaEscolhasTalento, renderDescricaoTalento, renderEscolhasTalentoHtml, talentoExigeEscolhas, talentoNumEscolhas } from './comum.js';
 import { renderDistribuicaoInline } from './passo-atributos.js';
+import { montarEscolhasProficiencia } from './seletor-proficiencias.js';
 import { abrirEdicao, confirmarEdicao, desfazerEdicao } from './troca-ui.js';
+import { cardsInfoHtml, desenharComEscolha, escolhaTopoHtml, ligarCardsInfo, valorDaEscolha } from './escolha-topo.js';
 import { aoMudarCriacao, dadosCache, personagem } from './wizard.js';
 
 // ============================================================
@@ -16,6 +21,35 @@ import { aoMudarCriacao, dadosCache, personagem } from './wizard.js';
 /** Busca de novo os antecedentes do livro e os guarda em dadosCache. */
 async function carregarAntecedentes() {
   dadosCache.antecedentes = (await getAntecedentes())?.antecedentes || [];
+}
+
+/** Nome do talento do antecedente, sem a referência ao capítulo. */
+function nomeDoTalento(ant) {
+  return ant.talento?.replace(/\s*\(veja.*\)/, '').trim() || '';
+}
+
+/** Talento de origem no formato dos cards de informação; o texto é carregado no toque. */
+function cardTalento(nome) {
+  return {
+    nome,
+    detalhe: async () => renderDescricaoTalento(
+      (await getTalentos())?.por_categoria?.['de Origem']?.find((t) => t.nome === nomeBaseTalento(nome))),
+  };
+}
+
+/** Linhas de dados do antecedente escolhido. */
+function dadosDoAntecedente(ant) {
+  const escolha = ANTECEDENTES_ESCOLHAS[ant.nome];
+  const talento = nomeDoTalento(ant);
+  const qtd = talentoNumEscolhas(talento);
+  return [
+    escolha
+      ? [escolha.titulo, personagem.escolhas_antecedente?.[escolha.campo] || '']
+      : ['Ferramenta', ant.ferramentas],
+    ...(qtd ? [[`Escolhas de ${talento}`, ...valorDaEscolha(personagem.escolhas_talento?.antecedente, qtd)]] : []),
+    ['Perícias', ant.pericias],
+    ['Equipamento', ant.equipamento?.replace(/\*/g, '') || ''],
+  ];
 }
 
 /** Desenha o passo. Sem a lista do livro, tenta carregá-la e, se falhar, mostra o botão de recarregar. */
@@ -35,47 +69,47 @@ export async function renderStepAntecedente(el) {
     return;
   }
 
-  // Resumo compacto se ja tem antecedente selecionado
-  let resumoHtml = '';
-  if (personagem.antecedente) {
-    const ant = antecedentes.find(a => a.nome === personagem.antecedente);
-    resumoHtml = `
-      <div class="selecao-resumo">
-        <div class="resumo-info">
-          <div class="resumo-titulo">${escHtml(personagem.antecedente)}</div>
-          <div class="resumo-detalhe">${ant?.talento?.split('(')[0]?.trim() || ''} | ${ant?.pericias || ''}</div>
-        </div>
-        <button class="btn btn-outline btn-sm" id="btn-alterar-antecedente">Alterar</button>
-      </div>`;
-  }
+  const nome = personagem.antecedente;
+  const ant = antecedentes.find(a => a.nome === nome);
+  const talento = ant ? [cardTalento(nomeDoTalento(ant))] : [];
+  const infoClasse = CLASSES_INFO[personagem.classe];
 
-  el.innerHTML = `
-    <h3 style="margin-bottom:12px">Escolha seu Antecedente</h3>
-    <div class="info-box info">O antecedente define suas perícias, ferramentas, talento de origem e distribuição de atributos.</div>
+  const gradeHtml = `
+    ${nome ? '' : '<div class="info-box info">O antecedente define suas perícias, ferramentas, talento de origem e distribuição de atributos.</div>'}
     <div class="opcao-grid ampla" id="grid-antecedentes">
       ${antecedentes.map(a => `
-        <div class="opcao-card ${personagem.antecedente === a.nome ? 'selecionada' : ''}" data-antecedente="${a.nome}">
+        <div class="opcao-card ${nome === a.nome ? 'selecionada' : ''}" data-antecedente="${a.nome}">
           <span class="opcao-check"></span>
           <div class="opcao-nome">${a.nome}</div>
           <div class="opcao-resumo">${a.talento?.split('(')[0]?.trim() || ''}</div>
+          ${antecedenteBomPara(a, infoClasse) ? `<div class="opcao-resumo opcao-bom">Bom para ${personagem.classe}</div>` : ''}
         </div>
       `).join('')}
-    </div>
-    ${resumoHtml}
-    <div id="antecedente-distribuicao" class="mt-2"></div>
-  `;
+    </div>`;
+
+  desenharComEscolha(el, escolhaTopoHtml({
+    tipo: 'antecedente',
+    titulo: nome ? 'Seu antecedente' : 'Escolha seu Antecedente',
+    nome,
+    resumo: talento[0]?.nome,
+    antes: '<div id="antecedente-distribuicao" class="mt-2"></div>',
+    dados: ant ? dadosDoAntecedente(ant) : [],
+    cards: [{ titulo: 'Talento', itens: talento }],
+    rotuloTrocar: 'Trocar de antecedente',
+    totalOpcoes: antecedentes.length,
+    gradeHtml,
+  }));
+  ligarCardsInfo(el, talento);
 
   // Clicar num card abre popup com detalhes do antecedente
   el.querySelectorAll('[data-antecedente]').forEach(card => {
     card.addEventListener('click', () => abrirPopupAntecedente(card.dataset.antecedente));
   });
 
-  document.getElementById('btn-alterar-antecedente')?.addEventListener('click', () => {
-    if (personagem.antecedente) abrirPopupAntecedente(personagem.antecedente);
-  });
+  el.querySelector('#btn-alterar-antecedente')?.addEventListener('click', () => abrirPopupAntecedente(nome));
 
   // Se ja tem antecedente, mostrar distribuicao de atributos inline
-  if (personagem.antecedente) {
+  if (nome) {
     renderDistribuicaoInline();
   }
 }
@@ -88,18 +122,22 @@ function abrirPopupAntecedente(nome) {
   // Parsear dados do antecedente
   const pericias = ant.pericias.split(',').map(p => p.trim()).filter(Boolean);
   const atributosDisponiveis = ant.valores_atributo.split(',').map(a => a.trim()).filter(Boolean);
-  const talentoNome = ant.talento?.replace(/\s*\(veja.*\)/, '').trim() || '';
+  const talentoNome = nomeDoTalento(ant);
+  const talento = [cardTalento(talentoNome)];
 
   // Escolha de ferramenta/instrumento
   const antEscolha = ANTECEDENTES_ESCOLHAS[nome];
   let escolhaHtml = '';
   if (antEscolha) {
     const valorAtual = personagem.escolhas_antecedente?.[antEscolha.campo] || '';
+    // A ferramenta que a espécie já deu sai da lista; a já marcada fica, para não apagar a escolha.
+    const daEspecie = ESPECIES_ESCOLHAS[personagem.especie]?.ferramenta ? personagem.ferramenta_especie : null;
+    const opcoes = antEscolha.opcoes.filter(opt => opt === valorAtual || opt !== daEspecie);
     escolhaHtml = `
       <div class="section-divider mt-2"><span>${antEscolha.titulo}</span></div>
       <div class="info-box info" style="font-size:0.85rem">${antEscolha.descricao}</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">
-        ${antEscolha.opcoes.map(opt => `
+        ${opcoes.map(opt => `
           <div class="opcao-card ${valorAtual === opt ? 'selecionada' : ''}"
                data-escolha-ant="${antEscolha.campo}" data-opcao-ant="${opt}"
                style="flex:1;min-width:130px;max-width:180px;cursor:pointer">
@@ -118,7 +156,12 @@ function abrirPopupAntecedente(nome) {
     escolhaTalentoHtml = renderEscolhasTalentoHtml(talentoNome, 'antecedente', concedidas);
   }
 
+  // As escolhas abrem o popup; os dados e o card do talento vêm depois.
+  const blocosDeEscolha = escolhaHtml + escolhaTalentoHtml;
   const corpoHtml = `
+    ${blocosDeEscolha}
+    ${blocosDeEscolha ? '<div class="section-divider"><span>Dados</span></div>' : ''}
+    <div class="popup-dados">
     <p style="font-size:0.85rem;margin-bottom:12px;font-style:italic">${ant.descricao || ''}</p>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:0.85rem">
       <div><strong>Perícias:</strong> ${pericias.join(', ')}</div>
@@ -129,8 +172,9 @@ function abrirPopupAntecedente(nome) {
     <div style="font-size:0.85rem;margin-top:8px">
       <strong>Equipamento:</strong> ${ant.equipamento?.replace(/\*/g, '') || ''}
     </div>
-    ${escolhaHtml}
-    ${escolhaTalentoHtml}
+    </div>
+    <div class="section-divider mt-2"><span>Talento</span></div>
+    ${cardsInfoHtml(talento)}
   `;
 
   abrirEdicao();
@@ -138,8 +182,10 @@ function abrirPopupAntecedente(nome) {
     <button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
     <button class="btn btn-primary" id="popup-confirmar-antecedente">Selecionar ${ant.nome}</button>
   `, desfazerEdicao);
+  ligarCardsInfo(document.getElementById('modal-corpo'), talento);
 
-  const atualizarTalento = configurarSelectsExclusivos('.escolha-talento-antecedente', {
+  const listaTalento = listaEscolhasTalento(talentoNome, 'antecedente', concedidas);
+  const escolhas = montarEscolhasProficiencia(listaTalento ? [listaTalento] : [], {
     popup: 'antecedente',
     novas: pericias,
     concedida: () => antEscolha && personagem.escolhas_antecedente?.[antEscolha.campo],
@@ -153,7 +199,7 @@ function abrirPopupAntecedente(nome) {
         const opcao = card.dataset.opcaoAnt;
         if (!personagem.escolhas_antecedente) personagem.escolhas_antecedente = {};
         personagem.escolhas_antecedente[campo] = opcao;
-        atualizarTalento();
+        escolhas.atualizar();
         // Atualizar visual
         document.querySelectorAll(`[data-escolha-ant="${campo}"]`).forEach(c => {
           c.classList.toggle('selecionada', c.dataset.opcaoAnt === opcao);
@@ -179,14 +225,9 @@ function abrirPopupAntecedente(nome) {
     // Validar escolhas do talento do antecedente (Habilidoso, Artifista, Musico)
     const numEsc = talentoNumEscolhas(talentoNome);
     if (numEsc > 0) {
-      const selects = document.querySelectorAll('.escolha-talento-antecedente');
-      const vals = [...selects].map(s => s.value).filter(Boolean);
+      const vals = escolhas.valores('escolha-talento-antecedente');
       if (vals.length < numEsc) {
         toast(`Selecione todas as ${numEsc} escolhas de ${talentoNome}`, 'error');
-        return;
-      }
-      if (new Set(vals).size < vals.length) {
-        toast('Não repita opções nas escolhas do talento', 'error');
         return;
       }
       if (!personagem.escolhas_talento) personagem.escolhas_talento = {};

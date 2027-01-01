@@ -13,21 +13,45 @@ export async function confirmarPopup(page, id, { trocar = false } = {}) {
   await expect(page.locator('#modal-overlay'), `o popup de #${id} deveria fechar`).toBeHidden();
 }
 
-/** Preenche os selects do seletor com `nomes`, na ordem; sem eles, cada um recebe a primeira opção livre. */
-export async function preencherSelects(page, seletor, nomes = []) {
-  const selects = page.locator(seletor);
-  for (let i = 0; i < await selects.count(); i++) {
-    const valores = await selects.nth(i).locator('option')
-      .evaluateAll((ops) => ops.filter((o) => o.value && !o.disabled).map((o) => o.value));
-    await selects.nth(i).selectOption(nomes[i] ?? valores[0]);
+/**
+ * Marca cards numa lista de escolha do popup; o card já marcado fica como está.
+ * Sem `nomes`, marca as primeiras livres até o máximo do contador; lista ausente é ignorada.
+ */
+export async function marcarOpcoes(page, idConteiner, nomes) {
+  const caixa = page.locator(`#${idConteiner}`);
+  if (!nomes && !await caixa.count()) return;
+  for (const nome of nomes || []) {
+    const card = caixa.locator(`[data-opcao="${nome}"]`);
+    if (!/selecionada/.test(await card.getAttribute('class'))) await card.locator('.opcao-check').click();
+    await expect(card).toHaveClass(/selecionada/);
   }
+  if (nomes) return;
+  const [feitas, max] = (await caixa.locator('.opcao-contagem').first().innerText()).split(' de ').map(Number);
+  for (let i = feitas; i < max; i++) {
+    await caixa.locator('[data-opcao]:not(.selecionada)').first().locator('.opcao-check').click();
+    await expect(caixa.locator('[data-opcao].selecionada')).toHaveCount(i + 1);
+  }
+}
+
+/** Nomes das opções que a lista de escolha mostra, marcadas ou não. */
+export function opcoesOferecidas(page, idConteiner) {
+  return page.locator(`#${idConteiner} [data-opcao]`).evaluateAll((els) => els.map((e) => e.dataset.opcao));
+}
+
+/** Clica no card da grade de `tipo` ('classe', 'especie' ou 'antecedente'), abrindo "Trocar" se preciso. */
+export async function abrirCard(page, tipo, nome) {
+  const card = page.locator(`[data-${tipo}="${nome}"]`);
+  await card.waitFor({ state: 'attached' });
+  const trocar = page.locator(`details[data-details-id="criador-trocar-${tipo}"]:not([open]) > summary`);
+  if (await trocar.count()) await trocar.click();
+  await card.click();
 }
 
 // `opcoes` dos três passos com popup vai para confirmarPopup.
 
 /** Passo Classe: abre o popup, marca as escolhas da classe e confirma. */
 export async function passoClasse(page, c, opcoes) {
-  await page.locator(`[data-classe="${c.classe}"]`).click();
+  await abrirCard(page, 'classe', c.classe);
   await page.locator('#popup-confirmar-classe').waitFor();
   for (const opcao of c.escolhasClasse || []) {
     await page.locator(`[data-escolha-classe][data-opcao="${opcao}"]`).click();
@@ -35,29 +59,38 @@ export async function passoClasse(page, c, opcoes) {
   await confirmarPopup(page, 'popup-confirmar-classe', opcoes);
 }
 
-/** Passo Espécie: traço, selects da espécie, talento Versátil e as escolhas dele. */
+/** Passo Espécie: traço, perícia e ferramenta da espécie, talento Versátil e as escolhas dele. */
 export async function passoEspecie(page, c, opcoes) {
-  await page.locator(`[data-especie="${c.especie}"]`).click();
+  await abrirCard(page, 'especie', c.especie);
   await page.locator('#popup-confirmar-especie').waitFor();
   if (c.traco) await page.locator(`[data-traco-escolha="${c.traco}"]`).click();
-  for (const [seletor, valor] of Object.entries(c.selects || {})) await page.selectOption(seletor, valor);
+  if (c.periciaEspecie) await marcarOpcoes(page, 'escolha-pericia-especie', c.periciaEspecie);
+  if (c.ferramentaEspecie) await marcarOpcoes(page, 'escolha-ferramenta-especie', [c.ferramentaEspecie]);
   if (c.versatil) {
     await page.locator(`#versatil-talento-lista .opcao-card[data-opcao="${c.versatil}"] .opcao-check`).click();
-    await preencherSelects(page, '.escolha-talento-versatil');
+    await marcarOpcoes(page, 'escolha-talento-versatil');
   }
   await confirmarPopup(page, 'popup-confirmar-especie', opcoes);
 }
 
+/** Toca nos botões de bônus do antecedente; o atributo já marcado fica como está. */
+export async function marcarBonus(page, mais2, mais1) {
+  for (const [grupo, nome] of [['bonus-2', mais2], ['bonus-1', mais1]]) {
+    const botao = page.locator(`#${grupo} [data-bonus-atributo="${nome}"]`);
+    if (await botao.getAttribute('aria-pressed') !== 'true') await botao.click();
+    await expect(botao).toHaveAttribute('aria-pressed', 'true');
+  }
+}
+
 /** Passo Antecedente: ferramenta, escolhas do talento e bônus (null = +1/+1/+1). */
 export async function passoAntecedente(page, c, opcoes) {
-  await page.locator(`[data-antecedente="${c.antecedente}"]`).click();
+  await abrirCard(page, 'antecedente', c.antecedente);
   await page.locator('#popup-confirmar-antecedente').waitFor();
   if (c.escolhaAnt) await page.locator(`[data-opcao-ant="${c.escolhaAnt}"]`).click();
-  await preencherSelects(page, '.escolha-talento-antecedente', c.talento);
+  await marcarOpcoes(page, 'escolha-talento-antecedente', c.talento);
   await confirmarPopup(page, 'popup-confirmar-antecedente', opcoes);
   if (c.bonus) {
-    await page.selectOption('#bonus-2', c.bonus[0]);
-    await page.selectOption('#bonus-1', c.bonus[1]);
+    await marcarBonus(page, ...c.bonus);
   } else {
     await page.locator('[name="dist-mode"][value="1-1-1"]').check();
   }
@@ -69,7 +102,7 @@ export async function passoAtributos(page, c) {
   const livres = await page.locator('#pericias-content [data-pericia]')
     .evaluateAll((els) => els.map((e) => e.dataset.pericia));
   for (const nome of livres.slice(0, c.pericias)) {
-    await page.locator(`#pericias-content [data-pericia="${nome}"]`).click();
+    await page.locator(`#pericias-content [data-pericia="${nome}"] .opcao-check`).click();
   }
 }
 
@@ -141,6 +174,8 @@ export async function irPara(page, passo) {
 
 /** Preenche do passo atual até `ultimo`, inclusive, e fica nele. O passo que a trilha não tem é pulado. */
 export async function preencherAte(page, c, ultimo) {
+  // Sem a trilha desenhada o passo atual é -1 e o preenchimento do primeiro passo seria pulado.
+  await page.locator('.wizard-step.active').waitFor();
   for (let passo = await passoAtual(page); passo <= ultimo; passo++) {
     if (!await page.locator(`.wizard-step[data-step="${passo}"]`).count()) continue;
     await irPara(page, passo);

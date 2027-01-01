@@ -30,7 +30,7 @@ const CRIACOES = [
   { classe: 'Bárbaro', pericias: 2, equip: ['A', 'A'], especie: 'Orc',
     antecedente: 'Soldado', escolhaAnt: 'Baralho', bonus: ['Força', 'Constituição'] },
   { classe: 'Bardo', pericias: 3, equip: ['A', 'B'], instrumento: 'Lira', truques: 2, magias: 4,
-    especie: 'Humano', selects: { '#select-pericia-especie': 'Natureza' }, versatil: 'Iniciado em Magia',
+    especie: 'Humano', periciaEspecie: ['Natureza'], versatil: 'Iniciado em Magia',
     antecedente: 'Artista', escolhaAnt: 'Tambor', bonus: ['Carisma', 'Destreza'],
     iniciado: [{ lista: 'Druida', atributo: 'sabedoria' }] },
   { classe: 'Bruxo', pericias: 2, equip: ['B', 'A'], truques: 2, magias: 2,
@@ -39,7 +39,7 @@ const CRIACOES = [
     especie: 'Anão', antecedente: 'Acólito', bonus: ['Sabedoria', 'Carisma'],
     iniciado: [{ atributo: 'sabedoria' }] },
   { classe: 'Druida', escolhasClasse: ['Xamã'], pericias: 2, equip: ['A', 'A'], truques: 3, magias: 4,
-    especie: 'Elfo', traco: 'Alto Elfo', selects: { '#select-pericia-especie': 'Percepção' },
+    especie: 'Elfo', traco: 'Alto Elfo', periciaEspecie: ['Percepção'],
     antecedente: 'Guia', bonus: ['Sabedoria', 'Constituição'], iniciado: [{ atributo: 'sabedoria' }] },
   { classe: 'Feiticeiro', pericias: 2, equip: ['A', 'B'], truques: 4, magias: 2,
     especie: 'Draconato', traco: 'Azul', antecedente: 'Nobre', escolhaAnt: 'Xadrez de Dragão', bonus: null },
@@ -49,20 +49,20 @@ const CRIACOES = [
     especie: 'Golias', traco: 'Resistência da Pedra (Gigante da Pedra)',
     antecedente: 'Artesão', escolhaAnt: 'Ferramentas de Ferreiro', bonus: ['Força', 'Destreza'] },
   { classe: 'Ladino', escolhasClasse: ['Furtividade', 'Percepção'], pericias: 4, equip: ['A', 'B'],
-    especie: 'Kenku', selects: { '#select-kenku-pericia-1': 'Acrobacia', '#select-kenku-pericia-2': 'Atuação' },
+    especie: 'Kenku', periciaEspecie: ['Acrobacia', 'Atuação'],
     antecedente: 'Criminoso', bonus: ['Destreza', 'Constituição'] },
   { classe: 'Mago', pericias: 2, equip: ['A', 'A'], truques: 3, magias: 6, preparadasMago: 4,
     especie: 'Gnomo', traco: 'Gnomo do Bosque', antecedente: 'Sábio', bonus: ['Inteligência', 'Constituição'],
     iniciado: [{ atributo: 'inteligencia' }] },
   { classe: 'Monge', pericias: 2, equip: ['A', 'A'],
-    especie: 'Humano', selects: { '#select-pericia-especie': 'Natureza' }, versatil: 'Habilidoso',
+    especie: 'Humano', periciaEspecie: ['Natureza'], versatil: 'Habilidoso',
     antecedente: 'Eremita', bonus: ['Sabedoria', 'Constituição'] },
   { classe: 'Paladino', pericias: 2, equip: ['A', 'B'], truques: 0, magias: 2,
-    especie: 'Renascido', traco: 'Necrótico', selects: { '#select-pericia-especie': 'Arcanismo' },
+    especie: 'Renascido', traco: 'Necrótico', periciaEspecie: ['Arcanismo'],
     antecedente: 'Guarda', escolhaAnt: 'Conjunto de Dados', bonus: ['Força', 'Sabedoria'] },
   { classe: 'Artífice', escolhasClasse: ['Ferramentas de Ferreiro'], pericias: 2, equip: ['A', 'A'],
     truques: 2, magias: 2, especie: 'Warforged',
-    selects: { '#select-pericia-especie': 'Acrobacia', '#select-ferramenta-especie': 'Kit de Veneno' },
+    periciaEspecie: ['Acrobacia'], ferramentaEspecie: 'Kit de Veneno',
     antecedente: 'Escriba', bonus: ['Inteligência', 'Destreza'] },
 ];
 
@@ -145,7 +145,7 @@ const GUERREIRO = {
 };
 // Luz é truque do Aasimar: escolhida pelo Mago Humano, precisa sair na troca.
 const MAGO_HUMANO = {
-  ...MAGO, especie: 'Humano', selects: { '#select-pericia-especie': 'Medicina' }, versatil: 'Iniciado em Magia',
+  ...MAGO, especie: 'Humano', periciaEspecie: ['Medicina'], versatil: 'Iniciado em Magia',
   truques: ['Bolha Ácida', 'Raio de Fogo', 'Luz'], iniciado: [INICIADO_MAGO, INICIADO_DRUIDA], tamanho: 'Pequeno',
 };
 const MAGO_AASIMAR = { ...MAGO, especie: 'Aasimar', tamanho: 'Pequeno' };
@@ -183,7 +183,7 @@ async function completarAtributos(page, c) {
     await page.selectOption(`[data-attr-key="${campo}"]`, { label: String(c.atributos[i]) });
   }
   for (const nome of c.pericias) {
-    await marcar(page.locator(`#pericias-content [data-pericia="${nome}"]`), { marca: /selected/ });
+    await marcar(page.locator(`#pericias-content [data-pericia="${nome}"]`), { alvo: '.opcao-check' });
   }
 }
 

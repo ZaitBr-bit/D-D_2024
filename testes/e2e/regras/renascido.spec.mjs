@@ -5,6 +5,7 @@
 // escolhas e o lembrete de Vantagem nas Salvaguardas Contra a Morte.
 // ============================================================
 import { test, expect } from '@playwright/test';
+import { marcarOpcoes } from './criador-helpers.mjs';
 import { ATRIBUTOS_REGRAS, abrirSite, abrirFicha, assentar, confirmarModal, satisfazerPasso, personagemEmCriacao, personagemSalvo, abrirIdentidade, abrirGruposTracos } from './helpers-regras.mjs';
 
 const NOME_LIVRO = 'Suplemento 2';
@@ -57,7 +58,7 @@ test('criador: Renascido tem chip Ravenloft, pede resistência e perícia e grav
   await expect(page.locator('#modal-overlay')).toBeVisible();
 
   await corpo.locator('[data-traco-escolha="Necrótico"]').click();
-  await page.selectOption('#select-pericia-especie', 'História');
+  await marcarOpcoes(page, 'escolha-pericia-especie', ['História']);
   await page.click('#popup-confirmar-especie');
   await assentar(page).catch(() => {});
 

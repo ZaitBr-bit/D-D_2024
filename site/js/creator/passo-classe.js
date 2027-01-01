@@ -8,60 +8,81 @@ import { abrirModal, escHtml, mdParaHtml, toast } from '../utils.js';
 import { CLASSES_ESCOLHAS, NIVEL_SUBCLASSE } from './comum.js';
 import { rotuloPericia } from '../opcoes-dominio.js';
 import { abrirEdicao, confirmarEdicao, desfazerEdicao } from './troca-ui.js';
-import { personagem } from './wizard.js';
+import { cardsInfoHtml, desenharComEscolha, escolhaTopoHtml, ligarCardsInfo, valorDaEscolha } from './escolha-topo.js';
+import { dadosCache, personagem } from './wizard.js';
 import { seloFonte, ligarSelosFonte } from '../fontes.js';
+
+/** Características de nível 1 que não são escolha, no formato dos cards de informação. */
+function caracteristicasNivel1(classeData) {
+  const excluir = ['Ordem Divina', 'Estilo de Luta', 'Especialista', 'Explorador Hábil', 'Acadêmico'];
+  return (classeData?.caracteristicas || [])
+    .filter((c) => c.nivel === 1 && !excluir.includes(c.nome))
+    .map((c) => ({ nome: c.nome, detalhe: `<div class="md-content">${mdParaHtml(c.descricao)}</div>` }));
+}
+
+/** Linhas dos dados da classe escolhida: as escolhas do nível e as proficiências. */
+function dadosDaClasse(nome) {
+  const info = CLASSES_INFO[nome];
+  const escolhas = Object.entries(CLASSES_ESCOLHAS[nome] || {})
+    .filter(([, config]) => (personagem.nivel || 1) >= (config.nivelMinimo || 1))
+    .map(([chave, config]) => {
+      const marcadas = [personagem.escolhas_classe?.[chave] || []].flat();
+      return [config.titulo, ...valorDaEscolha(config.tipo ? marcadas.map(rotuloPericia) : marcadas, config.maxEscolhas)];
+    });
+  return [
+    ...escolhas,
+    ['Salvaguardas', info.salvaguardas.join(', ')],
+    ['Armas', info.armas.join(', ')],
+    ['Armaduras', info.armaduras.join(', ') || 'Nenhuma'],
+    ['Perícias', `${info.num_pericias}, escolhidas no passo Atributos`],
+  ];
+}
 
 // ============================================================
 // PASSO 1: CLASSE
 // ============================================================
+/** Desenha o passo. A classe escolhida já tem os dados em dadosCache (confirmação ou rascunho). */
 export function renderStepClasse(el) {
   const classes = Object.keys(CLASSES_INFO);
+  const nome = personagem.classe;
+  const info = CLASSES_INFO[nome];
+  const caracteristicas = caracteristicasNivel1(nome ? dadosCache.classeData : null);
 
-  // Resumo compacto se ja tem classe selecionada
-  let resumoHtml = '';
-  if (personagem.classe) {
-    const info = CLASSES_INFO[personagem.classe];
-    const escolhasTxt = [];
-    if (personagem.ordem_divina) escolhasTxt.push(personagem.ordem_divina);
-    if (personagem.ordem_primal) escolhasTxt.push(personagem.ordem_primal);
-    if (personagem.escolhas_classe?.estilo_luta?.length) escolhasTxt.push(personagem.escolhas_classe.estilo_luta[0]);
-    const extra = escolhasTxt.length ? ' | ' + escHtml(escolhasTxt.join(', ')) : '';
-    resumoHtml = `
-      <div class="selecao-resumo">
-        <div class="resumo-info">
-          <div class="resumo-titulo">${personagem.classe}</div>
-          <div class="resumo-detalhe">d${info.dado_vida} | ${info.atributo_primario} | ${info.conjurador ? 'Conjurador' : 'Marcial'}${extra}</div>
-        </div>
-        <button class="btn btn-outline btn-sm" id="btn-alterar-classe">Alterar</button>
-      </div>`;
-  }
-
-  el.innerHTML = `
-    <h3 style="margin-bottom:12px">Escolha sua Classe</h3>
+  const gradeHtml = `
     <div class="opcao-grid ampla" id="grid-classes">
       ${classes.map(c => {
-        const info = CLASSES_INFO[c];
+        const opcao = CLASSES_INFO[c];
         return `
-          <div class="opcao-card ${personagem.classe === c ? 'selecionada' : ''}" data-classe="${c}">
+          <div class="opcao-card ${nome === c ? 'selecionada' : ''}" data-classe="${c}">
             <span class="opcao-check"></span>
-            <div class="opcao-nome">${c}${seloFonte(info.fonte)}</div>
-            <div class="opcao-resumo">d${info.dado_vida} &middot; ${info.atributo_primario}</div>
-            <div class="opcao-resumo">${info.conjurador ? 'Conjurador' : 'Marcial'}</div>
+            <div class="opcao-nome">${c}${seloFonte(opcao.fonte)}</div>
+            <div class="opcao-resumo">d${opcao.dado_vida} &middot; ${opcao.atributo_primario}</div>
+            <div class="opcao-resumo">${opcao.conjurador ? 'Conjurador' : 'Marcial'}</div>
           </div>`;
       }).join('')}
-    </div>
-    ${resumoHtml}
-  `;
+    </div>`;
+
+  desenharComEscolha(el, escolhaTopoHtml({
+    tipo: 'classe',
+    titulo: info ? 'Sua classe' : 'Escolha sua Classe',
+    nome: info ? nome : '',
+    seloHtml: seloFonte(info?.fonte),
+    resumo: info && `d${info.dado_vida} · ${info.atributo_primario} · ${info.conjurador ? 'Conjurador' : 'Marcial'}`,
+    dados: info ? dadosDaClasse(nome) : [],
+    cards: [{ titulo: 'No nível 1 você ganha', itens: caracteristicas }],
+    rotuloTrocar: 'Trocar de classe',
+    totalOpcoes: classes.length,
+    gradeHtml,
+  }));
 
   // Clicar num card abre popup com detalhes da classe
   el.querySelectorAll('[data-classe]').forEach(card => {
     card.addEventListener('click', () => abrirPopupClasse(card.dataset.classe));
   });
   ligarSelosFonte(el);
+  ligarCardsInfo(el, caracteristicas);
 
-  document.getElementById('btn-alterar-classe')?.addEventListener('click', () => {
-    if (personagem.classe) abrirPopupClasse(personagem.classe);
-  });
+  el.querySelector('#btn-alterar-classe')?.addEventListener('click', () => abrirPopupClasse(nome));
 }
 
 /** Abre o popup da classe. Os dados dela só vão para dadosCache ao confirmar. */
@@ -164,23 +185,19 @@ async function abrirPopupClasse(nome) {
   }
 
   // Características de nível 1
-  const caracteristicasExcluir = ['Ordem Divina', 'Estilo de Luta', 'Especialista', 'Explorador Hábil', 'Acadêmico'];
-  let caracteristicas1 = '';
-  if (classeData?.caracteristicas) {
-    const feats = classeData.caracteristicas.filter(c => c.nivel === 1 && !caracteristicasExcluir.includes(c.nome));
-    if (feats.length) {
-      caracteristicas1 = `
-        <div class="section-divider"><span>Características Nível 1</span></div>
-        ${feats.map(f => `
-          <details style="margin-bottom:8px">
-            <summary style="font-weight:600;cursor:pointer;font-size:0.9rem">${f.nome}</summary>
-            <div class="md-content" style="padding:8px 0;font-size:0.85rem">${mdParaHtml(f.descricao)}</div>
-          </details>
-        `).join('')}`;
-    }
-  }
+  const caracteristicas = caracteristicasNivel1(classeData);
+  const caracteristicas1 = caracteristicas.length
+    ? `<div class="section-divider"><span>Características Nível 1</span></div>${cardsInfoHtml(caracteristicas)}`
+    : '';
+
+  // As escolhas abrem o popup; a subclasse ainda indisponível é só informação e fica com os dados.
+  const subclasseEscolhivel = personagem.nivel >= nivelSub ? subclassesHtml : '';
+  const escolhas = subclasseEscolhivel + escolhasHtml;
 
   const corpoHtml = `
+    ${escolhas}
+    ${escolhas ? '<div class="section-divider"><span>Dados</span></div>' : ''}
+    <div class="popup-dados">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
       ${seloFonte(info.fonte)}
       <span class="badge badge-primary" style="font-size:0.9rem">d${info.dado_vida}</span>
@@ -195,8 +212,8 @@ async function abrirPopupClasse(nome) {
     <div style="font-size:0.85rem;margin-top:8px">
       <strong>Perícias (escolha ${info.num_pericias}):</strong> ${pericias}
     </div>
-    ${subclassesHtml}
-    ${escolhasHtml}
+    </div>
+    ${subclasseEscolhivel ? '' : subclassesHtml}
     ${caracteristicas1}
   `;
 
@@ -216,6 +233,7 @@ async function abrirPopupClasse(nome) {
     }
   });
   ligarSelosFonte(document.getElementById('modal-corpo'));
+  ligarCardsInfo(document.getElementById('modal-corpo'), caracteristicas);
 
   // Eventos das escolhas de classe (generico)
   if (classeEscolhas) {

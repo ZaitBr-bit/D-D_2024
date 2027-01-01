@@ -442,7 +442,7 @@ test('escolhas do talento do antecedente antigo não seguram a perícia repetida
 test('caixa em que nenhuma nova cabe na classe oferece só as novas, que pedem refazer o talento', () => {
   const antes = estadoCompleto('Guardião', 'Anão', 'Escriba');
   antes.personagem.escolhas_talento.antecedente = ['Atletismo', 'Furtividade', 'Natureza'];
-  antes.escolhas.pericias_classe_sel = ['Adestrar Animais', 'Intuição', 'Sobrevivência'];
+  antes.escolhas.pericias_classe_sel = ['Lidar com Animais', 'Intuição', 'Sobrevivência'];
   const { opcoes } = BASE.escolhasEspecie.Elfo.pericia;
   const { concedidas, cabe } = regraDoPopup(antes, 'especie', [], BASE);
   assert.deepEqual(opcoes.filter((x) => concedidas.includes(x)), ['Percepção']);
@@ -788,6 +788,9 @@ test('getEspecies: avisa com `incompleta` só quando uma expansão não carrega'
   const copia = await import(new URL('../../../site/js/db.js?sem-expansao', import.meta.url).href);
   let fora = 'eberron/especies.json';
   globalThis.fetch = async (url) => (String(url).includes(fora) ? { ok: false, status: 503 } : fetchReal(url));
+  // A falha simulada é registrada no console: silenciada para a saída do teste ficar limpa.
+  const erroReal = console.error;
+  console.error = () => {};
   try {
     const parcial = await copia.getEspecies();
     assert.equal(parcial.incompleta, true);
@@ -796,6 +799,7 @@ test('getEspecies: avisa com `incompleta` só quando uma expansão não carrega'
     const completa = await copia.getEspecies();
     assert.ok(!('incompleta' in completa) && completa.especies.some((e) => e.nome === 'Warforged'));
   } finally {
+    console.error = erroReal;
     globalThis.fetch = fetchReal;
   }
 });

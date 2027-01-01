@@ -6,8 +6,9 @@
 // ============================================================
 import { expect, test } from '@playwright/test';
 import {
+  abrirCard,
   PASSOS, confirmarPopup, estado, irPara, passoAntecedente, passoAtributos, passoClasse, passoDetalhes, passoEspecie,
-  passoEquipamento, preencherAte, preencherSelects,
+  marcarOpcoes, passoEquipamento, preencherAte,
 } from './criador-helpers.mjs';
 import { abrirSite, assentar, lerToastErro, passoAtual, personagemEmCriacao } from './helpers-regras.mjs';
 
@@ -55,9 +56,9 @@ async function esperarAlvo(page, seletor) {
 
 /** Troca o antecedente pelo aviso de troca, com as escolhas do popup. */
 async function trocarAntecedente(page, { antecedente, escolhaAnt }) {
-  await page.locator(`[data-antecedente="${antecedente}"]`).click();
+  await abrirCard(page, 'antecedente', antecedente);
   if (escolhaAnt) await page.locator(`[data-opcao-ant="${escolhaAnt}"]`).click();
-  await preencherSelects(page, '.escolha-talento-antecedente');
+  await marcarOpcoes(page, 'escolha-talento-antecedente');
   await page.locator('#popup-confirmar-antecedente').click();
   await page.locator('[data-troca-acao="trocar"]').click();
   await expect(page.locator('#modal-overlay')).toBeHidden();
@@ -105,10 +106,10 @@ test('a linha "Falta" acompanha cada escolha', async ({ context }) => {
   await ateFaltarPericias(page);
   await expect(falta).toHaveText('Falta: 2 perícias');
   const pericias = page.locator('#pericias-content [data-pericia]');
-  await pericias.nth(0).click();
+  await pericias.nth(0).locator('.opcao-check').click();
   await expect(falta).toHaveText('Falta: 1 perícia');
   await expect(daTrilha(page, 4), 'com pendência, o passo seguinte não abre pela trilha').toBeDisabled();
-  await pericias.nth(1).click();
+  await pericias.nth(1).locator('.opcao-check').click();
   await expect(falta).toHaveText('Tudo certo neste passo');
   await tocarNaTrilha(page, 4);
   expect(erros).toEqual([]);
@@ -125,8 +126,8 @@ for (const [nome, gatilho] of [['Próximo', '#btn-next'], ['a linha "Falta"', '#
     expect(await passoAtual(page)).toBe(3);
     await expect(page.locator('.toast')).toHaveCount(0);
 
-    await page.locator('#pericias-content [data-pericia]').nth(0).click();
-    await page.locator('#pericias-content [data-pericia]').nth(1).click();
+    await page.locator('#pericias-content [data-pericia] .opcao-check').nth(0).click();
+    await page.locator('#pericias-content [data-pericia] .opcao-check').nth(1).click();
     await expect(page.locator('.criador-alvo'), 'o destaque sai quando nada mais falta').toHaveCount(0);
     expect(erros).toEqual([]);
   });
@@ -258,7 +259,7 @@ test('no modo Manual, valor que passa de 20 com o bônus novo fica pendente até
   await page.locator('[name="attr-mode"][value="manual"]').check();
   await page.locator('[data-manual-key="destreza"]').fill('20');
   await tocarNaTrilha(page, 2);
-  await page.selectOption('#bonus-1', 'Destreza');
+  await page.locator('#bonus-1 [data-bonus-atributo="Destreza"]').click();
   await irPara(page, 3);
   await expect(page.locator('#criador-falta')).toHaveText('Falta: Destreza passa de 20');
   for (let i = 0; i < 2; i++) {
@@ -325,7 +326,7 @@ test('o alvo que aparece depois de uma carga lenta é esperado; o que não apare
 
 test('sair da criação logo depois de uma escolha não dá erro', async ({ context }) => {
   const { page, erros } = await abrirSite(context, '#criar');
-  await page.locator('[data-classe="Guerreiro"]').click();
+  await abrirCard(page, 'classe', 'Guerreiro');
   await page.locator('[data-escolha-classe][data-opcao="Arquearia"]').click();
   await confirmarPopup(page, 'popup-confirmar-classe');
   await page.evaluate(() => { location.hash = 'personagens'; });
@@ -396,7 +397,7 @@ test('no modo Manual, o destaque continua quando outro campo estava em edição'
   await page.locator('[name="attr-mode"][value="manual"]').check();
   await page.locator('[data-manual-key="destreza"]').fill('20');
   await tocarNaTrilha(page, 2);
-  await page.selectOption('#bonus-1', 'Destreza');
+  await page.locator('#bonus-1 [data-bonus-atributo="Destreza"]').click();
   await irPara(page, 3);
   await page.locator('[data-manual-key="forca"]').fill('12');
   // Toque que não tira o foco do campo, como no Safari do iPhone.

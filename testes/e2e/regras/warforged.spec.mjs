@@ -3,6 +3,7 @@
 // passo de espécie e escolhas de perícia e ferramenta de Projeto Especializado.
 // ============================================================
 import { test, expect } from '@playwright/test';
+import { abrirCard, marcarOpcoes } from './criador-helpers.mjs';
 import { ATRIBUTOS_REGRAS, abrirSite, abrirFicha, abrirIdentidade, abrirGruposTracos, marcarCondicao, assentar, confirmarModal, satisfazerPasso, personagemEmCriacao, textoDefesas } from './helpers-regras.mjs';
 
 /** Leva o criador até o passo de Espécie escolhendo Guerreiro (mesma semente de renascido.spec.mjs). */
@@ -39,11 +40,11 @@ test('criador: Warforged tem chip Eberron, exige perícia e ferramenta e grava a
   await expect(page.locator('#modal-overlay')).toBeVisible();
 
   // Só a perícia: ainda recusa.
-  await page.selectOption('#select-pericia-especie', 'História');
+  await marcarOpcoes(page, 'escolha-pericia-especie', ['História']);
   await page.click('#popup-confirmar-especie');
   await expect(page.locator('#modal-overlay')).toBeVisible();
 
-  await page.selectOption('#select-ferramenta-especie', 'Ferramentas de Ladrão');
+  await marcarOpcoes(page, 'escolha-ferramenta-especie', ['Ferramentas de Ladrão']);
   await page.click('#popup-confirmar-especie');
   await assentar(page).catch(() => {});
 
@@ -53,7 +54,7 @@ test('criador: Warforged tem chip Eberron, exige perícia e ferramenta e grava a
   expect(p.ferramenta_especie).toBe('Ferramentas de Ladrão');
 
   // Trocar para espécie sem essa escolha descarta a ferramenta e a perícia.
-  await page.locator('[data-especie="Anão"] .opcao-resumo').click();
+  await abrirCard(page, 'especie', 'Anão');
   await page.click('#popup-confirmar-especie');
   await page.click('[data-troca-acao="trocar"]');
   await assentar(page).catch(() => {});

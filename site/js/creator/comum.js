@@ -7,7 +7,6 @@
 // ============================================================
 import { CLASSES_INFO, IDIOMAS_COMUNS, PERICIAS } from '../dados-classes.js';
 import { mdParaHtml } from '../utils.js';
-import { rotuloPericia } from '../opcoes-dominio.js';
 import { ORDEM_CLASSE } from '../regras-ordem-classe.js';
 import { regraDoPopup } from '../regras-criacao-troca.js';
 import { dadosCache, personagem } from './wizard.js';
@@ -118,8 +117,8 @@ export const ESPECIES_ESCOLHAS = {
 
 const TABELAS_PERICIA = { classes: CLASSES_INFO, escolhasEspecie: ESPECIES_ESCOLHAS, pericias: PERICIAS.map(p => p.nome) };
 
-/** Regra das caixas de perícia do popup para o personagem em criação (ver regraDoPopup). */
-function regraDoPopupAtual(popup = null, novas = []) {
+/** Regra das listas de perícia do popup para o personagem em criação (ver regraDoPopup). */
+export function regraDoPopupAtual(popup = null, novas = []) {
   return regraDoPopup({ personagem, escolhas: dadosCache }, popup, novas, TABELAS_PERICIA);
 }
 
@@ -199,13 +198,23 @@ function _proficienciasJaAdquiridas(contexto, extras = []) {
   const doAntecedente = contexto === 'antecedente' ? dadosCache.ferramentaAntecedenteAtual?.valor : null;
   const outrosTalentos = Object.entries(personagem.escolhas_talento || {})
     .filter(([chave]) => chave !== contexto).flatMap(([, escolhas]) => escolhas || []);
+  // Só no antecedente e com a espécie que a concede; a já marcada no talento continua (rascunho antigo).
+  const daEspecie = contexto === 'antecedente' && ESPECIES_ESCOLHAS[personagem.especie]?.ferramenta
+    && !personagem.escolhas_talento?.antecedente?.includes(personagem.ferramenta_especie)
+    ? personagem.ferramenta_especie : null;
   return new Set([
+    ...(daEspecie ? [daEspecie] : []),
     ...regraDoPopupAtual(contexto === 'versatil' ? 'especie' : contexto).concedidas,
     ...[...(personagem.proficiencias_ferramentas || []), ...(personagem.proficiencias_instrumentos || [])]
       .filter(item => item !== doAntecedente),
     ...outrosTalentos,
     ...extras
   ]);
+}
+
+/** Ferramentas e instrumentos que a ferramenta da espécie não deve oferecer: os do antecedente e dos talentos dele. */
+export function proficienciasForaDaEspecie() {
+  return _proficienciasJaAdquiridas('versatil');
 }
 
 // Aviso quando a filtragem de "ja possui" deixa menos opcoes elegiveis do
@@ -217,77 +226,40 @@ function _avisoOpcoesInsuficientes(disponiveis, exigidas) {
 }
 
 /**
- * Gera HTML de selecao de escolhas para talentos que exigem (Habilidoso,
- * Artifista, Musico). `extrasJaTem` sao proficiencias concedidas pela mesma
- * selecao que abriu o popup e que ainda nao foram confirmadas -- ver
- * _proficienciasJaAdquiridas().
+ * Lista de escolhas do talento (Habilidoso, Artifista, Músico) para `montarEscolhasProficiencia`,
+ * sem o que o personagem já tem; null se o talento não exige escolha.
+ * @param {string} contexto 'antecedente' ou 'versatil'
+ * @param {string[]} extrasJaTem o que a opção aberta no popup concede e ainda não foi gravado
  */
-export function renderEscolhasTalentoHtml(talentoNome, contexto, extrasJaTem = []) {
-  // contexto: 'versatil' ou 'antecedente'
-  const prefix = `escolha-talento-${contexto}`;
-  const escolhasAtuais = personagem.escolhas_talento?.[contexto] || [];
+export function listaEscolhasTalento(talentoNome, contexto, extrasJaTem = []) {
+  const todas = talentoOpcoes(talentoNome);
+  if (!todas.length) return null;
   const jaTem = _proficienciasJaAdquiridas(contexto, extrasJaTem);
+  return {
+    id: `escolha-talento-${contexto}`,
+    max: talentoNumEscolhas(talentoNome),
+    // As que a classe ainda precisa saem em montarEscolhasProficiencia.
+    opcoes: todas.filter(opcao => !jaTem.has(opcao)),
+    selecionadas: personagem.escolhas_talento?.[contexto] || [],
+    tipo: talentoNome === 'Habilidoso' ? 'mista' : 'ferramenta',
+  };
+}
 
-  if (talentoNome === 'Habilidoso') {
-    // 3 pericias ou ferramentas a escolha, menos as que o personagem ja tem (repetida nao concede nada).
-    // As que a classe ainda precisa saem em configurarSelectsExclusivos.
-    const periciasList = PERICIAS.map(p => p.nome).filter(p => !jaTem.has(p));
-    const ferramentasList = FERRAMENTAS_TODAS.filter(f => !jaTem.has(f));
-    let html = `<div class="section-divider" style="margin-top:8px"><span>Escolhas — Habilidoso</span></div>`;
-    html += `<div class="info-box info" style="font-size:0.8rem">Escolha 3 perícias ou ferramentas para adquirir proficiência.</div>`;
-    html += _avisoOpcoesInsuficientes(periciasList.length + ferramentasList.length, 3);
-    for (let i = 0; i < 3; i++) {
-      const valorAtual = escolhasAtuais[i] || '';
-      html += `<select class="${prefix}" data-idx="${i}" style="width:100%;padding:6px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.85rem;margin:4px 0">`;
-      html += `<option value="">-- Escolha ${i + 1} --</option>`;
-      html += `<optgroup label="Pericias">`;
-      periciasList.forEach(p => {
-        html += `<option value="${p}" ${valorAtual === p ? 'selected' : ''}>${rotuloPericia(p)}</option>`;
-      });
-      html += `</optgroup><optgroup label="Ferramentas">`;
-      ferramentasList.forEach(f => {
-        html += `<option value="${f}" ${valorAtual === f ? 'selected' : ''}>${f}</option>`;
-      });
-      html += `</optgroup></select>`;
-    }
-    return html;
-  }
+// Instrução das escolhas de cada talento.
+const TEXTOS_ESCOLHAS_TALENTO = {
+  'Habilidoso': 'Escolha 3 perícias ou ferramentas para adquirir proficiência.',
+  'Artifista': 'Escolha 3 Ferramentas de Artesão para adquirir proficiência.',
+  'Músico': 'Escolha 3 Instrumentos Musicais para adquirir proficiência.',
+};
 
-  if (talentoNome === 'Artifista') {
-    const ferramentasList = FERRAMENTAS_ARTESAO.filter(f => !jaTem.has(f));
-    let html = `<div class="section-divider" style="margin-top:8px"><span>Escolhas — Artifista</span></div>`;
-    html += `<div class="info-box info" style="font-size:0.8rem">Escolha 3 Ferramentas de Artesão para adquirir proficiência.</div>`;
-    html += _avisoOpcoesInsuficientes(ferramentasList.length, 3);
-    for (let i = 0; i < 3; i++) {
-      const valorAtual = escolhasAtuais[i] || '';
-      html += `<select class="${prefix}" data-idx="${i}" style="width:100%;padding:6px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.85rem;margin:4px 0">`;
-      html += `<option value="">-- Escolha ${i + 1} --</option>`;
-      ferramentasList.forEach(f => {
-        html += `<option value="${f}" ${valorAtual === f ? 'selected' : ''}>${f}</option>`;
-      });
-      html += `</select>`;
-    }
-    return html;
-  }
-
-  if (talentoNome === 'Músico') {
-    const instrumentosList = INSTRUMENTOS_MUSICAIS.filter(inst => !jaTem.has(inst));
-    let html = `<div class="section-divider" style="margin-top:8px"><span>Escolhas — Musico</span></div>`;
-    html += `<div class="info-box info" style="font-size:0.8rem">Escolha 3 Instrumentos Musicais para adquirir proficiência.</div>`;
-    html += _avisoOpcoesInsuficientes(instrumentosList.length, 3);
-    for (let i = 0; i < 3; i++) {
-      const valorAtual = escolhasAtuais[i] || '';
-      html += `<select class="${prefix}" data-idx="${i}" style="width:100%;padding:6px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.85rem;margin:4px 0">`;
-      html += `<option value="">-- Escolha ${i + 1} --</option>`;
-      instrumentosList.forEach(inst => {
-        html += `<option value="${inst}" ${valorAtual === inst ? 'selected' : ''}>${inst}</option>`;
-      });
-      html += `</select>`;
-    }
-    return html;
-  }
-
-  return '';
+/** Título, instrução e contêiner das escolhas do talento; vazio se ele não exige escolha. */
+export function renderEscolhasTalentoHtml(talentoNome, contexto, extrasJaTem = []) {
+  const lista = listaEscolhasTalento(talentoNome, contexto, extrasJaTem);
+  if (!lista) return '';
+  return `<div class="section-divider" style="margin-top:8px"><span>Escolhas — ${talentoNome}</span></div>
+    <div class="info-box info" style="font-size:0.8rem">${TEXTOS_ESCOLHAS_TALENTO[talentoNome]}</div>
+    ${_avisoOpcoesInsuficientes(lista.opcoes.length, lista.max)}
+    <div id="${lista.id}" class="escolha-proficiencia"></div>`;
 }
 
 /**
@@ -391,57 +363,6 @@ export function talentoOpcoes(nome) {
   if (nome === 'Artifista') return [...FERRAMENTAS_ARTESAO];
   if (nome === 'Músico') return [...INSTRUMENTOS_MUSICAIS];
   return [];
-}
-
-// HTML completo de cada select já configurado: cada atualização filtra a partir dele.
-const _opcoesOriginais = new WeakMap();
-
-/** Valores de todas as opções do select, antes de qualquer filtro. */
-function opcoesDaCaixa(select) {
-  const original = document.createElement('select');
-  original.innerHTML = _opcoesOriginais.get(select);
-  return [...original.options].map(o => o.value).filter(Boolean);
-}
-
-/**
- * Liga as caixas de um popup: cada uma só oferece o que não está nas outras, não vem de outra
- * fonte e `aplicarTroca` mantém (ver regraDoPopup). Valor que deixou de caber fica vago.
- * @param {string} seletor
- * @param {{popup: 'antecedente'|'especie', novas?: string[], concedida?: () => string}} opcoes
- *   `novas`: perícias fixas do antecedente aberto. `concedida`: ferramenta marcada no mesmo popup.
- * @returns {Function} refaz as opções; chamar quando a ferramenta mudar ou novas caixas entrarem na tela
- */
-export function configurarSelectsExclusivos(seletor, { popup, novas = [], concedida } = {}) {
-  const atualizar = () => {
-    const selects = [...document.querySelectorAll(seletor)];
-    for (const select of selects) {
-      if (_opcoesOriginais.has(select)) continue;
-      _opcoesOriginais.set(select, select.innerHTML);
-      select.addEventListener('change', atualizar);
-    }
-    const ferramenta = concedida?.();
-    const { cabe } = regraDoPopupAtual(popup, novas);
-    const valores = [];
-    const opcoes = selects.map(opcoesDaCaixa);
-    const serve = (opcao, i) => opcao !== ferramenta
-      && cabe(opcao, valores.filter((valor, j) => valor && j !== i), opcoes[i]);
-    selects.forEach(({ value }, i) => { valores[i] = value && serve(value, i) ? value : ''; });
-
-    selects.forEach((select, i) => {
-      const temporario = document.createElement('select');
-      temporario.innerHTML = _opcoesOriginais.get(select);
-      temporario.querySelectorAll('option').forEach(opcao => {
-        if (opcao.value && !serve(opcao.value, i)) opcao.remove();
-      });
-      temporario.querySelectorAll('optgroup').forEach(grupo => {
-        if (!grupo.querySelector('option')) grupo.remove();
-      });
-      select.innerHTML = temporario.innerHTML;
-      select.value = valores[i];
-    });
-  };
-  atualizar();
-  return atualizar;
 }
 
 // Nível obrigatório de subclasse por classe

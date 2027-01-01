@@ -10,11 +10,13 @@
 import { ATRIBUTOS_KEYS, ATRIBUTOS_NOMES, ATRIBUTO_NOME_PARA_KEY, CLASSES_INFO, PERICIAS, POINT_BUY_CUSTOS, POINT_BUY_TOTAL, STANDARD_ARRAY } from '../dados-classes.js';
 import { recalcularAtributos } from '../regras-criacao-troca.js';
 import { bonusProficiencia, calcMod, escHtml, fmtMod } from '../utils.js';
-import { rotuloPericia } from '../opcoes-dominio.js';
-import { consolidarPericiasProficientes, periciasDeOutrasFontes } from './comum.js';
+import { origemDasPericias } from '../regras-criacao-apresentacao.js';
+import { montarSeletor } from '../ui-opcoes.js';
+import { ESPECIES_ESCOLHAS, consolidarPericiasProficientes, periciasDeOutrasFontes } from './comum.js';
+import { cartao } from './seletor-proficiencias.js';
 import { dadosCache, personagem } from './wizard.js';
 
-// Renderiza a distribuicao de atributos inline (abaixo do grid de antecedentes)
+/** Desenha os bônus do antecedente escolhido, no passo Antecedente, entre o topo e os dados. */
 export function renderDistribuicaoInline() {
   const distEl = document.getElementById('antecedente-distribuicao');
   if (!distEl) return;
@@ -28,15 +30,13 @@ export function renderDistribuicaoInline() {
 
   distEl.innerHTML = `
     <div class="card">
-      <div class="section-divider"><span>Distribuição de Atributos</span></div>
-      <div class="info-box info">Distribua +2 e +1 entre os atributos listados, ou +1/+1/+1.</div>
-      <div style="display:flex;gap:8px;margin-bottom:12px">
-        <label class="form-check">
-          <input type="radio" name="dist-mode" value="2-1" ${emTres ? '' : 'checked'}> +2 / +1
-        </label>
-        <label class="form-check">
-          <input type="radio" name="dist-mode" value="1-1-1" ${emTres ? 'checked' : ''}> +1 / +1 / +1
-        </label>
+      <div class="bonus-cabecalho">
+        <strong>Bônus de atributos</strong>
+        <span class="bonus-situacao" role="status"></span>
+      </div>
+      <div class="segmentado">
+        <label><input type="radio" name="dist-mode" value="2-1" ${emTres ? '' : 'checked'}><span>+2 e +1</span></label>
+        <label><input type="radio" name="dist-mode" value="1-1-1" ${emTres ? 'checked' : ''}><span>+1, +1 e +1</span></label>
       </div>
       <div id="dist-atributos"></div>
     </div>
@@ -70,156 +70,84 @@ function renderDistribuicaoAtributos(atributos) {
   const modo = document.querySelector('[name="dist-mode"]:checked')?.value || '2-1';
 
   if (modo === '2-1') {
-    // Função para atualizar opções disponíveis excluindo a seleção do outro dropdown
-    const buildOptions = (selected, exclude) => {
-      return atributos.map(a => {
-        const disabled = a === exclude ? 'disabled' : '';
-        const sel = a === selected ? 'selected' : '';
-        return `<option value="${a}" ${sel} ${disabled}>${a}${disabled ? ' (já selecionado)' : ''}</option>`;
-      }).join('');
-    };
-
-    const bonus2Atual = dadosCache.bonus2 || '';
-    const bonus1Atual = dadosCache.bonus1 || '';
-
-    distEl.innerHTML = `
-      <div class="row gap-1">
-        <div class="col">
-          <label class="form-label">+2 em:</label>
-          <select class="form-select" id="bonus-2">
-            <option value="">Selecione</option>
-            ${buildOptions(bonus2Atual, bonus1Atual)}
-          </select>
-        </div>
-        <div class="col">
-          <label class="form-label">+1 em:</label>
-          <select class="form-select" id="bonus-1">
-            <option value="">Selecione</option>
-            ${buildOptions(bonus1Atual, bonus2Atual)}
-          </select>
-        </div>
-      </div>
-    `;
-
-    const sel2 = document.getElementById('bonus-2');
-    const sel1 = document.getElementById('bonus-1');
-
-    const atualizar = () => {
-      dadosCache.bonus2 = sel2.value;
-      dadosCache.bonus1 = sel1.value;
-
-      // Se selecionou o mesmo, limpar o +1
-      if (sel1.value && sel1.value === sel2.value) {
-        sel1.value = '';
-        dadosCache.bonus1 = '';
-      }
-
-      // Atualizar opções desabilitadas
-      [...sel2.options].forEach(opt => {
-        opt.disabled = opt.value && opt.value === sel1.value;
-        if (opt.disabled) opt.textContent = opt.value + ' (já selecionado)';
-        else opt.textContent = opt.value || 'Selecione';
-      });
-      [...sel1.options].forEach(opt => {
-        opt.disabled = opt.value && opt.value === sel2.value;
-        if (opt.disabled) opt.textContent = opt.value + ' (já selecionado)';
-        else opt.textContent = opt.value || 'Selecione';
-      });
-
-      // Aplicar bônus
-      aplicarBonus([[sel2.value, 2], [sel1.value, 1]]);
-    };
-
-    sel2.addEventListener('change', atualizar);
-    sel1.addEventListener('change', atualizar);
-
-    // Aplicar se já tinha seleção; vindo do modo +1/+1/+1, tira o bônus dele
-    if (dadosCache.bonus2 || dadosCache.bonus1 || Object.keys(personagem.bonus_antecedente).length) atualizar();
-  } else {
-    // Modo +1/+1/+1
-    // Todos os antecedentes atuais oferecem exatamente três atributos elegíveis.
-    // Nesse caso, a distribuição é única e deve iniciar integralmente selecionada.
-    if (atributos.length === 3) dadosCache.bonus111 = [...atributos];
-    distEl.innerHTML = `
-      <div class="info-box info">Selecione 3 atributos para receber +1 cada:</div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px">
-        ${atributos.map(a => `
-          <label class="chip ${(dadosCache.bonus111 || []).includes(a) ? 'selected' : ''}" data-attr="${a}">
-            <input type="checkbox" style="display:none" value="${a}" ${(dadosCache.bonus111 || []).includes(a) ? 'checked' : ''} ${atributos.length === 3 ? 'disabled' : ''}>
-            ${a}
-          </label>
-        `).join('')}
-      </div>
-    `;
-
-    distEl.querySelectorAll('.chip').forEach(chip => {
-      chip.addEventListener('click', () => {
-        if (atributos.length === 3) return;
-        const cb = chip.querySelector('input');
-        const selecionados = distEl.querySelectorAll('input:checked');
-        if (!cb.checked && selecionados.length >= 3) return; // Máximo 3
-        cb.checked = !cb.checked;
-        chip.classList.toggle('selected', cb.checked);
-
-        dadosCache.bonus111 = [...distEl.querySelectorAll('input:checked')].map(i => i.value);
-        aplicarBonus(dadosCache.bonus111.map(attr => [attr, 1]));
-      });
-    });
-
-    // Restaurar bonus se ja tinha selecao anterior
-    if (dadosCache.bonus111?.length) aplicarBonus(dadosCache.bonus111.map(attr => [attr, 1]));
+    renderBonusDoisUm(distEl, atributos);
+    return;
   }
+  // Os antecedentes oferecem três atributos: +1/+1/+1 tem uma única distribuição.
+  dadosCache.bonus111 = [...atributos];
+  aplicarBonus(atributos.map(a => [a, 1]));
+  document.querySelector('#antecedente-distribuicao .bonus-situacao').textContent = '';
+  distEl.innerHTML = `<ul class="bonus-fixo">${atributos.map(a => `<li>${a} +1</li>`).join('')}</ul>`;
+}
+
+/** Grupos de botões "+2 em" e "+1 em"; o "+1" não mostra o atributo que recebeu o +2. */
+function renderBonusDoisUm(distEl, atributos) {
+  distEl.innerHTML = [2, 1].map(valor => `
+    <div class="bonus-rotulo" id="rotulo-bonus-${valor}">+${valor} em</div>
+    <div class="bonus-opcoes" id="bonus-${valor}" role="group" aria-labelledby="rotulo-bonus-${valor}">
+      ${atributos.map(a => `<button type="button" class="bonus-opcao" data-bonus-atributo="${a}">${a}</button>`).join('')}
+    </div>
+  `).join('');
+
+  /** Descarta o nome guardado que o antecedente não oferece. */
+  const valido = nome => (atributos.includes(nome) ? nome : '');
+  let mais2 = valido(dadosCache.bonus2);
+  let mais1 = valido(dadosCache.bonus1);
+  if (mais1 === mais2) mais1 = '';
+
+  /** Marca os botões e escreve o que falta escolher, sem redesenhar: o foco fica no botão tocado. */
+  const marcar = () => {
+    distEl.querySelectorAll('.bonus-opcao').forEach(botao => {
+      const noMaisDois = botao.parentElement.id === 'bonus-2';
+      botao.setAttribute('aria-pressed', String(botao.dataset.bonusAtributo === (noMaisDois ? mais2 : mais1)));
+      botao.hidden = !noMaisDois && botao.dataset.bonusAtributo === mais2;
+    });
+    const falta = mais2 ? (mais1 ? '' : 'falta o +1') : (mais1 ? 'falta o +2' : 'escolha os dois');
+    document.querySelector('#antecedente-distribuicao .bonus-situacao').textContent = falta;
+  };
+
+  /** Guarda a escolha, aplica o bônus ao personagem e atualiza os botões. */
+  const atualizar = () => {
+    dadosCache.bonus2 = mais2;
+    dadosCache.bonus1 = mais1;
+    aplicarBonus([[mais2, 2], [mais1, 1]]);
+    marcar();
+  };
+
+  distEl.querySelectorAll('.bonus-opcao').forEach(botao => {
+    botao.addEventListener('click', () => {
+      const nome = botao.dataset.bonusAtributo;
+      if (botao.parentElement.id === 'bonus-2') {
+        mais2 = mais2 === nome ? '' : nome;
+        if (mais1 === mais2) mais1 = '';
+      } else {
+        mais1 = mais1 === nome ? '' : nome;
+      }
+      atualizar();
+    });
+  });
+
+  // Aplicar se já tinha seleção; vindo do modo +1/+1/+1, tira o bônus dele
+  if (dadosCache.bonus2 || dadosCache.bonus1 || Object.keys(personagem.bonus_antecedente).length) atualizar();
+  else marcar();
 }
 
 // ============================================================
 // PASSO 4: ATRIBUTOS
 // ============================================================
 export function renderStepAtributos(el) {
-  const info = CLASSES_INFO[personagem.classe];
+  const metodos = [['standard', 'Padrão'], ['pointbuy', 'Pontos'], ['rolagem', '4d6'], ['manual', 'Manual']];
+  const atual = dadosCache.attrMode || 'standard';
 
   el.innerHTML = `
-    <h3 style="margin-bottom:12px">Defina seus Atributos</h3>
-    <div class="info-box info">
-      Bônus de proficiência: +${bonusProficiencia(personagem.nivel)} |
-      Atributo primário: ${info?.atributo_primario || 'N/A'}
+    <div class="criador-atributos">
+      <h3>Atributos e perícias</h3>
+      <div class="segmentado" role="radiogroup" aria-label="Método de distribuição">
+        ${metodos.map(([valor, rotulo]) => `<label><input type="radio" name="attr-mode" value="${valor}" ${valor === atual ? 'checked' : ''}><span>${rotulo}</span></label>`).join('')}
+      </div>
+      <div id="attr-content"></div>
+      <div id="pericias-content"></div>
     </div>
-
-    <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
-      <label class="form-check">
-        <input type="radio" name="attr-mode" value="standard" ${(!dadosCache.attrMode || dadosCache.attrMode === 'standard') ? 'checked' : ''}> Conjunto Padrão
-      </label>
-      <label class="form-check">
-        <input type="radio" name="attr-mode" value="pointbuy" ${dadosCache.attrMode === 'pointbuy' ? 'checked' : ''}> Compra de Pontos
-      </label>
-      <label class="form-check">
-        <input type="radio" name="attr-mode" value="rolagem" ${dadosCache.attrMode === 'rolagem' ? 'checked' : ''}> Rolagem 4d6
-      </label>
-      <label class="form-check">
-        <input type="radio" name="attr-mode" value="manual" ${dadosCache.attrMode === 'manual' ? 'checked' : ''}> Manual
-      </label>
-    </div>
-
-    <div id="attr-content"></div>
-
-    <div class="section-divider mt-2"><span>Perícias da Classe</span></div>
-    <div class="info-box info">
-      Escolha ${info?.num_pericias || 2} perícias da classe.
-      ${dadosCache.pericias_antecedente?.length ? `<br>Já possui do antecedente: <strong>${escHtml(dadosCache.pericias_antecedente.join(', '))}</strong>` : ''}
-      ${personagem.pericia_especie ? `<br>Já possui da espécie: <strong>${escHtml(personagem.pericia_especie)}</strong>` : ''}
-      ${(personagem.pericias_especie?.length) ? `<br>Já possui da espécie (Kenku): <strong>${escHtml(personagem.pericias_especie.join(', '))}</strong>` : ''}
-      ${(() => {
-        const pTalento = [];
-        if (personagem.escolhas_talento) {
-          ['antecedente', 'versatil'].forEach(ctx => {
-            (personagem.escolhas_talento[ctx] || []).forEach(e => {
-              if (PERICIAS.some(p => p.nome === e)) pTalento.push(e);
-            });
-          });
-        }
-        return pTalento.length ? `<br>Já possui dos talentos: <strong>${pTalento.join(', ')}</strong>` : '';
-      })()}
-    </div>
-    <div id="pericias-content"></div>
   `;
 
   /** Desenha o método marcado e passa os valores guardados dele para o personagem. */
@@ -239,6 +167,43 @@ export function renderStepAtributos(el) {
   el.querySelectorAll('[name="attr-mode"]').forEach(r => r.addEventListener('change', renderAttr));
   renderAttr();
   renderPericiasSeletor();
+}
+
+/** True se o atributo é primário da classe. */
+function ehPrimario(key) {
+  return Boolean(CLASSES_INFO[personagem.classe]?.atributo_primario?.includes(ATRIBUTOS_NOMES[key]));
+}
+
+/** Frase com o atributo primário da classe; vazia se a classe não informa. */
+function textoPrincipal() {
+  const primario = CLASSES_INFO[personagem.classe]?.atributo_primario;
+  return primario ? ` Principal do ${personagem.classe}: ${primario}.` : '';
+}
+
+/** Caixa de um atributo nos quatro métodos; `controle` e `extra` são HTML pronto.
+ *  Sem `base`, mostra "sem valor" e o bônus, se houver. */
+function caixaAtributoHtml({ key, base, bonus, primario, controle, extra = '' }) {
+  const temValor = base !== null && base !== undefined;
+  const total = temValor ? base + bonus : null;
+  let conta = bonus ? `sem valor · +${bonus}` : 'sem valor';
+  if (temValor) conta = bonus ? `${base} + ${bonus} = ${total}` : `total ${total}`;
+  return `
+    <div class="atributo-box ${primario ? 'destaque' : ''}" data-key="${key}">
+      <div class="atributo-nome">${ATRIBUTOS_NOMES[key]}${primario ? ' *' : ''}</div>
+      <div class="atributo-linha">${controle}<div class="atributo-mod">${temValor ? fmtMod(calcMod(total)) : '–'}</div></div>
+      <div class="atributo-conta">${escHtml(conta)}</div>
+      ${extra}
+    </div>`;
+}
+
+/** Grade das seis caixas; `dadosDe(key)` devolve base, controle e extra de cada uma. */
+function gradeAtributosHtml(dadosDe) {
+  return `<div class="atributos-grid">${ATRIBUTOS_KEYS.map(key => caixaAtributoHtml({
+    key,
+    bonus: personagem.bonus_antecedente[key] || 0,
+    primario: ehPrimario(key),
+    ...dadosDe(key),
+  })).join('')}</div>`;
 }
 
 /** Passa para o personagem os valores guardados do método marcado e refaz os totais. */
@@ -276,55 +241,40 @@ function renderPericiasSeletor() {
   const el = document.getElementById('pericias-content');
   if (!el || !info) return;
 
+  const nomes = PERICIAS.map(p => p.nome);
   const jaTem = periciasDeOutrasFontes();
-  const opcoesClasse = info.pericias_opcoes || PERICIAS.map(p => p.nome);
-  const disponiveis = opcoesClasse.filter(p => !jaTem.includes(p));
-
-  // Inicializar seleção se não tiver
-  if (!dadosCache.pericias_classe_sel) {
-    dadosCache.pericias_classe_sel = [];
-  }
+  const disponiveis = (info.pericias_opcoes || nomes).filter(p => !jaTem.includes(p));
   const maxSel = info.num_pericias;
-  dadosCache.pericias_classe_sel = [...new Set(dadosCache.pericias_classe_sel)]
+  dadosCache.pericias_classe_sel = [...new Set(dadosCache.pericias_classe_sel || [])]
     .filter(pericia => disponiveis.includes(pericia))
     .slice(0, maxSel);
 
+  const frases = [
+    ...origemDasPericias({ personagem, escolhas: dadosCache }, { escolhasEspecie: ESPECIES_ESCOLHAS, pericias: nomes }),
+    `Cada perícia soma +${bonusProficiencia(personagem.nivel)} (bônus de proficiência).`,
+  ];
   el.innerHTML = `
-    <div style="display:flex;flex-wrap:wrap;gap:6px">
-      ${disponiveis.map(p => {
-        const sel = dadosCache.pericias_classe_sel.includes(p);
-        const desabilitada = !sel && dadosCache.pericias_classe_sel.length >= maxSel;
-        return `<label class="chip ${sel ? 'selected' : ''}" data-pericia="${p}">
-          <input type="checkbox" style="display:none" value="${p}" ${sel ? 'checked' : ''} ${desabilitada ? 'disabled' : ''}>
-          ${rotuloPericia(p)}
-        </label>`;
-      }).join('')}
+    <div class="pericias-cabecalho">
+      <h4>Perícias da classe</h4>
+      <span class="pericias-situacao" role="status"></span>
     </div>
-    <div style="font-size:0.8rem;color:var(--text-muted);margin-top:6px">
-      Selecionadas: ${dadosCache.pericias_classe_sel.length}/${maxSel}
-    </div>
+    <div class="pericias-seletor escolha-proficiencia"></div>
+    ${frases.map(frase => `<p class="pericias-origem">${escHtml(frase)}</p>`).join('')}
   `;
 
-  const atualizarEstado = () => {
-    const selecionadas = [...el.querySelectorAll('input:checked')].map(input => input.value);
-    dadosCache.pericias_classe_sel = selecionadas;
-    consolidarPericiasProficientes();
-    const limiteAtingido = selecionadas.length >= maxSel;
-    el.querySelectorAll('.chip').forEach(chip => {
-      const cb = chip.querySelector('input');
-      const desabilitada = limiteAtingido && !cb.checked;
-      cb.disabled = desabilitada;
-      chip.classList.toggle('selected', cb.checked);
-      chip.classList.toggle('disabled', desabilitada);
-      chip.style.opacity = desabilitada ? '0.5' : '';
-      chip.style.cursor = desabilitada ? 'not-allowed' : '';
-    });
-    const contador = el.querySelector('div:last-child');
-    if (contador) contador.textContent = `Selecionadas: ${selecionadas.length}/${maxSel}`;
-  };
-
-  el.querySelectorAll('.chip input').forEach(cb => cb.addEventListener('change', atualizarEstado));
-  atualizarEstado();
+  const situacao = el.querySelector('.pericias-situacao');
+  montarSeletor(el.querySelector('.pericias-seletor'), {
+    opcoes: disponiveis.map(p => ({ ...cartao(p, 'pericia'), dados: { pericia: p } })),
+    max: maxSel,
+    selecionadas: dadosCache.pericias_classe_sel,
+    busca: disponiveis.length > 12,
+    aoMudar: (marcadas) => {
+      // Ordem da lista, não dos cliques: a troca de classe corta o excedente por ela.
+      dadosCache.pericias_classe_sel = disponiveis.filter(p => marcadas.includes(p));
+      consolidarPericiasProficientes();
+      situacao.textContent = `${marcadas.length} de ${maxSel}`;
+    },
+  });
 }
 
 // Rola 4d6 e descarta o menor dado
@@ -336,64 +286,30 @@ function rolar4d6() {
 }
 
 function renderRolagem4d6(el) {
-  const info = CLASSES_INFO[personagem.classe];
-
   // Inicializar valores de rolagem se necessário
   if (!dadosCache.rolagemValores) {
     dadosCache.rolagemValores = {};
     dadosCache.rolagemDados = {};
   }
   dadosCache.rolagemDados ??= {};
-
-  // Verificar se já tem valores rolados para atribuir
-  const valoresRolados = Object.values(dadosCache.rolagemValores);
-  const todosRolados = ATRIBUTOS_KEYS.every(k => dadosCache.rolagemValores[k] !== undefined);
-
-  // Montar distribuição: se usou assign mode
-  if (!dadosCache.rolagemAssign) dadosCache.rolagemAssign = {};
-  const usados = Object.values(dadosCache.rolagemAssign);
+  dadosCache.rolagemAssign ??= {};
 
   el.innerHTML = `
-    <div class="info-box info">
-      Role 4d6 para cada atributo e descarte o menor dado. Clique em "Rolar" para gerar valores.
-    </div>
-    <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
+    <p class="atributos-instrucao">Role 4d6 para cada atributo e descarte o menor dado.${textoPrincipal()}</p>
+    <div class="atributos-acoes">
       <button class="btn btn-sm btn-accent" id="btn-rolar-todos">Rolar Todos</button>
       <button class="btn btn-sm btn-secondary" id="btn-limpar-rolagem">Limpar</button>
     </div>
-    <div class="atributos-grid">
-      ${ATRIBUTOS_KEYS.map(key => {
-        const nome = ATRIBUTOS_NOMES[key];
-        const rolagemInfo = dadosCache.rolagemDados[key];
-        const valorBase = dadosCache.rolagemValores[key];
-        const bonus = personagem.bonus_antecedente[key] || 0;
-        const valorFinal = valorBase !== undefined ? valorBase + bonus : null;
-        const mod = valorFinal !== null ? calcMod(valorFinal) : null;
-        const ehPrimario = info?.atributo_primario?.includes(nome);
-
-        // Mostrar dados rolados
-        let dadosHtml = '';
-        if (rolagemInfo) {
-          dadosHtml = rolagemInfo.dados.map((d, i) =>
-            `<span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;font-size:0.75rem;font-weight:700;${i === 0 ? 'background:#fee;color:#c00;text-decoration:line-through;opacity:0.5' : 'background:var(--bg-tertiary);color:var(--text-primary)'}">${escHtml(d)}</span>`
-          ).join(' ');
-        }
-
-        return `
-          <div class="atributo-box ${ehPrimario ? 'destaque' : ''}" data-key="${key}">
-            <div class="atributo-nome">${nome}${ehPrimario ? ' *' : ''}</div>
-            <button class="btn btn-sm ${valorBase !== undefined ? 'btn-secondary' : 'btn-primary'}" data-rolar-key="${key}" style="margin:4px 0;font-size:0.75rem">
-              ${valorBase !== undefined ? 'Re-rolar' : 'Rolar'}
-            </button>
-            ${dadosHtml ? `<div style="display:flex;gap:2px;justify-content:center;margin:2px 0">${dadosHtml}</div>` : ''}
-            ${bonus > 0 ? `<div style="font-size:0.7rem;color:var(--success)">+${escHtml(bonus)} antec.</div>` : ''}
-            ${valorFinal !== null ? `
-              <div class="atributo-mod">${fmtMod(mod)}</div>
-              <div class="atributo-valor">${escHtml(valorFinal)}</div>
-            ` : '<div class="atributo-mod" style="color:var(--text-muted)">--</div>'}
-          </div>`;
-      }).join('')}
-    </div>
+    ${gradeAtributosHtml(key => {
+      const base = dadosCache.rolagemValores[key];
+      const dados = dadosCache.rolagemDados[key]?.dados;
+      return {
+        base,
+        controle: `<button class="btn btn-sm ${base !== undefined ? 'btn-secondary' : 'btn-primary'}" data-rolar-key="${key}">${base !== undefined ? 'Re-rolar' : 'Rolar'}</button>`,
+        // O primeiro dado é o descartado (ver rolar4d6).
+        extra: dados ? `<div class="atributo-dados">${dados.map((d, i) => `<span class="atributo-dado ${i === 0 ? 'descartado' : ''}">${escHtml(d)}</span>`).join('')}</div>` : '',
+      };
+    })}
   `;
 
   // Evento: rolar individual
@@ -451,50 +367,28 @@ const DISTRIBUICOES_SUGERIDAS = {
 };
 
 function renderStandardArray(el) {
-  const info = CLASSES_INFO[personagem.classe];
-  if (!dadosCache.stdAssign) {
-    dadosCache.stdAssign = {};
-  }
-
+  dadosCache.stdAssign ??= {};
   const usados = Object.values(dadosCache.stdAssign);
-  const disponiveis = STANDARD_ARRAY.filter((v, i) => !usados.includes(i));
-  const temSugestao = DISTRIBUICOES_SUGERIDAS[personagem.classe];
+  const valores = `${STANDARD_ARRAY.slice(0, -1).join(', ')} e ${STANDARD_ARRAY.at(-1)}`;
 
   el.innerHTML = `
-    <div class="info-box warning">Distribua os valores [${STANDARD_ARRAY.join(', ')}] entre seus atributos.</div>
-    ${temSugestao ? `
-      <button class="btn btn-sm btn-accent" id="btn-dist-sugerida" style="margin-bottom:8px">
-        ⚡ Usar distribuição sugerida para ${personagem.classe}
-      </button>
+    <p class="atributos-instrucao">Distribua ${valores}.${textoPrincipal()}</p>
+    ${DISTRIBUICOES_SUGERIDAS[personagem.classe] ? `
+      <button class="btn btn-accent btn-block atributos-sugestao" id="btn-dist-sugerida">Usar a sugestão para ${personagem.classe}</button>
     ` : ''}
-    <div class="atributos-grid">
-      ${ATRIBUTOS_KEYS.map(key => {
-        const nome = ATRIBUTOS_NOMES[key];
-        const assignIdx = dadosCache.stdAssign[key];
-        const valorBase = assignIdx !== undefined ? STANDARD_ARRAY[assignIdx] : null;
-        const bonus = personagem.bonus_antecedente[key] || 0;
-        const valorFinal = valorBase !== null ? valorBase + bonus : null;
-        const mod = valorFinal !== null ? calcMod(valorFinal) : null;
-        const ehPrimario = info?.atributo_primario?.includes(nome);
-
-        return `
-          <div class="atributo-box ${ehPrimario ? 'destaque' : ''}" data-key="${key}">
-            <div class="atributo-nome">${nome}${ehPrimario ? ' *' : ''}</div>
-            <select class="form-select" style="font-size:0.85rem;padding:6px;margin:4px 0" data-attr-key="${key}">
-              <option value="">--</option>
-              ${STANDARD_ARRAY.map((v, i) => {
-                const usado = usados.includes(i) && dadosCache.stdAssign[key] !== i;
-                return `<option value="${i}" ${usado ? 'disabled' : ''} ${assignIdx === i ? 'selected' : ''}>${v}</option>`;
-              }).join('')}
-            </select>
-            ${bonus > 0 ? `<div style="font-size:0.7rem;color:var(--success)">+${escHtml(bonus)} antec.</div>` : ''}
-            ${valorFinal !== null ? `
-              <div class="atributo-mod">${fmtMod(mod)}</div>
-              <div class="atributo-valor">${escHtml(valorFinal)}</div>
-            ` : '<div class="atributo-mod" style="color:var(--text-muted)">--</div>'}
-          </div>`;
-      }).join('')}
-    </div>
+    ${gradeAtributosHtml(key => {
+      const assignIdx = dadosCache.stdAssign[key];
+      return {
+        base: assignIdx !== undefined ? STANDARD_ARRAY[assignIdx] : null,
+        controle: `<select class="form-select" data-attr-key="${key}" aria-label="${ATRIBUTOS_NOMES[key]}">
+          <option value="">--</option>
+          ${STANDARD_ARRAY.map((v, i) => {
+            const usado = usados.includes(i) && assignIdx !== i;
+            return `<option value="${i}" ${usado ? 'disabled' : ''} ${assignIdx === i ? 'selected' : ''}>${v}</option>`;
+          }).join('')}
+        </select>`,
+      };
+    })}
   `;
 
   // Botão de distribuição sugerida
@@ -528,33 +422,20 @@ function renderPointBuy(el) {
   const restante = POINT_BUY_TOTAL - custoTotal;
 
   el.innerHTML = `
-    <div class="info-box ${restante < 0 ? 'warning' : 'info'}">
-      Pontos restantes: <strong>${restante}</strong> / ${POINT_BUY_TOTAL}
-    </div>
-    <div class="atributos-grid">
-      ${ATRIBUTOS_KEYS.map(key => {
-        const nome = ATRIBUTOS_NOMES[key];
-        const base = dadosCache.pbValues[key];
-        const bonus = personagem.bonus_antecedente[key] || 0;
-        const total = base + bonus;
-        const mod = calcMod(total);
-        const custo = POINT_BUY_CUSTOS[base] || 0;
-
-        return `
-          <div class="atributo-box" data-key="${key}">
-            <div class="atributo-nome">${nome}</div>
-            <div class="counter" style="justify-content:center;margin:4px 0">
-              <button class="counter-btn" data-pb-key="${key}" data-dir="-1" ${base <= 8 ? 'disabled' : ''}>-</button>
-              <span style="font-weight:700;min-width:24px;text-align:center">${escHtml(base)}</span>
-              <button class="counter-btn" data-pb-key="${key}" data-dir="+1" ${base >= 15 ? 'disabled' : ''}>+</button>
-            </div>
-            <div style="font-size:0.65rem;color:var(--text-muted)">custo: ${custo}</div>
-            ${bonus > 0 ? `<div style="font-size:0.7rem;color:var(--success)">+${escHtml(bonus)}</div>` : ''}
-            <div class="atributo-mod">${fmtMod(mod)}</div>
-            <div class="atributo-valor">${escHtml(total)}</div>
-          </div>`;
-      }).join('')}
-    </div>
+    <p class="atributos-instrucao ${restante < 0 ? 'excedido' : ''}">Pontos restantes: <strong>${restante}</strong> de ${POINT_BUY_TOTAL}.${textoPrincipal()}</p>
+    ${gradeAtributosHtml(key => {
+      const base = dadosCache.pbValues[key];
+      const nome = ATRIBUTOS_NOMES[key];
+      return {
+        base,
+        controle: `<div class="counter">
+          <button class="counter-btn" data-pb-key="${key}" data-dir="-1" aria-label="Diminuir ${nome}" ${base <= 8 ? 'disabled' : ''}>-</button>
+          <span class="atributo-pontos">${escHtml(base)}</span>
+          <button class="counter-btn" data-pb-key="${key}" data-dir="+1" aria-label="Aumentar ${nome}" ${base >= 15 ? 'disabled' : ''}>+</button>
+        </div>`,
+        extra: `<div class="atributo-custo">custo: ${POINT_BUY_CUSTOS[base] || 0}</div>`,
+      };
+    })}
   `;
 
   el.querySelectorAll('[data-pb-key]').forEach(btn => {
@@ -578,33 +459,19 @@ function renderPointBuy(el) {
  * sem herdar o piso 3, que so fazia sentido para a faixa do 4d6.
  */
 function renderManual(el) {
-  const info = CLASSES_INFO[personagem.classe];
   // Teto por atributo: o bonus do antecedente ja esta decidido quando esta
   // tela abre (o passo do antecedente vem antes, ver wizard.js).
   const tetoDe = key => 20 - (personagem.bonus_antecedente[key] || 0);
 
   el.innerHTML = `
-    <div class="info-box info">Insira seus valores manualmente (ex.: dados rolados na mesa). Mínimo: 1 | Máximo: 20 menos o bônus de antecedente do atributo</div>
-    <div class="atributos-grid">
-      ${ATRIBUTOS_KEYS.map(key => {
-        const nome = ATRIBUTOS_NOMES[key];
-        const base = personagem.atributos_base[key];
-        const bonus = personagem.bonus_antecedente[key] || 0;
-        const total = base + bonus;
-        const mod = calcMod(total);
-        const ehPrimario = info?.atributo_primario?.includes(nome);
-
-        return `
-          <div class="atributo-box ${ehPrimario ? 'destaque' : ''}">
-            <div class="atributo-nome">${nome}${ehPrimario ? ' *' : ''}</div>
-            <input type="number" class="form-input" style="text-align:center;font-size:1rem;padding:6px;font-weight:700"
-                   value="${escHtml(base)}" min="1" max="${tetoDe(key)}" data-manual-key="${key}">
-            ${bonus > 0 ? `<div style="font-size:0.7rem;color:var(--success)">+${escHtml(bonus)}</div>` : ''}
-            <div class="atributo-mod">${fmtMod(mod)}</div>
-            <div class="atributo-valor">${escHtml(total)}</div>
-          </div>`;
-      }).join('')}
-    </div>
+    <p class="atributos-instrucao">Digite seus valores (ex.: dados rolados na mesa), de 1 a 20 menos o bônus do antecedente.${textoPrincipal()}</p>
+    ${gradeAtributosHtml(key => {
+      const base = personagem.atributos_base[key];
+      return {
+        base,
+        controle: `<input type="number" class="form-input" value="${escHtml(base)}" min="1" max="${tetoDe(key)}" data-manual-key="${key}" aria-label="${ATRIBUTOS_NOMES[key]}">`,
+      };
+    })}
   `;
 
   // Grava a cada tecla dentro dos limites; o blur normaliza o que ficou fora

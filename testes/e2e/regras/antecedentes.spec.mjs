@@ -18,7 +18,7 @@
 //       Soldado), o popup oferece cards [data-escolha-ant][data-opcao-ant]
 //       -- a escolha grava em personagem.escolhas_antecedente[campo];
 //     - se o talento de origem exige escolhas (Habilidoso/Artifista/
-//       Músico), o popup injeta selects .escolha-talento-antecedente --
+//       Músico), o popup mostra a lista #escolha-talento-antecedente --
 //       gravam em personagem.escolhas_talento.antecedente (mecanismo
 //       reusado do domínio Talentos, já coberto a fundo por
 //       talentos-criador.spec.mjs; este spec só confirma que o talento
@@ -102,6 +102,7 @@
 //     pela ficha -- ver os dois testes "teto de 20" no fim do arquivo.
 // ============================================================
 import { test, expect } from '@playwright/test';
+import { marcarOpcoes } from './criador-helpers.mjs';
 import {
   CATALOGO_ANTECEDENTES, CATEGORIA_FERRAMENTA,
 } from '../../regras/catalogo/antecedentes.mjs';
@@ -124,40 +125,25 @@ function parseTalentoConcedido(bruto) {
   return { nome: (bruto || '').trim(), parametro: null };
 }
 
-// Lê as opções de um <select> de bônus de atributo (#bonus-2/#bonus-1) e
+// Lê os botões visíveis de um grupo de bônus de atributo (#bonus-2/#bonus-1) e
 // devolve, para cada uma, o valor bruto (nome em português, o que o app
-// usa como `value`) e o código normalizado (ATRIBUTO_NOME_PARA_KEY, a
+// usa em `data-bonus-atributo`) e o código normalizado (ATRIBUTO_NOME_PARA_KEY, a
 // MESMA tabela que o próprio app usa para interpretar essas opções) --
 // evita manter uma segunda tradução PT->código que poderia divergir da
 // do app.
 async function lerOpcoesAtributo(page, seletor) {
   return page.evaluate(async (sel) => {
     const { ATRIBUTO_NOME_PARA_KEY } = await import(new URL('./js/dados-classes.js', location.href).href);
-    return [...document.querySelectorAll(`${sel} option`)]
-      .map((o) => o.value).filter(Boolean)
+    return [...document.querySelectorAll(`${sel} [data-bonus-atributo]:not([hidden])`)]
+      .map((b) => b.dataset.bonusAtributo)
       .map((raw) => ({ raw, codigo: ATRIBUTO_NOME_PARA_KEY[raw] || null }));
   }, seletor);
 }
 
-// Preenche os selects de escolha do talento de origem (Habilidoso/
-// Artifista/Músico -- os únicos com `.escolha-talento-antecedente`, ver
-// comum.js:talentoExigeEscolhas) com valores distintos. Não faz nada
-// quando o talento não exige escolha (a maioria dos 16). Clique DIRETO
-// nos selects, não o auto-preenchedor genérico -- mesmo cuidado do
-// talentos-criador.spec.mjs para não engolir a escolha de ferramenta por
-// categoria do PRÓPRIO antecedente sem o teste saber.
+// Marca as escolhas do talento de origem até o máximo; sem lista, não faz nada. O auto-preenchedor
+// genérico escolheria também a ferramenta do antecedente sem o teste saber.
 async function preencherEscolhasTalento(page) {
-  const selects = page.locator('.escolha-talento-antecedente');
-  const n = await selects.count();
-  const escolhidos = [];
-  for (let i = 0; i < n; i++) {
-    const s = selects.nth(i);
-    const valores = await s.locator('option').evaluateAll((ops) => ops.map((o) => o.value).filter(Boolean));
-    const valor = valores[i % valores.length];
-    await s.selectOption(valor);
-    escolhidos.push(valor);
-  }
-  return escolhidos;
+  await marcarOpcoes(page, 'escolha-talento-antecedente');
 }
 
 // Clica no card do antecedente e, quando a ferramenta é por categoria,
@@ -229,11 +215,11 @@ for (const [indice, [nome, entrada]] of ENTRADAS.entries()) {
     const usar111 = indice % 2 === 1;
     if (!usar111) {
       const [a] = opcoesBonus2;
-      await page.selectOption('#bonus-2', a.raw);
+      await page.locator(`#bonus-2 [data-bonus-atributo="${a.raw}"]`).click();
       await page.waitForTimeout(150);
       const opcoesBonus1 = await lerOpcoesAtributo(page, '#bonus-1');
       const b = opcoesBonus1.find((o) => o.raw !== a.raw);
-      await page.selectOption('#bonus-1', b.raw);
+      await page.locator(`#bonus-1 [data-bonus-atributo="${b.raw}"]`).click();
       await page.waitForTimeout(150);
       const emDist = await personagemEmCriacao(page);
       const esperado = { [a.codigo]: 2, [b.codigo]: 1 };

@@ -4,13 +4,73 @@
 // ============================================================
 import { PERICIAS } from '../dados-classes.js';
 import { getEspecies, getTalentos } from '../db.js';
-import { abrirModal, escHtml, getDeslocamento, mdParaHtml, toast } from '../utils.js';
+import { abrirModal, getDeslocamento, getTamanho, mdParaHtml, toast } from '../utils.js';
 import { montarSeletor } from '../ui-opcoes.js';
-import { deTalentos, rotuloPericia } from '../opcoes-dominio.js';
-import { ESPECIES_ESCOLHAS, ESPECIES_TRACOS_ESCOLHA, FERRAMENTAS_TODAS, INSTRUMENTOS_MUSICAIS, configurarSelectsExclusivos, guardarEspecies, renderDescricaoTalento, renderEscolhasTalentoHtml, talentoNumEscolhas } from './comum.js';
+import { deTalentos } from '../opcoes-dominio.js';
+import { ESPECIES_ESCOLHAS, ESPECIES_TRACOS_ESCOLHA, FERRAMENTAS_TODAS, INSTRUMENTOS_MUSICAIS, guardarEspecies, listaEscolhasTalento, proficienciasForaDaEspecie, renderDescricaoTalento, renderEscolhasTalentoHtml, talentoNumEscolhas } from './comum.js';
+import { montarEscolhasProficiencia } from './seletor-proficiencias.js';
 import { abrirEdicao, confirmarEdicao, desfazerEdicao } from './troca-ui.js';
+import { cardsInfoHtml, desenharComEscolha, escolhaTopoHtml, ligarCardsInfo, valorDaEscolha } from './escolha-topo.js';
 import { aoMudarCriacao, dadosCache, personagem } from './wizard.js';
 import { seloFonte, ligarSelosFonte } from '../fontes.js';
+
+/** Separa os traços da espécie nos fixos e nas opções de traço ou linhagem, sem o traço que as agrupa. */
+function separarTracos(esp) {
+  const config = ESPECIES_TRACOS_ESCOLHA[esp.nome];
+  const tracos = esp.tracos || [];
+  if (config?.opcoes) {
+    const pais = ['Herança Dracônica', 'Linhagem Élfica', 'Legado Ínfero'];
+    return { fixos: tracos.filter(t => !pais.includes(t.nome)), opcoes: config.opcoes };
+  }
+  if (config?.tracos) {
+    const pais = ['Ancestralidade Gigante', 'Linhagem Gnômica'];
+    return {
+      fixos: tracos.filter(t => !config.tracos.includes(t.nome) && !pais.includes(t.nome)),
+      opcoes: tracos.filter(t => config.tracos.includes(t.nome)),
+    };
+  }
+  return { fixos: tracos, opcoes: [] };
+}
+
+/** Traço no formato dos cards de informação. */
+function cardTraco(t) {
+  return { nome: t.nome, detalhe: `<div class="md-content">${mdParaHtml(t.descricao)}</div>` };
+}
+
+/** Resumo, linhas de dados e traços da espécie escolhida. */
+function escolhaDaEspecie(esp) {
+  const config = ESPECIES_TRACOS_ESCOLHA[esp.nome];
+  const { pericia, ferramenta, talento } = ESPECIES_ESCOLHAS[esp.nome] || {};
+  const { fixos, opcoes } = separarTracos(esp);
+  const marcados = opcoes.filter(t => personagem.tracos_escolhidos?.includes(t.nome));
+  const nomes = marcados.map(t => t.nome);
+
+  const dados = [];
+  if (config) dados.push([config.titulo, ...valorDaEscolha(nomes, config.maxEscolhas)]);
+  // Perícia e ferramenta do mesmo traço (Warforged) precisam de rótulos distintos.
+  const mesmoTraco = pericia && pericia.traco === ferramenta?.traco;
+  if (pericia) {
+    const rotulo = mesmoTraco ? `${pericia.traco} (perícia)` : pericia.traco;
+    dados.push([rotulo, ...valorDaEscolha(personagem[pericia.campo], pericia.qtd)]);
+  }
+  if (ferramenta) {
+    const rotulo = mesmoTraco ? `${ferramenta.traco} (ferramenta)` : ferramenta.traco;
+    dados.push([rotulo, personagem[ferramenta.campo] || '']);
+  }
+  if (talento) {
+    const escolhido = personagem.talento_versatil || '';
+    const qtd = talentoNumEscolhas(escolhido);
+    dados.push([talento.traco, escolhido]);
+    if (qtd) dados.push([`Escolhas de ${escolhido}`, ...valorDaEscolha(personagem.escolhas_talento?.versatil, qtd)]);
+  }
+  dados.push(['Deslocamento', getDeslocamento(esp.texto_completo)], ['Tamanho', getTamanho(esp.texto_completo)]);
+
+  return {
+    resumo: nomes.join(', ') || `${esp.tracos?.length || 0} traços`,
+    dados,
+    tracos: [...fixos, ...marcados].map(cardTraco),
+  };
+}
 
 // ============================================================
 // PASSO 2: ESPÉCIE
@@ -42,45 +102,43 @@ export async function renderStepEspecie(el) {
       return;
     }
 
-  // Resumo compacto se ja tem especie selecionada
-  let resumoHtml = '';
-  if (personagem.especie) {
-    const esp = especies.find(e => e.nome === personagem.especie);
-    const tracosEsc = personagem.tracos_escolhidos?.length ? ' | ' + personagem.tracos_escolhidos.join(', ') : '';
-    resumoHtml = `
-      <div class="selecao-resumo">
-        <div class="resumo-info">
-          <div class="resumo-titulo">${escHtml(personagem.especie)}${seloFonte(esp?.fonte)}</div>
-          <div class="resumo-detalhe">${esp?.tracos?.length || 0} tracos${escHtml(tracosEsc)}</div>
-        </div>
-        <button class="btn btn-outline btn-sm" id="btn-alterar-especie">Alterar</button>
-      </div>`;
-  }
+  const nome = personagem.especie;
+  const esp = especies.find(e => e.nome === nome);
+  const escolha = esp ? escolhaDaEspecie(esp) : { resumo: '', dados: [], tracos: [] };
 
-  el.innerHTML = `
-    <h3 style="margin-bottom:12px">Escolha sua Espécie</h3>
+  const gradeHtml = `
     <div class="opcao-grid ampla" id="grid-especies">
       ${especies.map(e => `
-        <div class="opcao-card ${personagem.especie === e.nome ? 'selecionada' : ''}" data-especie="${e.nome}">
+        <div class="opcao-card ${nome === e.nome ? 'selecionada' : ''}" data-especie="${e.nome}">
           <span class="opcao-check"></span>
           <div class="opcao-nome">${e.nome}${seloFonte(e.fonte)}</div>
-          <div class="opcao-resumo">${e.tracos?.length || 0} tracos</div>
+          <div class="opcao-resumo">${e.tracos?.length || 0} traços</div>
         </div>
       `).join('')}
-    </div>
-    ${resumoHtml}
-  `;
+    </div>`;
+
+  desenharComEscolha(el, escolhaTopoHtml({
+    tipo: 'especie',
+    titulo: nome ? 'Sua espécie' : 'Escolha sua Espécie',
+    nome,
+    seloHtml: seloFonte(esp?.fonte),
+    resumo: escolha.resumo,
+    dados: escolha.dados,
+    cards: [{ titulo: 'Traços', itens: escolha.tracos }],
+    rotuloTrocar: 'Trocar de espécie',
+    totalOpcoes: especies.length,
+    gradeHtml,
+  }));
   // Chip de origem: o clique abre o popover e não chega ao card.
   ligarSelosFonte(el);
+  ligarCardsInfo(el, escolha.tracos);
 
   // Clicar num card abre popup com detalhes da especie
   el.querySelectorAll('[data-especie]').forEach(card => {
     card.addEventListener('click', () => abrirPopupEspecie(card.dataset.especie));
   });
 
-  document.getElementById('btn-alterar-especie')?.addEventListener('click', () => {
-    if (personagem.especie) abrirPopupEspecie(personagem.especie);
-  });
+  el.querySelector('#btn-alterar-especie')?.addEventListener('click', () => abrirPopupEspecie(nome));
   } catch (err) {
     console.error('Erro em renderStepEspecie:', err);
     el.innerHTML = `
@@ -100,22 +158,7 @@ function abrirPopupEspecie(nome) {
   const { pericia: cfgPericia, ferramenta: cfgFerramenta, talento: cfgTalento } = ESPECIES_ESCOLHAS[nome] || {};
 
   // Separar tracos em: fixos e selecionaveis
-  let tracosFixos = esp.tracos || [];
-  let tracosEscolha = [];
-  let usandoOpcoes = false;
-
-  if (escolhaConfig) {
-    if (escolhaConfig.opcoes) {
-      tracosEscolha = escolhaConfig.opcoes;
-      usandoOpcoes = true;
-      const tracosPai = ['Herança Dracônica', 'Linhagem Élfica', 'Legado Ínfero'];
-      tracosFixos = tracosFixos.filter(t => !tracosPai.includes(t.nome));
-    } else if (escolhaConfig.tracos) {
-      tracosEscolha = tracosFixos.filter(t => escolhaConfig.tracos.includes(t.nome));
-      const tracosPai = ['Ancestralidade Gigante', 'Linhagem Gnômica'];
-      tracosFixos = tracosFixos.filter(t => !escolhaConfig.tracos.includes(t.nome) && !tracosPai.includes(t.nome));
-    }
-  }
+  const { fixos: tracosFixos, opcoes: tracosEscolha } = separarTracos(esp);
 
   // Copia temporaria dos tracos selecionados (para nao salvar ate confirmar), sem os de outra especie
   let selecionadosTemp = (personagem.tracos_escolhidos || []).filter(t => tracosEscolha.some(x => (x.nome || x) === t));
@@ -144,46 +187,38 @@ function abrirPopupEspecie(nome) {
     `;
   }
 
-  // Perícias da espécie: o HTML leva todas; configurarSelectsExclusivos tira as que não cabem.
+  // Perícia e ferramenta da espécie: o HTML leva o contêiner; as listas são montadas com o popup aberto.
+  const listas = [];
   let periciaEspecieHtml = '';
-  const estiloSelect = 'width:100%;padding:8px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.9rem;margin:8px 0';
-  const opcaoHtml = (valor, rotulo, atual) => `<option value="${valor}" ${atual === valor ? 'selected' : ''}>${rotulo}</option>`;
-  if (cfgPericia?.qtd === 1) {
-    const livres = cfgPericia.opcoes || PERICIAS.map(p => p.nome);
+  if (cfgPericia) {
+    listas.push({
+      id: 'escolha-pericia-especie',
+      max: cfgPericia.qtd,
+      opcoes: cfgPericia.opcoes || PERICIAS.map(p => p.nome),
+      selecionadas: [personagem[cfgPericia.campo] || []].flat(),
+      tipo: 'pericia',
+    });
     periciaEspecieHtml = `
       <div class="section-divider"><span>${cfgPericia.traco} — ${cfgPericia.titulo}</span></div>
       <div class="info-box info" style="font-size:0.85rem">${cfgPericia.descricao}</div>
-      <select id="select-pericia-especie" style="${estiloSelect}">
-        <option value="">-- Escolha uma perícia --</option>
-        ${livres.map(p => opcaoHtml(p, rotuloPericia(p), personagem[cfgPericia.campo])).join('')}
-      </select>
-    `;
-  } else if (cfgPericia) {
-    const periciasSel = personagem[cfgPericia.campo] || [];
-    const opcoesKenku = (atual) => PERICIAS.map(p => opcaoHtml(p.nome, `${p.nome} (${p.atributo})`, atual)).join('');
-    periciaEspecieHtml = `
-      <div class="section-divider"><span>${cfgPericia.traco} — ${cfgPericia.titulo}</span></div>
-      <div class="info-box info" style="font-size:0.85rem">${cfgPericia.descricao}</div>
-      <div style="display:flex;gap:8px;margin:8px 0">
-        <select id="select-kenku-pericia-1" style="flex:1;padding:8px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.9rem">
-          <option value="">-- 1ª perícia --</option>
-          ${opcoesKenku(periciasSel[0])}
-        </select>
-        <select id="select-kenku-pericia-2" style="flex:1;padding:8px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.9rem">
-          <option value="">-- 2ª perícia --</option>
-          ${opcoesKenku(periciasSel[1])}
-        </select>
-      </div>
+      <div id="escolha-pericia-especie" class="escolha-proficiencia"></div>
     `;
   }
 
   if (cfgFerramenta) {
+    const marcadas = [personagem[cfgFerramenta.campo] || []].flat();
+    const jaTem = proficienciasForaDaEspecie();
+    listas.push({
+      id: 'escolha-ferramenta-especie',
+      max: 1,
+      // A já marcada fica, para não apagar a escolha ao reabrir o popup.
+      opcoes: [...FERRAMENTAS_TODAS, ...INSTRUMENTOS_MUSICAIS].filter(f => marcadas.includes(f) || !jaTem.has(f)),
+      selecionadas: marcadas,
+      tipo: 'ferramenta',
+    });
     periciaEspecieHtml += `
       <div class="section-divider"><span>${cfgFerramenta.traco} — Ferramenta</span></div>
-      <select id="select-ferramenta-especie" style="${estiloSelect}">
-        <option value="">-- Escolha uma ferramenta --</option>
-        ${[...FERRAMENTAS_TODAS, ...INSTRUMENTOS_MUSICAIS].map(f => opcaoHtml(f, f, personagem[cfgFerramenta.campo])).join('')}
-      </select>
+      <div id="escolha-ferramenta-especie" class="escolha-proficiencia"></div>
     `;
   }
 
@@ -198,20 +233,18 @@ function abrirPopupEspecie(nome) {
     `;
   }
 
+  // As escolhas abrem o popup; os dados e os traços vêm depois.
+  const blocosDeEscolha = escolhaHtml + periciaEspecieHtml + versatilHtml;
   const corpoHtml = `
+    ${blocosDeEscolha}
+    ${blocosDeEscolha ? '<div class="section-divider"><span>Dados</span></div>' : ''}
+    <div class="popup-dados">
     ${esp.fonte ? `<div style="margin-bottom:8px">${seloFonte(esp.fonte)}</div>` : ''}
     <p style="font-size:0.85rem;margin-bottom:12px">${esp.descricao?.split('\n')[0] || ''}</p>
     <div style="font-size:0.85rem;margin-bottom:8px"><strong>Deslocamento:</strong> ${deslocamento}</div>
-    ${escolhaHtml}
-    ${periciaEspecieHtml}
-    ${versatilHtml}
+    </div>
     <div class="section-divider"><span>Traços da Espécie${escolhaConfig ? ' (Fixos)' : ''}</span></div>
-    ${tracosFixos.map(t => `
-      <details style="margin-bottom:6px">
-        <summary style="font-weight:600;cursor:pointer;font-size:0.9rem">${t.nome}</summary>
-        <div class="md-content" style="padding:6px 0;font-size:0.85rem">${mdParaHtml(t.descricao)}</div>
-      </details>
-    `).join('')}
+    ${cardsInfoHtml(tracosFixos.map(cardTraco))}
   `;
 
   abrirEdicao();
@@ -220,10 +253,9 @@ function abrirPopupEspecie(nome) {
     <button class="btn btn-primary" id="popup-confirmar-especie">Selecionar ${esp.nome}</button>
   `, desfazerEdicao);
   ligarSelosFonte(document.getElementById('modal-corpo'));
+  ligarCardsInfo(document.getElementById('modal-corpo'), tracosFixos.map(cardTraco));
 
-  const atualizarCaixas = configurarSelectsExclusivos(
-    '#select-pericia-especie, #select-kenku-pericia-1, #select-kenku-pericia-2, .escolha-talento-versatil',
-    { popup: 'especie' });
+  const escolhas = montarEscolhasProficiencia(listas, { popup: 'especie' });
 
   // Eventos de selecao de traco no popup
   if (escolhaConfig) {
@@ -295,10 +327,12 @@ function abrirPopupEspecie(nome) {
             const detalheEl = document.getElementById('versatil-talento-detalhe');
             if (!detalheEl) return;
             const td = talentosOrigem.find(t => t.nome === nomeT);
+            escolhas.remover('escolha-talento-versatil');
             detalheEl.innerHTML = td
               ? `<div class="info-box success" style="font-size:0.85rem">${renderDescricaoTalento(td)}</div>${renderEscolhasTalentoHtml(nomeT, 'versatil')}`
               : '';
-            atualizarCaixas();
+            const lista = td && listaEscolhasTalento(nomeT, 'versatil');
+            if (lista) escolhas.adicionar(lista);
           };
 
           // Versátil (Humano): só talentos de Origem, então sem filtro de
@@ -351,28 +385,17 @@ function abrirPopupEspecie(nome) {
     }
     // Nada é gravado em `personagem` antes de todas as validações passarem.
     const escolhidas = {};
-    if (cfgPericia?.qtd === 1) {
-      const pericia = document.getElementById('select-pericia-especie')?.value;
-      if (!pericia) {
-        toast(`Selecione a perícia de ${cfgPericia.traco}`, 'error');
+    if (cfgPericia) {
+      const pericias = escolhas.valores('escolha-pericia-especie');
+      if (pericias.length < cfgPericia.qtd) {
+        toast(cfgPericia.qtd === 1 ? `Selecione a perícia de ${cfgPericia.traco}`
+          : `Selecione as ${cfgPericia.qtd} perícias de ${cfgPericia.traco}`, 'error');
         return;
       }
-      escolhidas[cfgPericia.campo] = pericia;
-    } else if (cfgPericia) {
-      const sel1 = document.getElementById('select-kenku-pericia-1')?.value;
-      const sel2 = document.getElementById('select-kenku-pericia-2')?.value;
-      if (!sel1 || !sel2) {
-        toast(`Selecione as ${cfgPericia.qtd} perícias de ${cfgPericia.traco}`, 'error');
-        return;
-      }
-      if (sel1 === sel2) {
-        toast(`Escolha perícias diferentes para ${cfgPericia.traco}`, 'error');
-        return;
-      }
-      escolhidas[cfgPericia.campo] = [sel1, sel2];
+      escolhidas[cfgPericia.campo] = cfgPericia.qtd === 1 ? pericias[0] : pericias;
     }
     if (cfgFerramenta) {
-      const ferramenta = document.getElementById('select-ferramenta-especie')?.value;
+      const [ferramenta] = escolhas.valores('escolha-ferramenta-especie');
       if (!ferramenta) {
         toast(`Selecione a ferramenta de ${cfgFerramenta.traco}`, 'error');
         return;
@@ -397,15 +420,9 @@ function abrirPopupEspecie(nome) {
       const numEscolhas = talentoNumEscolhas(talentoVersatil);
       let escolhasVersatil = null;
       if (numEscolhas > 0) {
-        const selects = document.querySelectorAll('.escolha-talento-versatil');
-        const vals = [...selects].map(s => s.value).filter(Boolean);
+        const vals = escolhas.valores('escolha-talento-versatil');
         if (vals.length < numEscolhas) {
           toast(`Selecione todas as ${numEscolhas} escolhas de ${talentoVersatil}`, 'error');
-          return;
-        }
-        // Verificar duplicatas
-        if (new Set(vals).size < vals.length) {
-          toast('Não repita opções nas escolhas do talento', 'error');
           return;
         }
         escolhasVersatil = vals;

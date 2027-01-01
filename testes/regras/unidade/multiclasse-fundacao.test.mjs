@@ -1004,7 +1004,7 @@ function ehEscritaDeEspelho(linha) {
 }
 
 const ESCRITAS_PERMITIDAS = new Set([
-  'site/js/creator/passo-classe.js:211',  // personagem.subclasse = e.target.value -- de 201 pela edição sobre fotografia (abrirEdicao)
+  'site/js/creator/passo-classe.js:228',  // personagem.subclasse = e.target.value -- de 221 pelas escolhas no início do popup
 
   // levelup.js SAIU INTEIRO desta lista no sub-projeto 5 (Tarefa 3a+3b).
   // Eram ONZE entradas: `personagem.nivel`, `personagem.subclasse`,

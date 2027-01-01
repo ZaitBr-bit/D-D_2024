@@ -103,6 +103,21 @@ export async function getMagiasClasse(nomeClasse) {
   return juntarMagiasDeLivroNaLista(nomeClasse, await fetchJSON(`classes/magias_${nomeArq}.json`));
 }
 
+// --- Perícias ---
+
+/**
+ * Atributo e exemplos de uso de cada perícia, da tabela do capítulo 1 que tem "Exemplos de Usos".
+ * Falha de rede devolve {} e fica fora do cache.
+ * @returns {Promise<Object<string, {atributo: string, exemplos: string}>>}
+ */
+export async function getExemplosPericias() {
+  const regras = await fetchJSON('capitulo1_regras.json');
+  const tabela = regras?.tabelas?.find((t) => t.dados?.[0]?.['Exemplos de Usos']);
+  return Object.fromEntries((tabela?.dados || []).map((linha) => [
+    linha['Perícia'], { atributo: linha['Atributo'], exemplos: linha['Exemplos de Usos'] },
+  ]));
+}
+
 // --- Origens ---
 
 /** Carrega todos os antecedentes */

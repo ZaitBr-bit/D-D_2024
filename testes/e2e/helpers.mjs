@@ -158,7 +158,7 @@ export async function resolverModalAberto(page, maxTelas = 24) {
         // pedir e sem nenhum erro. `montarTroca` sera reusada por troca de
         // magia/truque/manobra/maestria nas proximas tarefas; todas usam o
         // mesmo atributo `data-troca-um`, entao a exclusao vale para todas.
-        const b = [...(corpo?.querySelectorAll('button:not([data-troca-um])') ?? [])]
+        const b = [...(corpo?.querySelectorAll('button:not([data-troca-um]):not([data-info])') ?? [])]
           .find((x) => !x.disabled && !x.dataset.resolvido);
         if (!b) return false;
         b.dataset.resolvido = '1';
@@ -209,7 +209,7 @@ export async function resolverModalAberto(page, maxTelas = 24) {
     // nenhum rotulo -- e essa troca e opcional, nunca a exigencia real.
     const abriu = await page.evaluate(() => {
       const corpo = document.getElementById('modal-corpo');
-      const botoes = [...(corpo?.querySelectorAll('button:not([data-troca-um])') ?? [])]
+      const botoes = [...(corpo?.querySelectorAll('button:not([data-troca-um]):not([data-info])') ?? [])]
         .filter((x) => !x.disabled);
       if (!botoes.length) return false;
 
@@ -568,10 +568,16 @@ export async function satisfazerPasso(page, { maxVoltas = 80 } = {}) {
           return true;
         }
       }
+      // Bônus do antecedente em botões: marca o primeiro visível de cada grupo sem escolha.
+      for (const grupo of raiz.querySelectorAll('.bonus-opcoes')) {
+        if (grupo.querySelector('[aria-pressed="true"]')) continue;
+        const livre = grupo.querySelector('[data-bonus-atributo]:not([hidden])');
+        if (livre) { livre.click(); return true; }
+      }
       // Selects: escolher a primeira opcao HABILITADA cujo valor nenhum
       // outro select ja esteja usando. Sem essa checagem, dois selects
-      // mutuamente exclusivos (o +2/+1 do antecedente e o caso) recebem o
-      // mesmo valor, o app limpa um deles, e o driver repete para sempre.
+      // mutuamente exclusivos recebem o mesmo valor, o app limpa um deles,
+      // e o driver repete para sempre.
       const selects = [...raiz.querySelectorAll('select')];
       const usados = new Set(selects.map((s) => s.value).filter(Boolean));
       for (const sel of selects) {
@@ -636,6 +642,10 @@ export async function satisfazerPasso(page, { maxVoltas = 80 } = {}) {
         (cards[0].querySelector(".opcao-check") || cards[0]).click();
         return true;
       }
+
+      // Perícias da classe pedem mais de uma: marca a próxima enquanto o app recusar o passo.
+      const periciaLivre = raiz.querySelector('#pericias-content [data-pericia]:not(.selecionada):not([data-cheio])');
+      if (periciaLivre) { periciaLivre.querySelector('.opcao-check').click(); return true; }
 
       // Talento INICIADO EM MAGIA: secao com abas PROPRIAS (`[data-im-tab]`,
       // truques e 1o circulo) e cards proprios (`[data-im-magia]`, com o

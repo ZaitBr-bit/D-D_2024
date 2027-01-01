@@ -159,6 +159,8 @@ montagem do HTML. Ver a seção 5.3 da spec da quebra dos monólitos
 | `comum.js` | Tabelas de escolha e helpers de talento e espécie |
 | `catalogo.js` | Junta as tabelas e os dados do livro que as regras da criação recebem |
 | `troca-ui.js` | Edição nos popups de classe, espécie e antecedente: fotografia, desfazer ao cancelar e aviso de troca |
+| `escolha-topo.js` | Passos Classe, Espécie e Antecedente: escolha no topo com "Detalhes", dados, cards que abrem popup e a grade recolhida em "Trocar" |
+| `seletor-proficiencias.js` | Cards de perícia, ferramenta e instrumento dos popups de espécie e de antecedente (`montarEscolhasProficiencia`) |
 | `rascunho.js` | Grava, lê e apaga o rascunho da criação no `localStorage` (`dnd_rascunho_criacao`) |
 | `passo-classe.js` | Passo 1 |
 | `passo-especie.js` | Passo 2 |
@@ -179,7 +181,11 @@ escolhe de novo e o que sai; havendo algo nas duas últimas listas, um aviso ped
 por conta própria o que outro passo gravou. Escolha auxiliar nova em `dadosCache` entra em `CHAVES_ESCOLHAS`: fora
 dela, não é desfeita, trocada nem guardada no rascunho.
 
-**Perícia não se repete.** As caixas dos popups só oferecem perícia que o personagem ainda não tem (`regraDoPopup`), e
+**Escolha no topo.** Nos passos 1 a 3, sem escolha aparece a grade; com escolha, `escolhaTopoHtml` desenha a
+escolha, o que ela dá e, no fim, a grade recolhida. `desenharComEscolha` mantém "Trocar" aberto enquanto a escolha é a
+mesma (popup cancelado) e volta ao topo quando ela muda.
+
+**Perícia não se repete.** Os cards dos popups só oferecem perícia que o personagem ainda não tem (`regraDoPopup`), e
 a troca devolve como pendência a que passou a repetir: a fixa do antecedente vence a da espécie, e a da espécie vence a
 do Habilidoso. Exceção: lista fixa da espécie em que todas as opções já são concedidas (Sentidos Aguçados do Elfo).
 
@@ -207,7 +213,7 @@ sem navegador. A tela chama essas funções e só desenha o resultado.
 | Atributos e proficiências | `regras-atributos.js` (atributo efetivo, o valor que vale em jogo, e o limite de 30), `regras-casa.js` (regras da casa em `char.config`: a opção `ignora_limite_atributo`, que aceita atributos até 999, e o PV que muda com ela), `regras-pv-temporario.js` (PV máximo temporário e a parte dele que vem da Constituição acima de 30), `regras-aumento-atributo.js`, `regras-salvaguardas.js`, `regras-ordem-classe.js` (Ordem Divina e Primal), `regras-subclasse-escolhas.js`, `regras-resistencias-especie.js` |
 | Combate | `regras-ataque.js` (atributo do modificador, dano versátil, mãos), `regras-condicoes.js` |
 | Itens mágicos | `regras-itens-magicos.js`, `regras-passivos-itens.js`, `regras-magias-itens.js`, `regras-espacos-itens.js`, `regras-recursos-itens.js` (cargas e usos), `regras-itens-temporarios.js`, `regras-sintonizacao.js`, `regras-sintonizacao-restrita.js`, `regras-pergaminho.js` |
-| Criação de personagem | `regras-criacao-troca.js` (o que continua, se refaz ou sai ao trocar classe, espécie, antecedente ou uma escolha deles), `regras-criacao-pendencias.js` (passos que existem para o personagem e o que falta em cada um) |
+| Criação de personagem | `regras-criacao-troca.js` (o que continua, se refaz ou sai ao trocar classe, espécie, antecedente ou uma escolha deles), `regras-criacao-pendencias.js` (passos que existem para o personagem e o que falta em cada um), `regras-criacao-apresentacao.js` (antecedente "Bom para" a classe e as frases de origem das perícias) |
 | Artífice (Tasha's) | `regras-artifice.js`, `regras-subclasses-artifice.js`, `regras-planos-artifice.js` (Replicar Item Mágico), `regras-criaturas-artifice.js` |
 | Familiar | `regras-familiar.js` (formas elegíveis, PV, um só familiar, desaparecer a 0 PV, descartar e reaparecer) |
 | Necromante (Arcana Unleashed) | `regras-necromante.js` (Vitalidade e Fortitude Morta-Viva, Golpe Debilitante, Colher, Fortalecer, Extinguir, registro de Mortos-Vivos em `recursos.mago.subclasses.necromante`) |
@@ -513,6 +519,10 @@ Regras que valem para qualquer mudança neste repositório.
   popup. Se o popup abre sobre um modal que tem seleção em andamento, use
   sobreposição própria (`.inv-popup-sobreposicao`, em `bruxo.js`) e não
   `abrirModal`, que substitui o modal aberto.
+- **Lista com informação usa `montarSeletor`** (`ui-opcoes.js`). No criador,
+  perícia e ferramenta passam por `montarEscolhasProficiencia`
+  (`creator/seletor-proficiencias.js`), que não oferece o que já vem de outra
+  lista ou fonte.
 - **Componentes de card existentes:** `ui-opcoes.js` (escolha em cards, usado no
   criador e na subida de nível), `itens-seletor.js` (itens, criador e ficha),
   `itens-magicos-ui.js` (detalhe de item mágico) e os chips de

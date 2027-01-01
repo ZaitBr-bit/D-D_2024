@@ -107,7 +107,6 @@ export const GATILHOS_SEM_COBERTURA = [
   'btn-resetar-pv-max',
   'btn-resetar-taxas',
   'btn-revelacao-carne',
-  'btn-rolar-todos',
   // 'btn-salvar-condicoes' saiu daqui na Fase 1 da issue #94: o mesmo spec
   // clica nele para confirmar a condição marcada.
   'btn-salvar-detalhes',

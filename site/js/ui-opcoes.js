@@ -20,6 +20,7 @@
 //   tags       opcional     rótulos curtos à direita do nome
 //   grupo      opcional     cabeçalho sob o qual o card aparece
 //   bloqueado  opcional     { motivo } -- tira o card da seleção
+//   dados      opcional     { chave: valor } -- vira data-chave no card
 // ============================================================
 import { abrirModal, escHtml, semAcento } from './utils.js';
 import { ligarSelosFonte, seloFonte } from './fontes.js';
@@ -65,7 +66,7 @@ function ligarClique(el, handler) {
  * exceção do contrato de opção (ver o cabeçalho deste arquivo). Quem monta
  * `detalhe` é responsável por sanitizar; o popup não muda essa regra.
  */
-async function abrirDetalheOpcao(opcao) {
+export async function abrirDetalheOpcao(opcao) {
   if (!opcao?.detalhe) return;
   // `detalhe` pode ser HTML pronto OU uma função que devolve o HTML (às
   // vezes assíncrona). A segunda forma existe porque nem toda lista traz o
@@ -127,6 +128,7 @@ function cardOpcaoHtml(o, { sel = false, cheio = false, selecionavel = true } = 
   return `
     <div class="opcao-card ${sel ? 'selecionada' : ''} ${o.bloqueado ? 'bloqueada' : ''}"
          ${selecionavel ? `data-opcao="${escHtml(o.id)}"` : ''} ${cheio ? 'data-cheio="1"' : ''}
+         ${Object.entries(o.dados || {}).map(([chave, valor]) => `data-${chave}="${escHtml(valor)}"`).join(' ')}
          ${o.detalhe && !o.bloqueado ? 'data-com-detalhe="1" title="Toque no card para ver os detalhes; o círculo seleciona"' : ''}
          style="${cheio ? 'opacity:0.5;cursor:not-allowed' : ''}">
       ${o.bloqueado ? '' : '<span class="opcao-check"></span>'}
@@ -142,7 +144,6 @@ function cardOpcaoHtml(o, { sel = false, cheio = false, selecionavel = true } = 
 
 /**
  * Monta um seletor de cards dentro de `el` e liga todos os eventos.
- * Mesma forma de uso de configurarSelectsExclusivos: uma chamada faz tudo.
  *
  * @param {HTMLElement} el conteiner (será sobrescrito)
  * @param {object} cfg
@@ -154,10 +155,12 @@ function cardOpcaoHtml(o, { sel = false, cheio = false, selecionavel = true } = 
  * @param {string[]} [cfg.filtros=[]] rótulos de filtro de grupo
  * @param {boolean} [cfg.filtroElegiveis=false] liga o chip "só os que posso pegar"
  * @param {function} [cfg.aoMudar] recebe o array de ids selecionados
+ * @param {function} [cfg.textoContagem] (marcadas, max) => texto do contador, no lugar do padrão
+ * @returns {{atualizar: (opcoes: Array, selecionadas: string[]) => void}|undefined}
  */
 export function montarSeletor(el, cfg) {
   if (!el) return;
-  const opcoes = cfg.opcoes || [];
+  let opcoes = cfg.opcoes || [];
   const densidade = cfg.densidade || 'densa';
   const max = cfg.max || 1;
   const estado = {
@@ -238,7 +241,7 @@ export function montarSeletor(el, cfg) {
     }
     listaEl.innerHTML = html || '<div class="opcao-contagem">Nenhuma opção encontrada.</div>';
     const totalLivres = lista.filter(o => !o.bloqueado).length;
-    contagemEl.textContent = max > 1
+    contagemEl.textContent = cfg.textoContagem ? cfg.textoContagem(estado.selecionadas.length, max) : max > 1
       ? `Selecionadas: ${estado.selecionadas.length}/${max} — ${totalLivres} disponíve${totalLivres === 1 ? 'l' : 'is'}`
       : `${totalLivres} disponíve${totalLivres === 1 ? 'l' : 'is'}`;
     ligarSelosFonte(listaEl);
@@ -301,6 +304,15 @@ export function montarSeletor(el, cfg) {
 
   desenhar();
   cfg.aoMudar?.([...estado.selecionadas]);
+
+  return {
+    /** Troca opções e marcadas mantendo busca, filtros, grupos revelados e rolagem; não chama `aoMudar`. */
+    atualizar(novas, selecionadas) {
+      opcoes = novas;
+      estado.selecionadas = selecionadas.filter(id => opcoes.some(o => o.id === id && !o.bloqueado));
+      desenhar();
+    },
+  };
 }
 
 /**
