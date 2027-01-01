@@ -301,7 +301,7 @@ export const LACUNAS = [
   //
   // Achado (1) (16 entradas): a ferramenta/instrumento do antecedente nunca
   // virava proficiência reconhecida. Corrigido em passo-antecedente.js --
-  // nova função _consolidarFerramentaAntecedente(), chamada na confirmação
+  // hoje em aplicarTroca() (regras-criacao-troca.js), chamada na confirmação
   // do popup do antecedente, grava a ferramenta específica (ant.ferramentas)
   // ou a escolha por categoria (personagem.escolhas_antecedente[campo]) em
   // proficiencias_ferramentas/.proficiencias_instrumentos. Roteamento por
@@ -315,7 +315,7 @@ export const LACUNAS = [
   // Achado (2) (5 entradas): o item do pacote de equipamento "(a mesma/o
   // mesmo que acima)" nunca era resolvido para a escolha real do jogador.
   // Corrigido em passo-equipamento.js -- novo ramo em
-  // adicionarItensEquipamentoInicial() reconhece o marcador via regex e
+  // montarItensEquipamentoInicial() reconhece o marcador via regex e
   // substitui pelo valor em personagem.escolhas_antecedente[campo] do
   // antecedente de origem, ao lado do tratamento já existente de "à sua
   // escolha".

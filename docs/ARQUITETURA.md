@@ -47,7 +47,7 @@ build: o navegador carrega os módulos como estão no repositório.
 | `compartilhar-ui.js` | Popups de compartilhar uma ficha e de abrir uma ficha por código, usados pela lista |
 | `pastas.js` | Registro das pastas no aparelho e na conta; não grava em ficha nem usa a fila |
 | `arrastar.js` | Arrastar e soltar pela alça ☰ (mouse e toque) |
-| `pages/creator.js` | Entrada da rota do criador: monta o estado inicial e chama o wizard |
+| `pages/creator.js` | Entrada da rota do criador: monta o estado inicial, pergunta se o jogador continua o rascunho e chama o wizard |
 | `pages/sheet.js` | Entrada da rota da ficha: carrega o personagem, roda as migrações e chama o render |
 | `creator/*.js` | Assistente de criação, um arquivo por passo — ver tabela abaixo |
 | `sheet/*.js` | Ficha do personagem, um arquivo por assunto — ver tabela abaixo |
@@ -155,15 +155,44 @@ montagem do HTML. Ver a seção 5.3 da spec da quebra dos monólitos
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `wizard.js` | `personagem`, `stepAtual`, `dadosCache`, `containerRef`, navegação, validação e finalização |
+| `wizard.js` | `personagem`, `stepAtual`, `dadosCache`, `containerRef`, navegação, trilha, linha "Falta" (`aoMudarCriacao`) e finalização |
 | `comum.js` | Tabelas de escolha e helpers de talento e espécie |
+| `catalogo.js` | Junta as tabelas e os dados do livro que as regras da criação recebem |
+| `troca-ui.js` | Edição nos popups de classe, espécie e antecedente: fotografia, desfazer ao cancelar e aviso de troca |
+| `rascunho.js` | Grava, lê e apaga o rascunho da criação no `localStorage` (`dnd_rascunho_criacao`) |
 | `passo-classe.js` | Passo 1 |
 | `passo-especie.js` | Passo 2 |
 | `passo-antecedente.js` | Passo 3 |
 | `passo-atributos.js` | Passo 4: rolagem, matriz padrão, compra por pontos, manual |
 | `passo-equipamento.js` | Passo 5 |
-| `passo-magias.js` | Passo 6 |
-| `passo-detalhes.js` | Passo 7 |
+| `passo-magias.js` | Passo 6, só para quem tem magia da classe ou Iniciado em Magia |
+| `passo-detalhes.js` | Passo 7 (6 sem o passo Magias) |
+
+**Navegação.** Anterior e a trilha só mudam o passo; nada é apagado. A trilha leva a qualquer passo já visitado
+e ao seguinte quando o atual está completo. `data-step` é o índice fixo em `PASSOS` (0 a 6); o número visível
+conta só os passos que existem para o personagem (`passosDaCriacao`).
+
+**Troca passa por `aplicarTroca`.** Os popups de classe, espécie e antecedente editam o personagem vivo sobre uma
+fotografia (`abrirEdicao`), que `desfazerEdicao` devolve se o jogador cancelar. `confirmarEdicao` chama
+`aplicarTroca(antes, proposto, catalogo)` (`regras-criacao-troca.js`), única regra que diz o que continua, o que se
+escolhe de novo e o que sai; havendo algo nas duas últimas listas, um aviso pede confirmação. Nenhum passo limpa
+por conta própria o que outro passo gravou. Escolha auxiliar nova em `dadosCache` entra em `CHAVES_ESCOLHAS`: fora
+dela, não é desfeita, trocada nem guardada no rascunho.
+
+**Perícia não se repete.** As caixas dos popups só oferecem perícia que o personagem ainda não tem (`regraDoPopup`), e
+a troca devolve como pendência a que passou a repetir: a fixa do antecedente vence a da espécie, e a da espécie vence a
+do Habilidoso. Exceção: lista fixa da espécie em que todas as opções já são concedidas (Sentidos Aguçados do Elfo).
+
+**Pendências.** `pendenciasDoPasso` (`regras-criacao-pendencias.js`) é a mesma regra para a linha "Falta", o "!" da
+trilha, o Próximo e o Criar Personagem. Cada pendência traz o seletor do ponto que falta (`alvo`), para onde a tela
+rola. Escolha obrigatória nova entra ali, não no passo. `aoMudarCriacao` (`wizard.js`) redesenha trilha e linha e
+grava o rascunho depois de cada mudança.
+
+**Rascunho.** Um por aparelho, a partir da escolha da classe, fora da nuvem e da exportação. Guarda o personagem, as
+escolhas de `dadosCache`, o passo e os visitados; escolha de popup ainda aberto fica de fora. A aba só grava o que
+mudou nela. Ao continuar, `aplicarTroca` confere o rascunho, e opção que o livro não tem mais vira pendência. É
+apagado quando o personagem é criado, em "Começar outro personagem" e quando o jogador sai da conta pelo botão e a
+saída dá certo. Sem espaço, grava sem a foto; sem armazenamento, a criação funciona sem rascunho.
 
 ## Módulos de regras (`regras-*.js`)
 
@@ -178,6 +207,7 @@ sem navegador. A tela chama essas funções e só desenha o resultado.
 | Atributos e proficiências | `regras-atributos.js` (atributo efetivo, o valor que vale em jogo, e o limite de 30), `regras-casa.js` (regras da casa em `char.config`: a opção `ignora_limite_atributo`, que aceita atributos até 999, e o PV que muda com ela), `regras-pv-temporario.js` (PV máximo temporário e a parte dele que vem da Constituição acima de 30), `regras-aumento-atributo.js`, `regras-salvaguardas.js`, `regras-ordem-classe.js` (Ordem Divina e Primal), `regras-subclasse-escolhas.js`, `regras-resistencias-especie.js` |
 | Combate | `regras-ataque.js` (atributo do modificador, dano versátil, mãos), `regras-condicoes.js` |
 | Itens mágicos | `regras-itens-magicos.js`, `regras-passivos-itens.js`, `regras-magias-itens.js`, `regras-espacos-itens.js`, `regras-recursos-itens.js` (cargas e usos), `regras-itens-temporarios.js`, `regras-sintonizacao.js`, `regras-sintonizacao-restrita.js`, `regras-pergaminho.js` |
+| Criação de personagem | `regras-criacao-troca.js` (o que continua, se refaz ou sai ao trocar classe, espécie, antecedente ou uma escolha deles), `regras-criacao-pendencias.js` (passos que existem para o personagem e o que falta em cada um) |
 | Artífice (Tasha's) | `regras-artifice.js`, `regras-subclasses-artifice.js`, `regras-planos-artifice.js` (Replicar Item Mágico), `regras-criaturas-artifice.js` |
 | Familiar | `regras-familiar.js` (formas elegíveis, PV, um só familiar, desaparecer a 0 PV, descartar e reaparecer) |
 | Necromante (Arcana Unleashed) | `regras-necromante.js` (Vitalidade e Fortitude Morta-Viva, Golpe Debilitante, Colher, Fortalecer, Extinguir, registro de Mortos-Vivos em `recursos.mago.subclasses.necromante`) |
@@ -337,7 +367,7 @@ despacha. Cada render recebe o container `#app-content` e reescreve seu
 
 Criado por `store.js:criarPersonagemVazio()`. Persistido como array em
 `localStorage['dnd_personagens']` (backup em `dnd_personagens_backup`, fila de
-sync em `dnd_sync_queue`).
+sync em `dnd_sync_queue`). O rascunho da criação fica em `dnd_rascunho_criacao`.
 
 As pastas ficam fora da ficha, em um registro único
 `{ versao, pastas: [{id, nome}], fichas: {[pid]: pastaId}, ordem, atualizado_em }`:

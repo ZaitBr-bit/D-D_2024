@@ -21,6 +21,8 @@ export const signInWithPopup = async () => {
   return { user: estado().usuario };
 };
 export const signOut = async () => {
+  await estado().esperarSaida;
+  if (estado().recusarSaida) throw new Error('falha ao sair');
   estado().usuario = null;
   sessionStorage.setItem('__fbSaiu', '1');
   avisar();
@@ -64,6 +66,7 @@ export const runTransaction = async (_db, fn) => fn({ get: async (ref) => ler(re
 /**
  * Instala a nuvem falsa no contexto. Os documentos ficam em `window.__fb.documentos`
  * (chave = caminho) e `recusar` lista trechos de caminho que a nuvem nega.
+ * Na página, `__fb.recusarSaida` faz o logout falhar e `__fb.esperarSaida` (Promise) o atrasa.
  */
 export async function instalarFirebaseFalso(context, { atrasoLoginMs = 0, documentos = {}, recusar = [], logado = true } = {}) {
   await context.addInitScript((cfg) => {

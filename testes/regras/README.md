@@ -563,7 +563,7 @@ quanto do desfecho:
   (conferido por grep) para alimentar essas duas listas. **Corrigido**: nova
   função exportada `_consolidarFerramentaAntecedente()` em
   `passo-antecedente.js`, chamada na confirmação do popup do antecedente
-  (logo depois de `_reconstruirTalentosBase()`) — remove a contribuição do
+  (hoje esse papel é de `aplicarTroca()`, em `regras-criacao-troca.js`) — remove a contribuição do
   antecedente anterior, se houver, e grava a ferramenta/instrumento atual (a
   específica de `ant.ferramentas`, ou `personagem.escolhas_antecedente[campo]`
   para os 5 de categoria) em `proficiencias_instrumentos` (Artista) ou
@@ -584,7 +584,7 @@ quanto do desfecho:
   classe), mas não tratava "(a mesma/o mesmo que acima)" — o item caía no
   ramo genérico e virava, literalmente, um item chamado "Ferramentas de
   Artesão (a mesma que acima)" no inventário, em vez do nome da ferramenta
-  escolhida. **Corrigido**: novo ramo em `adicionarItensEquipamentoInicial()`
+  escolhida. **Corrigido**: novo ramo em `montarItensEquipamentoInicial()`
   (`passo-equipamento.js`) reconhece o marcador via regex
   (`/\((?:a mesma|o mesmo)\s+que\s+acima\)/i`) e substitui pelo valor em
   `personagem.escolhas_antecedente[campo]` — o mesmo campo que a correção
@@ -638,8 +638,7 @@ correção, não só antes dela. Relatório da correção:
 
 Diferente de talentos, o motor de unidade de antecedentes
 (`unidade/antecedentes.test.mjs`) não confronta nenhuma função pura do app —
-`passo-antecedente.js` só exporta `renderStepAntecedente` e
-`_reconstruirTalentosBase`; o resto do comportamento vive dentro de handlers
+`passo-antecedente.js` só exporta `renderStepAntecedente`; o resto do comportamento vive dentro de handlers
 de evento, sem um ponto de entrada isolável em Node. Por isso o motor
 confronta o catálogo contra `dados/origens/antecedentes.json` — o arquivo que
 o app de fato lê em runtime — em vez de uma função: se `dados/` divergisse do

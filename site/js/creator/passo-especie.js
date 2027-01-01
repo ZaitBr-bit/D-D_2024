@@ -4,16 +4,13 @@
 // ============================================================
 import { PERICIAS } from '../dados-classes.js';
 import { getEspecies, getTalentos } from '../db.js';
-import { abrirModal, getDeslocamento, mdParaHtml, toast } from '../utils.js';
+import { abrirModal, escHtml, getDeslocamento, mdParaHtml, toast } from '../utils.js';
 import { montarSeletor } from '../ui-opcoes.js';
 import { deTalentos, rotuloPericia } from '../opcoes-dominio.js';
-import { ESPECIES_TRACOS_ESCOLHA, FERRAMENTAS_TODAS, INSTRUMENTOS_MUSICAIS, configurarSelectsExclusivos, obterTruquesEspecie, periciasReservadasParaClasse, renderDescricaoTalento, renderEscolhasTalentoHtml, talentoExigeEscolhas, talentoNumEscolhas } from './comum.js';
-import { _reconstruirTalentosBase } from './passo-antecedente.js';
-import { dadosCache, personagem } from './wizard.js';
+import { ESPECIES_ESCOLHAS, ESPECIES_TRACOS_ESCOLHA, FERRAMENTAS_TODAS, INSTRUMENTOS_MUSICAIS, configurarSelectsExclusivos, guardarEspecies, renderDescricaoTalento, renderEscolhasTalentoHtml, talentoNumEscolhas } from './comum.js';
+import { abrirEdicao, confirmarEdicao, desfazerEdicao } from './troca-ui.js';
+import { aoMudarCriacao, dadosCache, personagem } from './wizard.js';
 import { seloFonte, ligarSelosFonte } from '../fontes.js';
-
-// Espécies cujo traço concede UMA perícia à escolha, gravada em `pericia_especie`.
-const ESPECIES_PERICIA_UNICA = ['Humano', 'Elfo', 'Renascido', 'Warforged'];
 
 // ============================================================
 // PASSO 2: ESPÉCIE
@@ -24,8 +21,7 @@ export async function renderStepEspecie(el) {
 
     // Fallback defensivo: se cache vier vazio, recarregar espécies
     if (!Array.isArray(especies) || especies.length === 0) {
-      const especiesData = await getEspecies();
-      dadosCache.especies = especiesData?.especies || [];
+      guardarEspecies(await getEspecies());
       especies = dadosCache.especies;
     }
 
@@ -39,9 +35,9 @@ export async function renderStepEspecie(el) {
       `;
 
       document.getElementById('btn-recarregar-especies')?.addEventListener('click', async () => {
-        const especiesData = await getEspecies();
-        dadosCache.especies = especiesData?.especies || [];
-        renderStepEspecie(el);
+        guardarEspecies(await getEspecies());
+        await renderStepEspecie(el);
+        aoMudarCriacao();
       });
       return;
     }
@@ -54,8 +50,8 @@ export async function renderStepEspecie(el) {
     resumoHtml = `
       <div class="selecao-resumo">
         <div class="resumo-info">
-          <div class="resumo-titulo">${personagem.especie}${seloFonte(esp?.fonte)}</div>
-          <div class="resumo-detalhe">${esp?.tracos?.length || 0} tracos${tracosEsc}</div>
+          <div class="resumo-titulo">${escHtml(personagem.especie)}${seloFonte(esp?.fonte)}</div>
+          <div class="resumo-detalhe">${esp?.tracos?.length || 0} tracos${escHtml(tracosEsc)}</div>
         </div>
         <button class="btn btn-outline btn-sm" id="btn-alterar-especie">Alterar</button>
       </div>`;
@@ -94,12 +90,14 @@ export async function renderStepEspecie(el) {
   }
 }
 
+/** Abre o popup da espécie: traço, perícia, ferramenta e talento conforme as tabelas de comum.js. */
 function abrirPopupEspecie(nome) {
   const esp = dadosCache.especies.find(e => e.nome === nome);
   if (!esp) return;
 
   const deslocamento = getDeslocamento(esp.texto_completo);
   const escolhaConfig = ESPECIES_TRACOS_ESCOLHA[nome];
+  const { pericia: cfgPericia, ferramenta: cfgFerramenta, talento: cfgTalento } = ESPECIES_ESCOLHAS[nome] || {};
 
   // Separar tracos em: fixos e selecionaveis
   let tracosFixos = esp.tracos || [];
@@ -119,8 +117,8 @@ function abrirPopupEspecie(nome) {
     }
   }
 
-  // Copia temporaria dos tracos selecionados (para nao salvar ate confirmar)
-  let selecionadosTemp = [...(personagem.tracos_escolhidos || [])];
+  // Copia temporaria dos tracos selecionados (para nao salvar ate confirmar), sem os de outra especie
+  let selecionadosTemp = (personagem.tracos_escolhidos || []).filter(t => tracosEscolha.some(x => (x.nome || x) === t));
 
   // HTML dos tracos de escolha
   let escolhaHtml = '';
@@ -146,123 +144,55 @@ function abrirPopupEspecie(nome) {
     `;
   }
 
-  // HTML de selecao de pericia de especie (Habil / Sentidos Aguçados)
-  //
-  // Habil (Humano) e Memoria Kenku escolhem entre TODAS as pericias, entao
-  // tambem podem esvaziar a lista curta de uma classe -- um Kenku Clerigo com
-  // um antecedente que concede 2 das 5 pericias do Clerigo esgota a lista
-  // sozinho. Por isso as reservadas para a classe somem daqui tambem (ver
-  // periciasReservadasParaClasse). Sentidos Agucados do Elfo NAO entra: e uma
-  // lista fixa de 3 opcoes, curta demais para ceder, e a conta prova que 1
-  // escolha nunca inviabiliza classe nenhuma.
-  const reservadasEspecie = periciasReservadasParaClasse();
+  // Perícias da espécie: o HTML leva todas; configurarSelectsExclusivos tira as que não cabem.
   let periciaEspecieHtml = '';
-  if (nome === 'Humano') {
-    // Habil: qualquer pericia
-    const opcsPericia = PERICIAS.filter(p => !reservadasEspecie.has(p.nome)).map(p => {
-      const sel = personagem.pericia_especie === p.nome ? 'selected' : '';
-      return `<option value="${p.nome}" ${sel}>${p.nome} (${p.atributo})</option>`;
-    }).join('');
+  const estiloSelect = 'width:100%;padding:8px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.9rem;margin:8px 0';
+  const opcaoHtml = (valor, rotulo, atual) => `<option value="${valor}" ${atual === valor ? 'selected' : ''}>${rotulo}</option>`;
+  if (cfgPericia?.qtd === 1) {
+    const livres = cfgPericia.opcoes || PERICIAS.map(p => p.nome);
     periciaEspecieHtml = `
-      <div class="section-divider"><span>Hábil — Perícia Extra</span></div>
-      <div class="info-box info" style="font-size:0.85rem">O traço Hábil concede proficiência em uma perícia a sua escolha.</div>
-      <select id="select-pericia-especie" style="width:100%;padding:8px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.9rem;margin:8px 0">
+      <div class="section-divider"><span>${cfgPericia.traco} — ${cfgPericia.titulo}</span></div>
+      <div class="info-box info" style="font-size:0.85rem">${cfgPericia.descricao}</div>
+      <select id="select-pericia-especie" style="${estiloSelect}">
         <option value="">-- Escolha uma perícia --</option>
-        ${opcsPericia}
+        ${livres.map(p => opcaoHtml(p, rotuloPericia(p), personagem[cfgPericia.campo])).join('')}
       </select>
     `;
-  } else if (nome === 'Elfo') {
-    // Sentidos Aguçados: Intuição, Percepção ou Sobrevivência
-    const opcsElfo = ['Intuição', 'Percepção', 'Sobrevivência'].map(p => {
-      const sel = personagem.pericia_especie === p ? 'selected' : '';
-      return `<option value="${p}" ${sel}>${rotuloPericia(p)}</option>`;
-    }).join('');
+  } else if (cfgPericia) {
+    const periciasSel = personagem[cfgPericia.campo] || [];
+    const opcoesKenku = (atual) => PERICIAS.map(p => opcaoHtml(p.nome, `${p.nome} (${p.atributo})`, atual)).join('');
     periciaEspecieHtml = `
-      <div class="section-divider"><span>Sentidos Aguçados — Perícia</span></div>
-      <div class="info-box info" style="font-size:0.85rem">Você tem proficiência na perícia Intuição, Percepção ou Sobrevivência.</div>
-      <select id="select-pericia-especie" style="width:100%;padding:8px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.9rem;margin:8px 0">
-        <option value="">-- Escolha uma perícia --</option>
-        ${opcsElfo}
-      </select>
-    `;
-  } else if (nome === 'Renascido') {
-    // Conhecimento de uma Vida Passada: qualquer pericia, com a mesma reserva do Habil
-    const opcsPericia = PERICIAS.filter(p => !reservadasEspecie.has(p.nome)).map(p => {
-      const sel = personagem.pericia_especie === p.nome ? 'selected' : '';
-      return `<option value="${p.nome}" ${sel}>${p.nome} (${p.atributo})</option>`;
-    }).join('');
-    periciaEspecieHtml = `
-      <div class="section-divider"><span>Conhecimento de uma Vida Passada — Perícia</span></div>
-      <div class="info-box info" style="font-size:0.85rem">O traço Conhecimento de uma Vida Passada concede proficiência em uma perícia à sua escolha.</div>
-      <select id="select-pericia-especie" style="width:100%;padding:8px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.9rem;margin:8px 0">
-        <option value="">-- Escolha uma perícia --</option>
-        ${opcsPericia}
-      </select>
-    `;
-  } else if (nome === 'Warforged') {
-    // Projeto Especializado: qualquer pericia (mesma reserva do Habil) e uma ferramenta ou instrumento
-    const opcsPericia = PERICIAS.filter(p => !reservadasEspecie.has(p.nome)).map(p => {
-      const sel = personagem.pericia_especie === p.nome ? 'selected' : '';
-      return `<option value="${p.nome}" ${sel}>${p.nome} (${p.atributo})</option>`;
-    }).join('');
-    const opcsFerramenta = [...FERRAMENTAS_TODAS, ...INSTRUMENTOS_MUSICAIS].map(f => {
-      const sel = personagem.ferramenta_especie === f ? 'selected' : '';
-      return `<option value="${f}" ${sel}>${f}</option>`;
-    }).join('');
-    periciaEspecieHtml = `
-      <div class="section-divider"><span>Projeto Especializado — Perícia</span></div>
-      <div class="info-box info" style="font-size:0.85rem">O traço Projeto Especializado concede proficiência em uma perícia e em uma ferramenta ou instrumento à sua escolha.</div>
-      <select id="select-pericia-especie" style="width:100%;padding:8px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.9rem;margin:8px 0">
-        <option value="">-- Escolha uma perícia --</option>
-        ${opcsPericia}
-      </select>
-      <div class="section-divider"><span>Projeto Especializado — Ferramenta</span></div>
-      <select id="select-ferramenta-especie" style="width:100%;padding:8px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.9rem;margin:8px 0">
-        <option value="">-- Escolha uma ferramenta --</option>
-        ${opcsFerramenta}
-      </select>
-    `;
-  } else if (nome === 'Kenku') {
-    // Memória Kenku: 2 perícias quaisquer à escolha
-    const periciasSel = personagem.pericias_especie || [];
-    // A reserva e recalculada por caixa considerando a escolha da outra: a
-    // primeira pericia da lista da classe pode ser tomada, a segunda ja nao.
-    const reservadasKenku1 = periciasReservadasParaClasse([periciasSel[1]].filter(Boolean));
-    const reservadasKenku2 = periciasReservadasParaClasse([periciasSel[0]].filter(Boolean));
-    const opcsKenku1 = PERICIAS.map(p => {
-      if (periciasSel[1] === p.nome) return '';
-      if (reservadasKenku1.has(p.nome) && periciasSel[0] !== p.nome) return '';
-      const sel = periciasSel[0] === p.nome ? 'selected' : '';
-      return `<option value="${p.nome}" ${sel}>${p.nome} (${p.atributo})</option>`;
-    }).join('');
-    const opcsKenku2 = PERICIAS.map(p => {
-      if (periciasSel[0] === p.nome) return '';
-      if (reservadasKenku2.has(p.nome) && periciasSel[1] !== p.nome) return '';
-      const sel = periciasSel[1] === p.nome ? 'selected' : '';
-      return `<option value="${p.nome}" ${sel}>${p.nome} (${p.atributo})</option>`;
-    }).join('');
-    periciaEspecieHtml = `
-      <div class="section-divider"><span>Memória Kenku — 2 Perícias</span></div>
-      <div class="info-box info" style="font-size:0.85rem">O traço Memória Kenku concede proficiência em duas perícias de sua escolha.</div>
+      <div class="section-divider"><span>${cfgPericia.traco} — ${cfgPericia.titulo}</span></div>
+      <div class="info-box info" style="font-size:0.85rem">${cfgPericia.descricao}</div>
       <div style="display:flex;gap:8px;margin:8px 0">
         <select id="select-kenku-pericia-1" style="flex:1;padding:8px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.9rem">
           <option value="">-- 1ª perícia --</option>
-          ${opcsKenku1}
+          ${opcoesKenku(periciasSel[0])}
         </select>
         <select id="select-kenku-pericia-2" style="flex:1;padding:8px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:0.9rem">
           <option value="">-- 2ª perícia --</option>
-          ${opcsKenku2}
+          ${opcoesKenku(periciasSel[1])}
         </select>
       </div>
     `;
   }
 
-  // HTML especial para Humano: selecao de talento de origem (Versatil)
+  if (cfgFerramenta) {
+    periciaEspecieHtml += `
+      <div class="section-divider"><span>${cfgFerramenta.traco} — Ferramenta</span></div>
+      <select id="select-ferramenta-especie" style="${estiloSelect}">
+        <option value="">-- Escolha uma ferramenta --</option>
+        ${[...FERRAMENTAS_TODAS, ...INSTRUMENTOS_MUSICAIS].map(f => opcaoHtml(f, f, personagem[cfgFerramenta.campo])).join('')}
+      </select>
+    `;
+  }
+
+  // Talento de origem concedido pela espécie (Versátil, do Humano)
   let versatilHtml = '';
-  if (nome === 'Humano') {
+  if (cfgTalento) {
     versatilHtml = `
-      <div class="section-divider"><span>Versátil — Talento de Origem</span></div>
-      <div class="info-box info" style="font-size:0.85rem">O traço Versátil concede um talento de Origem extra. Escolha abaixo:</div>
+      <div class="section-divider"><span>${cfgTalento.traco} — Talento de Origem</span></div>
+      <div class="info-box info" style="font-size:0.85rem">O traço ${cfgTalento.traco} concede um talento de Origem extra. Escolha abaixo:</div>
       <div id="versatil-talento-lista"></div>
       <div id="versatil-talento-detalhe"></div>
     `;
@@ -284,33 +214,16 @@ function abrirPopupEspecie(nome) {
     `).join('')}
   `;
 
+  abrirEdicao();
   abrirModal(esp.nome, corpoHtml, `
     <button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
     <button class="btn btn-primary" id="popup-confirmar-especie">Selecionar ${esp.nome}</button>
-  `);
+  `, desfazerEdicao);
   ligarSelosFonte(document.getElementById('modal-corpo'));
 
-  if (nome === 'Kenku') {
-    const primeiraPericia = document.getElementById('select-kenku-pericia-1');
-    const segundaPericia = document.getElementById('select-kenku-pericia-2');
-    const preencherOpcoesKenku = (select, valorAtual, valorExcluido, rotulo) => {
-      if (!select) return;
-      select.innerHTML = `<option value="">-- ${rotulo} --</option>${PERICIAS
-        .filter(pericia => pericia.nome !== valorExcluido)
-        .map(pericia => `<option value="${pericia.nome}">${pericia.nome} (${pericia.atributo})</option>`)
-        .join('')}`;
-      select.value = valorAtual || '';
-    };
-    const atualizarOpcoesKenku = () => {
-      const valorPrimeira = primeiraPericia?.value || '';
-      const valorSegunda = segundaPericia?.value || '';
-      preencherOpcoesKenku(primeiraPericia, valorPrimeira, valorSegunda, '1ª perícia');
-      preencherOpcoesKenku(segundaPericia, valorSegunda, valorPrimeira, '2ª perícia');
-    };
-    primeiraPericia?.addEventListener('change', atualizarOpcoesKenku);
-    segundaPericia?.addEventListener('change', atualizarOpcoesKenku);
-    atualizarOpcoesKenku();
-  }
+  const atualizarCaixas = configurarSelectsExclusivos(
+    '#select-pericia-especie, #select-kenku-pericia-1, #select-kenku-pericia-2, .escolha-talento-versatil',
+    { popup: 'especie' });
 
   // Eventos de selecao de traco no popup
   if (escolhaConfig) {
@@ -369,8 +282,8 @@ function abrirPopupEspecie(nome) {
   // (se o jogador está reabrindo o popup para revisar a escolha).
   let talentoVersatilEscolhido = personagem.talento_versatil || '';
 
-  // Carregar talentos de origem para o select Versatil (Humano)
-  if (nome === 'Humano') {
+  // Carregar talentos de origem para o Versátil
+  if (cfgTalento) {
     (async () => {
       try {
         const talentosData = await getTalentos();
@@ -381,18 +294,11 @@ function abrirPopupEspecie(nome) {
           const atualizarDetalheVersatil = (nomeT) => {
             const detalheEl = document.getElementById('versatil-talento-detalhe');
             if (!detalheEl) return;
-            if (!nomeT) { detalheEl.innerHTML = ''; return; }
             const td = talentosOrigem.find(t => t.nome === nomeT);
-            if (!td) { detalheEl.innerHTML = ''; return; }
-            let html = `<div class="info-box success" style="font-size:0.85rem">${renderDescricaoTalento(td)}</div>`;
-            html += renderEscolhasTalentoHtml(nomeT, 'versatil');
-            detalheEl.innerHTML = html;
-            // Mesma reserva do Habilidoso do antecedente: aqui sem `extras`,
-            // porque o antecedente ainda nao foi escolhido -- a reserva usa a
-            // margem preventiva das duas pericias fixas que ele vai conceder.
-            if (talentoExigeEscolhas(nomeT)) {
-              configurarSelectsExclusivos('.escolha-talento-versatil', { reservarClasse: true });
-            }
+            detalheEl.innerHTML = td
+              ? `<div class="info-box success" style="font-size:0.85rem">${renderDescricaoTalento(td)}</div>${renderEscolhasTalentoHtml(nomeT, 'versatil')}`
+              : '';
+            atualizarCaixas();
           };
 
           // Versátil (Humano): só talentos de Origem, então sem filtro de
@@ -400,8 +306,8 @@ function abrirPopupEspecie(nome) {
           //
           // CRITICAL da revisão da Task 13 (C1): `jaPossui` NÃO PODE incluir
           // o próprio `talento_versatil` já confirmado -- `personagem.talentos`
-          // já contém essa escolha (via `_reconstruirTalentosBase`, chamado ao
-          // confirmar a espécie), então sem este filtro o talento se bloqueia
+          // já contém essa escolha (refeito pela regra de troca ao confirmar a
+          // espécie), então sem este filtro o talento se bloqueia
           // sozinho ao REABRIR o popup: `deTalentos` marca `bloqueado`, o card
           // nasce sem nada marcado, e (antes desta correção) o `aoMudar`
           // automático da montagem apagava a escolha em silêncio -- 8 dos 10
@@ -443,52 +349,41 @@ function abrirPopupEspecie(nome) {
         return;
       }
     }
-    // Validar pericia de especie (Habil / Sentidos Aguçados / Conhecimento de uma Vida Passada)
-    if (ESPECIES_PERICIA_UNICA.includes(nome)) {
-      const selectPericia = document.getElementById('select-pericia-especie');
-      if (!selectPericia?.value) {
-        const traco = { Humano: 'Habil', Elfo: 'Sentidos Aguçados', Renascido: 'Conhecimento de uma Vida Passada', Warforged: 'Projeto Especializado' }[nome];
-        toast(`Selecione a perícia de ${traco}`, 'error');
+    // Nada é gravado em `personagem` antes de todas as validações passarem.
+    const escolhidas = {};
+    if (cfgPericia?.qtd === 1) {
+      const pericia = document.getElementById('select-pericia-especie')?.value;
+      if (!pericia) {
+        toast(`Selecione a perícia de ${cfgPericia.traco}`, 'error');
         return;
       }
-      if (nome === 'Warforged') {
-        const selectFerramenta = document.getElementById('select-ferramenta-especie');
-        if (!selectFerramenta?.value) {
-          toast('Selecione a ferramenta de Projeto Especializado', 'error');
-          return;
-        }
-        personagem.ferramenta_especie = selectFerramenta.value;
-      }
-      personagem.pericia_especie = selectPericia.value;
-    }
-    // Validar pericias de especie Kenku (Memória Kenku: 2 perícias)
-    if (nome === 'Kenku') {
+      escolhidas[cfgPericia.campo] = pericia;
+    } else if (cfgPericia) {
       const sel1 = document.getElementById('select-kenku-pericia-1')?.value;
       const sel2 = document.getElementById('select-kenku-pericia-2')?.value;
       if (!sel1 || !sel2) {
-        toast('Selecione as 2 perícias de Memória Kenku', 'error');
+        toast(`Selecione as ${cfgPericia.qtd} perícias de ${cfgPericia.traco}`, 'error');
         return;
       }
       if (sel1 === sel2) {
-        toast('Escolha perícias diferentes para Memória Kenku', 'error');
+        toast(`Escolha perícias diferentes para ${cfgPericia.traco}`, 'error');
         return;
       }
-      personagem.pericias_especie = [sel1, sel2];
+      escolhidas[cfgPericia.campo] = [sel1, sel2];
     }
-    // Validar talento Versatil para Humano
-    if (nome === 'Humano') {
-      // I1: lê da variável local (preenchida pelo `aoMudar` de
-      // montarSeletor, acima) -- `personagem.talento_versatil` só é gravado
-      // no FINAL desta validação, depois de tudo passar. Gravar antes (como
-      // o `aoMudar` fazia até a revisão anterior) mutava o personagem no
-      // CLIQUE do card: sair por "Cancelar" já deixava a escolha
-      // materializada (via `_reconstruirTalentosBase`, chamado depois), e um
-      // conflito com o talento do antecedente (validado abaixo) rejeitava a
-      // confirmação com o valor conflitante JÁ no modelo -- exatamente a
-      // duplicata que esta validação existe para impedir.
+    if (cfgFerramenta) {
+      const ferramenta = document.getElementById('select-ferramenta-especie')?.value;
+      if (!ferramenta) {
+        toast(`Selecione a ferramenta de ${cfgFerramenta.traco}`, 'error');
+        return;
+      }
+      escolhidas[cfgFerramenta.campo] = ferramenta;
+    }
+    // Validar o talento Versátil (lido da variável que o `aoMudar` do seletor preenche)
+    if (cfgTalento) {
       const talentoVersatil = talentoVersatilEscolhido;
       if (!talentoVersatil) {
-        toast('Selecione um Talento de Origem (Versátil)', 'error');
+        toast(`Selecione um Talento de Origem (${cfgTalento.traco})`, 'error');
         return;
       }
       // Verificar conflito: mesmo talento não-repetível já escolhido no antecedente
@@ -498,10 +393,7 @@ function abrirPopupEspecie(nome) {
         return;
       }
 
-      // Validar as escolhas do talento Versatil (Habilidoso, Artifista,
-      // Musico) ANTES de gravar qualquer coisa em `personagem` -- só grava
-      // (talento_versatil + escolhas) depois que TUDO validou, mesmo motivo
-      // do comentário acima.
+      // Escolhas do talento (Habilidoso, Artifista, Músico)
       const numEscolhas = talentoNumEscolhas(talentoVersatil);
       let escolhasVersatil = null;
       if (numEscolhas > 0) {
@@ -519,43 +411,21 @@ function abrirPopupEspecie(nome) {
         escolhasVersatil = vals;
       }
 
-      // Tudo validado -- agora sim grava.
       personagem.talento_versatil = talentoVersatil;
       if (!personagem.escolhas_talento) personagem.escolhas_talento = {};
       if (escolhasVersatil) personagem.escolhas_talento.versatil = escolhasVersatil;
       else delete personagem.escolhas_talento.versatil;
     }
-    // Limpar tracos se mudou de especie
-    if (personagem.especie !== nome) {
-      personagem.tracos_escolhidos = [];
-      // Limpar talento versatil se mudou de especie
-      if (nome !== 'Humano') delete personagem.talento_versatil;
-      // Limpar pericia de especie se mudou para especie sem essa escolha
-      if (!ESPECIES_PERICIA_UNICA.includes(nome)) delete personagem.pericia_especie;
-      // Limpar ferramenta de especie se mudou para especie sem essa escolha
-      if (nome !== 'Warforged') delete personagem.ferramenta_especie;
-      // Limpar pericias de especie (Kenku) se mudou para especie sem essa escolha
-      if (nome !== 'Kenku') delete personagem.pericias_especie;
-    }
-    personagem.especie = nome;
+    Object.assign(personagem, escolhidas);
     personagem.tracos_escolhidos = [...selecionadosTemp];
-    // Purga truques escolhidos manualmente na etapa de Magias que passam a ser
-    // concedidos de graça pela nova espécie/legado (ex.: escolher "Rajada de Veneno"
-    // como truque normal, voltar e trocar o legado para Abissal, que já concede o
-    // mesmo truque) — evita desperdiçar o pick que a concessão automática deveria
-    // liberar (Minor 4 da revisão final).
-    const novosTruquesEspecie = obterTruquesEspecie(personagem.especie, personagem.tracos_escolhidos);
-    if (novosTruquesEspecie.length > 0 && Array.isArray(personagem.magias_conhecidas)) {
-      personagem.magias_conhecidas = personagem.magias_conhecidas.filter(m =>
-        !(m.circulo === 0 && m.origem !== 'especie' && novosTruquesEspecie.includes(m.nome))
-      );
-    }
-    // Sincronizar personagem.talentos com o estado atual de talento_versatil
-    // (cobre tanto a seleção quanto a limpeza ao trocar de espécie)
-    _reconstruirTalentosBase();
-    window.fecharModal();
-    // Re-renderizar o passo com o resumo
-    const wizContent = document.getElementById('wizard-content');
-    if (wizContent) renderStepEspecie(wizContent);
+    confirmarEdicao({
+      tipo: 'especie',
+      nome,
+      // Re-renderizar o passo com o resumo
+      aoConcluir: () => {
+        const wizContent = document.getElementById('wizard-content');
+        if (wizContent) renderStepEspecie(wizContent);
+      },
+    });
   });
 }

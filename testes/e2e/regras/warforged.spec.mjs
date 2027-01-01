@@ -55,6 +55,7 @@ test('criador: Warforged tem chip Eberron, exige perícia e ferramenta e grava a
   // Trocar para espécie sem essa escolha descarta a ferramenta e a perícia.
   await page.locator('[data-especie="Anão"] .opcao-resumo').click();
   await page.click('#popup-confirmar-especie');
+  await page.click('[data-troca-acao="trocar"]');
   await assentar(page).catch(() => {});
   const q = await personagemEmCriacao(page);
   expect(q.especie).toBe('Anão');

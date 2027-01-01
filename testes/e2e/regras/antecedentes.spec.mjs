@@ -39,7 +39,7 @@
 //       131/137) porque o livro só define exatamente 3 atributos elegíveis
 //       por antecedente -- não há escolha dentro do "+1/+1/+1", só a
 //       decisão de usar esse modo. O botão de avançar do PRÓPRIO passo
-//       antecedente recusa (wizard.js:243-251) se a soma dos bônus < 3.
+//       antecedente recusa (regras-criacao-pendencias.js) se a soma dos bônus < 3.
 //
 //   Passo 3 "atributos" (passo-atributos.js):
 //     - as DUAS perícias do antecedente (dadosCache.pericias_antecedente)
@@ -249,7 +249,7 @@ for (const [indice, [nome, entrada]] of ENTRADAS.entries()) {
     }
 
     // Avança do passo de antecedente -- só aceita com a distribuição completa
-    // (wizard.js:243-251, soma dos bônus >= 3), confirmando que a distribuição
+    // (regras-criacao-pendencias.js, soma dos bônus >= 3), confirmando que a distribuição
     // acima foi de fato reconhecida como válida pelo próprio app.
     const passoAntes = await page.locator('.wizard-step.active').getAttribute('data-step');
     await page.evaluate(() => document.getElementById('btn-next')?.click());

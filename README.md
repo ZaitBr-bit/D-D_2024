@@ -60,7 +60,7 @@ tiver entrado com o Google.
 
 ## O que dá para fazer
 
-**Criar o personagem passo a passo** — um assistente de 7 passos: classe,
+**Criar o personagem passo a passo** — um assistente de até 7 passos: classe,
 espécie, antecedente, atributos (rolagem, matriz padrão, compra por pontos ou
 manual), equipamento inicial, magias e detalhes pessoais. As escolhas que o
 livro pede em cada passo aparecem na hora, já filtradas pelo que aquele

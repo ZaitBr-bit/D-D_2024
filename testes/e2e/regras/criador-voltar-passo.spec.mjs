@@ -3,13 +3,8 @@
 // escolhido.
 //
 // `#btn-prev` (site/js/creator/wizard.js) é o único caminho de volta do
-// wizard além de clicar na trilha de passos, e nenhum spec o acionava --
-// os specs do criador só andam para a frente. É um botão com efeito
-// COLATERAL declarado: antes de decrementar o passo ele chama
-// `limparDadosDoPasso(stepAtual)`, apagando o que o passo que está sendo
-// abandonado tinha gravado. O que ele NÃO pode apagar é o que os passos
-// ANTERIORES já decidiram -- perder a classe ao voltar da espécie mandaria
-// o jogador começar tudo de novo.
+// wizard além de clicar na trilha de passos. Nenhum dos dois apaga dados:
+// o passo abandonado e os anteriores ficam como estavam.
 //
 // Por isso as duas asserções deste spec são: (1) o passo ativo recua um; e
 // (2) a escolha do passo anterior continua no personagem em construção e
@@ -28,7 +23,7 @@ import {
  */
 async function escolherGuerreiro(page) {
   await page.click('[data-classe="Guerreiro"]');
-  await confirmarModal(page, 'popup-confirmar-classe').catch(() => {});
+  await confirmarModal(page, 'popup-confirmar-classe');
   await assentar(page).catch(() => {});
 }
 

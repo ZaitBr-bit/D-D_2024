@@ -7,6 +7,7 @@ import { toast, escHtml } from './utils.js';
 import { iniciarAuth, getUsuario, loginComGoogle, logout, onAuthChange, buscarEstadoCloud } from './auth.js';
 import { reconciliar } from './sync-merge.js';
 import { sincronizarPastas, restaurarPastasLocais } from './pastas.js';
+import { apagarRascunho } from './creator/rascunho.js';
 
 let _sincronizando = false;
 let _authRegistrado = false;
@@ -79,6 +80,8 @@ export function ligarBarraConta() {
       restaurarPersonagensLocais();
       restaurarPastasLocais();
       await logout();
+      // Só na saída pedida e concluída: sessão expirada não passa por aqui, e falha no logout mantém o rascunho.
+      apagarRascunho();
       toast('Desconectado da conta Google', 'info');
     } catch (err) {
       toast('Erro ao desconectar', 'error');

@@ -1,8 +1,9 @@
 // Mesa na nuvem (campanha.js): convite, ficha ao vivo, saída, exclusão da mesa e vínculo local.
 import { test, expect } from '@playwright/test';
 import { semearPersonagem } from '../helpers.mjs';
-import { ATRIBUTOS_REGRAS, clicarBotaoFicha } from './helpers-regras.mjs';
+import { ATRIBUTOS_REGRAS, clicarBotaoFicha, passoAtual } from './helpers-regras.mjs';
 import { SITE, abrirComo, chamarAuth } from './campanha-helpers.mjs';
+import { PASSOS } from './criador-helpers.mjs';
 
 const DOCUMENTOS = 'http://127.0.0.1:8080/v1/projects/demo-dnd/databases/(default)/documents';
 const SEMENTE = {
@@ -10,8 +11,22 @@ const SEMENTE = {
   pericias_proficientes: ['Atletismo', 'Percepção'],
   pv_max: 35, pv_atual: 35, pv_temporario: 0,
 };
+// Criar Personagem só conclui sem pendência em nenhum passo: a criação é preenchida pela tela.
+const CRIACAO = {
+  classe: 'Guerreiro', escolhasClasse: ['Arquearia'], pericias: 2, equip: ['A', 'A'],
+  especie: 'Anão', antecedente: 'Soldado', escolhaAnt: 'Baralho', bonus: ['Força', 'Constituição'],
+};
 const DESCARTADAS = /feitas neste aparelho em .* foram descartadas/;
 const SAIU = /saiu da mesa/;
+
+/** Preenche a criação até Detalhes. Não usa preencherAte: com a escuta da mesa a rede nunca fica ociosa. */
+async function preencherCriacao(page) {
+  for (const passo of [0, 1, 2, 3, 4, 6]) {
+    await expect.poll(() => passoAtual(page)).toBe(passo);
+    await PASSOS[passo](page, CRIACAO);
+    if (passo < 6) await page.locator('#btn-next').click();
+  }
+}
 
 /** Chama uma função de um módulo do app dentro da página. */
 function chamar(page, modulo, funcao, ...args) {
@@ -372,14 +387,7 @@ test('criar uma ficha pela mesa já a coloca nela', async ({ browser }) => {
   const { mestre, jogador, cid } = await montarMesa(browser, 'criada');
   await jogador.goto(`${SITE}#criar/${cid}`);
   await expect(jogador.locator('#btn-next')).toBeVisible();
-  // Preenche o personagem direto e vai ao último passo do assistente.
-  await jogador.evaluate(async (semente) => {
-    const wizard = await import(new URL('./js/creator/wizard.js', location.href).href);
-    const store = await import(new URL('./js/store.js', location.href).href);
-    wizard.definirPersonagem({ ...store.criarPersonagemVazio(), ...semente, especie: 'Humano', idiomas: ['Comum', 'Anão', 'Élfico'] });
-    wizard.definirStep(6);
-    wizard.renderWizard();
-  }, SEMENTE);
+  await preencherCriacao(jogador);
   await jogador.locator('#btn-finalizar').click();
 
   await expect.poll(async () => (await listar(`campanhas/${cid}/vinculos`)).length).toBe(1);
@@ -393,13 +401,7 @@ test('sair do criador enquanto a ficha entra na mesa não leva de volta à ficha
   const { mestre, jogador, cid } = await montarMesa(browser, 'saiu-criador');
   await jogador.goto(`${SITE}#criar/${cid}`);
   await expect(jogador.locator('#btn-next')).toBeVisible();
-  await jogador.evaluate(async (semente) => {
-    const wizard = await import(new URL('./js/creator/wizard.js', location.href).href);
-    const store = await import(new URL('./js/store.js', location.href).href);
-    wizard.definirPersonagem({ ...store.criarPersonagemVazio(), ...semente, especie: 'Humano', idiomas: ['Comum', 'Anão', 'Élfico'] });
-    wizard.definirStep(6);
-    wizard.renderWizard();
-  }, SEMENTE);
+  await preencherCriacao(jogador);
   let liberar;
   const porta = new Promise((r) => { liberar = r; });
   await jogador.context().route(/\/documents:commit/, async (rota) => { await porta; await rota.fallback(); });
@@ -410,6 +412,32 @@ test('sair do criador enquanto a ficha entra na mesa não leva de volta à ficha
   await expect.poll(async () => (await listar(`campanhas/${cid}/vinculos`)).length).toBe(1);
   await jogador.waitForTimeout(1500);
   await expect(jogador).toHaveURL(/#campanhas$/);
+  await fechar(mestre, jogador);
+});
+
+test('enquanto a ficha criada entra na mesa, a criação não recomeça por Anterior nem pela trilha', async ({ browser }) => {
+  const { mestre, jogador, cid } = await montarMesa(browser, 'criada-uma-vez');
+  await jogador.goto(`${SITE}#criar/${cid}`);
+  await expect(jogador.locator('#btn-next')).toBeVisible();
+  await preencherCriacao(jogador);
+  let liberar;
+  const porta = new Promise((r) => { liberar = r; });
+  await jogador.context().route(/\/documents:commit/, async (rota) => { await porta; await rota.fallback(); });
+  await jogador.locator('#btn-finalizar').click();
+  await expect(jogador.locator('.toast.success')).toHaveCount(1);
+  for (const seletor of ['#btn-finalizar', '#btn-prev', '.wizard-step.active', '.wizard-step[data-step="0"]']) {
+    await expect(jogador.locator(seletor)).toBeDisabled();
+  }
+  await jogador.evaluate(() => {
+    for (const el of document.querySelectorAll('#btn-prev, .wizard-step')) {
+      el.disabled = false;
+      el.click();
+    }
+  });
+  expect(await passoAtual(jogador)).toBe(6);
+  liberar();
+  await expect(jogador.locator('#hp-minus')).toBeAttached();
+  expect(await listar(`campanhas/${cid}/vinculos`)).toHaveLength(1);
   await fechar(mestre, jogador);
 });
 

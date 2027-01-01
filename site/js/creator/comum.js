@@ -5,10 +5,11 @@
 // equipamento e o render das escolhas de talento.
 // Extraido de site/js/pages/creator.js sem alteracao de comportamento.
 // ============================================================
-import { CLASSES_INFO, PERICIAS } from '../dados-classes.js';
+import { CLASSES_INFO, IDIOMAS_COMUNS, PERICIAS } from '../dados-classes.js';
 import { mdParaHtml } from '../utils.js';
 import { rotuloPericia } from '../opcoes-dominio.js';
 import { ORDEM_CLASSE } from '../regras-ordem-classe.js';
+import { regraDoPopup } from '../regras-criacao-troca.js';
 import { dadosCache, personagem } from './wizard.js';
 
 // Espécies que exigem seleção entre traços/linhagens
@@ -77,6 +78,51 @@ export const ESPECIES_TRACOS_ESCOLHA = {
   }
 };
 
+// Perícia, ferramenta e talento que cada espécie deixa escolher, com o campo do personagem.
+// `opcoes` só existe quando a lista é fixa; sem ela, vale qualquer perícia. `titulo` e `descricao` são do popup.
+export const ESPECIES_ESCOLHAS = {
+  'Humano': {
+    pericia: {
+      traco: 'Hábil', campo: 'pericia_especie', qtd: 1, titulo: 'Perícia Extra',
+      descricao: 'O traço Hábil concede proficiência em uma perícia a sua escolha.'
+    },
+    talento: { traco: 'Versátil' }
+  },
+  'Elfo': {
+    pericia: {
+      traco: 'Sentidos Aguçados', campo: 'pericia_especie', qtd: 1, titulo: 'Perícia',
+      descricao: 'Você tem proficiência na perícia Intuição, Percepção ou Sobrevivência.',
+      opcoes: ['Intuição', 'Percepção', 'Sobrevivência']
+    }
+  },
+  'Renascido': {
+    pericia: {
+      traco: 'Conhecimento de uma Vida Passada', campo: 'pericia_especie', qtd: 1, titulo: 'Perícia',
+      descricao: 'O traço Conhecimento de uma Vida Passada concede proficiência em uma perícia à sua escolha.'
+    }
+  },
+  'Warforged': {
+    pericia: {
+      traco: 'Projeto Especializado', campo: 'pericia_especie', qtd: 1, titulo: 'Perícia',
+      descricao: 'O traço Projeto Especializado concede proficiência em uma perícia e em uma ferramenta ou instrumento à sua escolha.'
+    },
+    ferramenta: { traco: 'Projeto Especializado', campo: 'ferramenta_especie' }
+  },
+  'Kenku': {
+    pericia: {
+      traco: 'Memória Kenku', campo: 'pericias_especie', qtd: 2, titulo: '2 Perícias',
+      descricao: 'O traço Memória Kenku concede proficiência em duas perícias de sua escolha.'
+    }
+  }
+};
+
+const TABELAS_PERICIA = { classes: CLASSES_INFO, escolhasEspecie: ESPECIES_ESCOLHAS, pericias: PERICIAS.map(p => p.nome) };
+
+/** Regra das caixas de perícia do popup para o personagem em criação (ver regraDoPopup). */
+function regraDoPopupAtual(popup = null, novas = []) {
+  return regraDoPopup({ personagem, escolhas: dadosCache }, popup, novas, TABELAS_PERICIA);
+}
+
 // Truques concedidos automaticamente por espécie/traço
 export function obterTruquesEspecie(especie, tracosEscolhidos) {
   const truques = [];
@@ -143,96 +189,23 @@ export function renderDescricaoTalento(td) {
   return html;
 }
 
-// Reune tudo que o personagem ja tem de proficiencia em pericia/ferramenta/
-// instrumento neste ponto do assistente. Alem dos campos definitivos
-// (pericias_proficientes/proficiencias_ferramentas/proficiencias_instrumentos,
-// que so sao consolidados no final em validarFinal()), soma tambem as
-// escolhas de talento ja confirmadas em OUTROS contextos (escolhas_talento.
-// antecedente/versatil) -- sem isso, um Habilidoso repetido (Versatil +
-// antecedente, ja que Habilidoso e repetivel) nao veria as 3 escolhas feitas
-// no primeiro enquanto o assistente ainda esta em andamento. O contexto
-// atual e excluido para nao esconder do proprio select o valor ja marcado
-// nele (reabrir o popup para editar precisa continuar mostrando a escolha).
-//
-// `extras` recebe as proficiencias concedidas pela PROPRIA selecao que abriu
-// o popup e que ainda nao foram gravadas em lugar nenhum -- as duas pericias
-// do antecedente em analise, por exemplo, que so entram em dadosCache quando
-// o botao "Selecionar <antecedente>" e clicado. Sem isso o Habilidoso do
-// Nobre oferecia Historia e Persuasao, que o proprio Nobre ja concede: uma
-// escolha morta (gastar uma das 3 sem ganhar nada).
-function _proficienciasJaAdquiridas(contextoAtual, extras = []) {
-  const jaTem = new Set([
-    ...(personagem.pericias_proficientes || []),
-    ...(personagem.proficiencias_ferramentas || []),
-    ...(personagem.proficiencias_instrumentos || []),
-    // Pericias da classe: escolhidas no passo 4, mas lidas de dadosCache
-    // direto porque pericias_proficientes e zerada ao voltar um passo.
-    ...(dadosCache.pericias_classe_sel || []),
-    // Pericias da especie (Habil do Humano, Sentidos Agucados do Elfo,
-    // Memoria Kenku), gravadas direto em personagem ao escolher.
-    ...(personagem.pericia_especie ? [personagem.pericia_especie] : []),
-    ...(personagem.pericias_especie || []),
+/**
+ * Perícias, ferramentas e instrumentos que o popup do talento não deve oferecer.
+ * Perícia marcada na classe continua oferecida: a escolha do popup prevalece sobre ela.
+ * @param {string} contexto 'antecedente' ou 'versatil'
+ * @param {string[]} extras o que a opção aberta no popup concede e ainda não foi gravado
+ */
+function _proficienciasJaAdquiridas(contexto, extras = []) {
+  const doAntecedente = contexto === 'antecedente' ? dadosCache.ferramentaAntecedenteAtual?.valor : null;
+  const outrosTalentos = Object.entries(personagem.escolhas_talento || {})
+    .filter(([chave]) => chave !== contexto).flatMap(([, escolhas]) => escolhas || []);
+  return new Set([
+    ...regraDoPopupAtual(contexto === 'versatil' ? 'especie' : contexto).concedidas,
+    ...[...(personagem.proficiencias_ferramentas || []), ...(personagem.proficiencias_instrumentos || [])]
+      .filter(item => item !== doAntecedente),
+    ...outrosTalentos,
     ...extras
   ]);
-  const escolhas = personagem.escolhas_talento || {};
-  for (const contexto of Object.keys(escolhas)) {
-    if (contexto === contextoAtual) continue;
-    (escolhas[contexto] || []).forEach(item => jaTem.add(item));
-  }
-  return jaTem;
-}
-
-/**
- * Perícias da lista da classe que NÃO podem ser oferecidas às escolhas livres
- * (Habilidoso, Hábil do Humano, Memória Kenku) porque a classe ainda vai
- * precisar delas.
- *
- * O porquê é aritmética, não preferência de regra. Clérigo tem 5 perícias na
- * lista e escolhe 2. O Nobre concede 2 dessas 5 -- e não é escolha, é fixo --
- * deixando 3. O Habilidoso escolhe 3. Três escolhas livres disputando as três
- * opções de que a classe ainda precisa de duas: não cabe. Sem esta reserva o
- * personagem fica impossível de concluir (a lista da classe esvazia abaixo do
- * exigido) ou duplica proficiência sem ganhar nada. Isso atinge 6 das 12
- * classes -- as de lista curta.
- *
- * A reserva só morde na fronteira: enquanto sobrar folga, as escolhas livres
- * continuam irrestritas, como manda o texto do Habilidoso ("qualquer
- * combinação de três perícias ou ferramentas à sua escolha"). O que ela
- * remove é apenas o que tornaria o personagem inviável.
- *
- * A margem de +2 quando o antecedente ainda não foi escolhido cobre as duas
- * perícias FIXAS que ele vai conceder: em 63% das combinações classe x
- * antecedente elas caem dentro da lista da classe, e como não são escolha,
- * não há nada que o app possa bloquear depois. Sem a margem, uma escolha
- * livre feita no passo da espécie inviabiliza a classe lá no passo 4.
- *
- * @param {string[]} escolhasLivres escolhas já feitas no controle que está sendo montado
- * @param {string[]} extras perícias concedidas pela seleção em análise e ainda não confirmada
- * @returns {Set<string>} perícias a omitir das opções
- */
-export function periciasReservadasParaClasse(escolhasLivres = [], extras = []) {
-  const info = CLASSES_INFO[personagem.classe];
-  if (!info) return new Set();
-
-  // pericias_opcoes null = qualquer perícia (Bardo): lista longa, nunca aperta
-  const listaClasse = info.pericias_opcoes || PERICIAS.map(p => p.nome);
-  const jaTem = new Set([
-    ...periciasDeOutrasFontes(),
-    ...(dadosCache.pericias_classe_sel || []),
-    ...extras,
-    ...escolhasLivres
-  ]);
-  const disponiveis = listaClasse.filter(p => !jaTem.has(p));
-
-  // extras.length > 0 significa que o antecedente em análise já é conhecido
-  // (o popup do antecedente sempre passa as duas perícias dele), então a
-  // margem preventiva não é mais necessária.
-  const antecedenteConhecido = Boolean(personagem.antecedente) || extras.length > 0;
-  const reserva = info.num_pericias + (antecedenteConhecido ? 0 : 2);
-
-  // Se tomar mais uma derrubaria o disponível abaixo da reserva, tranca o que
-  // resta. Enquanto houver folga, não reserva nada.
-  return disponiveis.length <= reserva ? new Set(disponiveis) : new Set();
 }
 
 // Aviso quando a filtragem de "ja possui" deixa menos opcoes elegiveis do
@@ -256,13 +229,9 @@ export function renderEscolhasTalentoHtml(talentoNome, contexto, extrasJaTem = [
   const jaTem = _proficienciasJaAdquiridas(contexto, extrasJaTem);
 
   if (talentoNome === 'Habilidoso') {
-    // 3 pericias ou ferramentas a escolha, exceto as que o personagem ja tem
-    // (proficiencia repetida nao concede nada nesta edicao) e as reservadas
-    // para a classe (ver periciasReservadasParaClasse). A reserva e reavaliada
-    // a cada escolha em configurarSelectsExclusivos -- esta e so a inicial.
-    const reservadas = periciasReservadasParaClasse(escolhasAtuais, extrasJaTem);
-    const periciasList = PERICIAS.map(p => p.nome)
-      .filter(p => !jaTem.has(p) && !reservadas.has(p));
+    // 3 pericias ou ferramentas a escolha, menos as que o personagem ja tem (repetida nao concede nada).
+    // As que a classe ainda precisa saem em configurarSelectsExclusivos.
+    const periciasList = PERICIAS.map(p => p.nome).filter(p => !jaTem.has(p));
     const ferramentasList = FERRAMENTAS_TODAS.filter(f => !jaTem.has(f));
     let html = `<div class="section-divider" style="margin-top:8px"><span>Escolhas — Habilidoso</span></div>`;
     html += `<div class="info-box info" style="font-size:0.8rem">Escolha 3 perícias ou ferramentas para adquirir proficiência.</div>`;
@@ -327,25 +296,16 @@ export function renderEscolhasTalentoHtml(talentoNome, contexto, extrasJaTem = [
  * Kenku) e as concedidas por talentos com escolha (Habilidoso, nos contextos
  * antecedente e versátil).
  *
- * É a base de duas coisas: do filtro "já possui" do seletor de perícias da
- * classe (passo 4) e do cálculo de reserva em periciasReservadasParaClasse().
+ * É a base do filtro "já possui" do seletor de perícias da classe (passo 4).
  */
 export function periciasDeOutrasFontes() {
-  const pericias = [];
-  const adicionar = (p) => { if (p && !pericias.includes(p)) pericias.push(p); };
+  return regraDoPopupAtual().concedidas;
+}
 
-  (dadosCache.pericias_antecedente || []).forEach(adicionar);
-  adicionar(personagem.pericia_especie);
-  (personagem.pericias_especie || []).forEach(adicionar);
-  for (const contexto of Object.keys(personagem.escolhas_talento || {})) {
-    (personagem.escolhas_talento[contexto] || []).forEach(escolha => {
-      // As escolhas de Habilidoso misturam perícias e ferramentas; só as
-      // perícias entram aqui (as ferramentas vão para proficiencias_ferramentas
-      // /proficiencias_instrumentos, em wizard.js:finalizar).
-      if (PERICIAS.some(p => p.nome === escolha)) adicionar(escolha);
-    });
-  }
-  return pericias;
+/** Guarda em dadosCache as espécies de getEspecies() e se falta alguma de expansão. */
+export function guardarEspecies(especiesData) {
+  dadosCache.especies = especiesData?.especies || [];
+  dadosCache.especiesIncompletas = Boolean(especiesData?.incompleta);
 }
 
 /**
@@ -353,8 +313,7 @@ export function periciasDeOutrasFontes() {
  * assistente: as de outras fontes (acima) mais as escolhidas da lista da
  * classe.
  *
- * É determinística -- reescreve a lista inteira a cada chamada, no mesmo
- * espírito de _reconstruirTalentosBase() em passo-antecedente.js. Por isso
+ * É determinística -- reescreve a lista inteira a cada chamada. Por isso
  * pode ser chamada de novo a cada mudança sem duplicar nada nem deixar uma
  * perícia órfã de uma escolha trocada.
  *
@@ -370,6 +329,51 @@ export function consolidarPericiasProficientes() {
   personagem.pericias_proficientes = pericias;
 }
 
+/**
+ * Idiomas da origem, pelos objetos do antecedente e da espécie (ou nada, se não escolhidos).
+ * PHB 2024 (cap. 2): Comum mais 2 idiomas da lista de Idiomas Comuns.
+ */
+function calcularRegraIdiomas(antecedente, especie) {
+  const obrigatorios = new Set(['Comum']);
+  let maxAdicionais = antecedente ? 2 : 0;
+  let opcoes = new Set(IDIOMAS_COMUNS.filter(i => i !== 'Comum'));
+
+  // Extensível por dados: se no futuro os JSONs tiverem campos de idiomas, esta função já suporta
+  const aplicarConfig = (obj) => {
+    if (!obj) return;
+    if (Array.isArray(obj.idiomas_obrigatorios)) {
+      obj.idiomas_obrigatorios.forEach(i => obrigatorios.add(i));
+    }
+    if (Array.isArray(obj.idiomas_opcoes)) {
+      opcoes = new Set(obj.idiomas_opcoes.filter(i => !obrigatorios.has(i)));
+    }
+    if (Array.isArray(obj.idiomas_extra_opcoes)) {
+      obj.idiomas_extra_opcoes.forEach(i => { if (!obrigatorios.has(i)) opcoes.add(i); });
+    }
+    if (Number.isInteger(obj.idiomas_adicionais)) {
+      maxAdicionais = Math.max(0, obj.idiomas_adicionais);
+    }
+    if (Number.isInteger(obj.idiomas_bonus)) {
+      maxAdicionais += Math.max(0, obj.idiomas_bonus);
+    }
+  };
+
+  aplicarConfig(antecedente);
+  aplicarConfig(especie);
+
+  return {
+    obrigatorios: [...obrigatorios],
+    opcoes: [...opcoes],
+    maxAdicionais
+  };
+}
+
+/** Regra de idiomas pelos nomes. Com a lista de antecedentes não carregada, vale a regra comum a todos eles. */
+export function regraIdiomasPorNome(antecedentes, especies, antecedente, especie) {
+  const dados = antecedentes?.length ? antecedentes.find((a) => a.nome === antecedente) : antecedente && {};
+  return calcularRegraIdiomas(dados, especies?.find((e) => e.nome === especie));
+}
+
 /** Verifica se um talento exige escolhas adicionais */
 export function talentoExigeEscolhas(nome) {
   return ['Habilidoso', 'Artifista', 'Músico'].includes(nome);
@@ -381,47 +385,63 @@ export function talentoNumEscolhas(nome) {
   return 0;
 }
 
+/** Opções válidas das escolhas de um talento; lista vazia se ele não exige escolha. */
+export function talentoOpcoes(nome) {
+  if (nome === 'Habilidoso') return [...PERICIAS.map(p => p.nome), ...FERRAMENTAS_TODAS];
+  if (nome === 'Artifista') return [...FERRAMENTAS_ARTESAO];
+  if (nome === 'Músico') return [...INSTRUMENTOS_MUSICAIS];
+  return [];
+}
+
+// HTML completo de cada select já configurado: cada atualização filtra a partir dele.
+const _opcoesOriginais = new WeakMap();
+
+/** Valores de todas as opções do select, antes de qualquer filtro. */
+function opcoesDaCaixa(select) {
+  const original = document.createElement('select');
+  original.innerHTML = _opcoesOriginais.get(select);
+  return [...original.options].map(o => o.value).filter(Boolean);
+}
+
 /**
- * Mantem os selects de escolha de talento mutuamente exclusivos.
- *
- * `opcoes.reservarClasse` liga a reserva das pericias da classe: a cada
- * escolha, o conjunto reservado e recalculado e as opcoes que a classe ainda
- * vai precisar somem das outras caixas. Precisa ser recalculado aqui, e nao
- * so na montagem do HTML, porque a reserva depende de QUANTAS escolhas ja
- * foram feitas -- escolher a primeira pericia da lista da classe e o que
- * tranca as demais. Sem aviso na tela: a opcao simplesmente nao aparece.
+ * Liga as caixas de um popup: cada uma só oferece o que não está nas outras, não vem de outra
+ * fonte e `aplicarTroca` mantém (ver regraDoPopup). Valor que deixou de caber fica vago.
+ * @param {string} seletor
+ * @param {{popup: 'antecedente'|'especie', novas?: string[], concedida?: () => string}} opcoes
+ *   `novas`: perícias fixas do antecedente aberto. `concedida`: ferramenta marcada no mesmo popup.
+ * @returns {Function} refaz as opções; chamar quando a ferramenta mudar ou novas caixas entrarem na tela
  */
-export function configurarSelectsExclusivos(seletor, opcoes = {}) {
-  const selects = [...document.querySelectorAll(seletor)];
-  if (selects.length < 2) return;
-  const opcoesOriginais = new Map(selects.map(select => [select, select.innerHTML]));
-  const vistos = new Set();
-  selects.forEach(select => {
-    if (select.value && vistos.has(select.value)) select.value = '';
-    if (select.value) vistos.add(select.value);
-  });
+export function configurarSelectsExclusivos(seletor, { popup, novas = [], concedida } = {}) {
   const atualizar = () => {
-    const escolhidas = selects.map(select => select.value).filter(Boolean);
-    const reservadas = opcoes.reservarClasse
-      ? periciasReservadasParaClasse(escolhidas, opcoes.extras || [])
-      : new Set();
-    selects.forEach(select => {
-      const propria = select.value;
+    const selects = [...document.querySelectorAll(seletor)];
+    for (const select of selects) {
+      if (_opcoesOriginais.has(select)) continue;
+      _opcoesOriginais.set(select, select.innerHTML);
+      select.addEventListener('change', atualizar);
+    }
+    const ferramenta = concedida?.();
+    const { cabe } = regraDoPopupAtual(popup, novas);
+    const valores = [];
+    const opcoes = selects.map(opcoesDaCaixa);
+    const serve = (opcao, i) => opcao !== ferramenta
+      && cabe(opcao, valores.filter((valor, j) => valor && j !== i), opcoes[i]);
+    selects.forEach(({ value }, i) => { valores[i] = value && serve(value, i) ? value : ''; });
+
+    selects.forEach((select, i) => {
       const temporario = document.createElement('select');
-      temporario.innerHTML = opcoesOriginais.get(select);
+      temporario.innerHTML = _opcoesOriginais.get(select);
       temporario.querySelectorAll('option').forEach(opcao => {
-        if (!opcao.value || opcao.value === propria) return;
-        if (escolhidas.includes(opcao.value) || reservadas.has(opcao.value)) opcao.remove();
+        if (opcao.value && !serve(opcao.value, i)) opcao.remove();
       });
       temporario.querySelectorAll('optgroup').forEach(grupo => {
         if (!grupo.querySelector('option')) grupo.remove();
       });
       select.innerHTML = temporario.innerHTML;
-      select.value = propria;
+      select.value = valores[i];
     });
   };
-  selects.forEach(select => select.addEventListener('change', atualizar));
   atualizar();
+  return atualizar;
 }
 
 // Nível obrigatório de subclasse por classe

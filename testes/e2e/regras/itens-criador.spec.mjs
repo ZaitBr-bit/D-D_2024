@@ -40,7 +40,7 @@ test('criador: + Item abre o modal unificado, com a categoria Municao', async ({
   // teste so afirmava que a lista de Municao nao esta vazia -- nunca
   // clicava nem confirmava. Se uma municao entrasse sem `dados.peso` (o bug
   // irmao do que a correcao das "20 Flechas" do pacote inicial resolveu em
-  // adicionarItensEquipamentoInicial, passo-equipamento.js), este teste
+  // montarItensEquipamentoInicial, passo-equipamento.js), este teste
   // continuaria verde sem pegar nada. Clicar, confirmar e checar o peso no
   // personagem EM CONSTRUCAO (nao so o DOM) fecha essa lacuna.
   const nomeMunicao = (await primeiraMunicao.locator('.inv-item-nome').textContent())?.trim();
@@ -124,6 +124,8 @@ test('criador: o toggle Comprar nasce desligado a cada carga da pagina, mas sobr
   // metade do contrato ("nao e localStorage", ver comentario de
   // _comprarAtivoCriador em creator/passo-equipamento.js).
   await page.reload({ waitUntil: 'domcontentloaded' });
+  // O criador guarda um rascunho; recomecar percorre os mesmos passos da primeira carga.
+  await page.locator('#btn-rascunho-novo').click();
   await assentar(page);
   expect(await irAtePassoEquipamentoGuardiao(page), 'nao chegou ao passo de equipamento depois do reload').toBe(true);
 
@@ -135,8 +137,8 @@ test('criador: o toggle Comprar nasce desligado a cada carga da pagina, mas sobr
 
 // Regressao de 2026-08-13: "Flechas" so existe na chave `municao` do
 // equipamento_aventura.json. Como o criador nao a carregava (e depois,
-// mesmo carregando, adicionarItensEquipamentoInicial so procurava em
-// armas/armaduras/equipAvent), a busca do pacote inicial falhava e o item
+// mesmo carregando, a montagem do pacote, hoje montarItensEquipamentoInicial,
+// so procurava em armas/armaduras/equipAvent), a busca do pacote inicial falhava e o item
 // caia no ramo generico com `dados: {}` -- e getPesoTotalInventario
 // (utils.js) le `item.dados?.peso`, entao as 20 flechas do pacote do
 // Guardiao (e do Ladino) pesavam ZERO na carga.

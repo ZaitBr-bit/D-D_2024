@@ -7,6 +7,7 @@ import { getClasse, getIndiceMagias, getMagiasClasse } from '../db.js';
 import { seloDaMagia } from '../fontes.js';
 import { abrirModal, escHtml, getBonusTruquesOrdem, getEspacosMagia, getMagiaPreparadas, getTruquesConhecidos, mdParaHtml, nomesMagiaCirculo1Conhecidas, circuloSuperiorHtml, classesDaMagiaHtml, semAcento, toast } from '../utils.js';
 import { comQuadrados, textoComQuadrados } from '../regras-distancia.js';
+import { casarInstancias, nomeBaseTalento, origensIniciadoEmMagia } from '../regras-criacao-troca.js';
 import { obterTruquesEspecie } from './comum.js';
 import { dadosCache, personagem } from './wizard.js';
 
@@ -46,21 +47,13 @@ export async function renderStepMagias(el) {
 
   const temIniciadoEmMagia = (personagem.talentos || []).some(t => _nomeBaseTalento(t) === 'Iniciado em Magia');
 
+  // Classe não-conjuradora só chega aqui com Iniciado em Magia (ver passosDaCriacao).
   if (!info?.conjurador) {
-    if (temIniciadoEmMagia) {
-      // Classe não-conjuradora mas com Iniciado em Magia: renderizar seleção de magias do talento
-      el.innerHTML = `
-        <h3 style="margin-bottom:12px">Magias</h3>
-        <div class="info-box info">A classe <strong>${personagem.classe}</strong> não é conjuradora, mas você possui o talento <strong>Iniciado em Magia</strong>.</div>
-      `;
-      await _renderIniciadoEmMagia(el);
-      return;
-    }
     el.innerHTML = `
       <h3 style="margin-bottom:12px">Magias</h3>
-      <div class="info-box info">A classe <strong>${personagem.classe}</strong> não é conjuradora. Você pode pular este passo.</div>
-      <p style="font-size:0.85rem;color:var(--text-muted)">Se possuir magias de outras fontes (talento, espécie, etc.) você poderá adicioná-las na ficha depois.</p>
+      <div class="info-box info">A classe <strong>${personagem.classe}</strong> não é conjuradora, mas você possui o talento <strong>Iniciado em Magia</strong>.</div>
     `;
+    await _renderIniciadoEmMagia(el);
     return;
   }
 
@@ -279,8 +272,8 @@ export async function renderStepMagias(el) {
           <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px">Escolha exatamente 4 das magias registradas no grimório: ${preparadas.length}/${numPreparadas}</div>
           <div class="opcao-grid densa">${grimorio.map(m => {
             const sel = preparadas.some(p => p.nome === m.nome);
-            return `<div class="opcao-card ${sel ? 'selecionada' : ''}" data-mago-preparada="${m.nome}" data-mago-preparada-circ="${m.circulo}" style="cursor:pointer">
-              <span class="opcao-check"></span><div class="opcao-nome">${m.nome}</div><div class="opcao-resumo"><span>${m.circulo}º Círculo</span></div>
+            return `<div class="opcao-card ${sel ? 'selecionada' : ''}" data-mago-preparada="${escHtml(m.nome)}" data-mago-preparada-circ="${escHtml(m.circulo)}" style="cursor:pointer">
+              <span class="opcao-check"></span><div class="opcao-nome">${escHtml(m.nome)}</div><div class="opcao-resumo"><span>${escHtml(m.circulo)}º Círculo</span></div>
             </div>`;
           }).join('') || '<div style="color:var(--text-muted);padding:8px">Selecione as 6 magias do grimório acima primeiro.</div>'}</div>
         </div>`;
@@ -315,25 +308,14 @@ export async function renderStepMagias(el) {
 // --- Iniciado em Magia: seleção de lista, truques e magia de 1o circulo (multi-instância) ---
 // Entradas em personagem.talentos podem vir com sufixo de lista fixa do antecedente,
 // ex.: "Iniciado em Magia (Clérigo)" (Acólito). Comparar sempre pelo nome-base.
-export function _nomeBaseTalento(t) {
-  return (typeof t === 'string' ? t : t?.nome || '').replace(/\s*\(.*\)$/, '').trim();
+function _nomeBaseTalento(t) {
+  return nomeBaseTalento(t);
 }
 
 // Uma posição por entrada de Iniciado em Magia em personagem.talentos (na ordem);
 // valor = lista fixa extraída do sufixo (ex. 'Clérigo'), ou null quando a lista é livre
 function _listasFixasIM() {
-  return (personagem.talentos || [])
-    .map(t => (typeof t === 'string' ? t : t?.nome || ''))
-    .filter(n => _nomeBaseTalento(n) === 'Iniciado em Magia')
-    .map(n => {
-      const m = n.match(/\(([^)]+)\)/);
-      const lista = m ? m[1].trim() : '';
-      return ['Clérigo', 'Druida', 'Mago'].includes(lista) ? lista : null;
-    });
-}
-
-export function _contarInstanciasIM() {
-  return (personagem.talentos || []).filter(t => _nomeBaseTalento(t) === 'Iniciado em Magia').length;
+  return origensIniciadoEmMagia(personagem).map(o => o.listaFixa);
 }
 
 function _sincronizarInstanciasIM() {
@@ -343,22 +325,18 @@ function _sincronizarInstanciasIM() {
   }
   delete personagem.iniciado_em_magia;
 
-  if (!Array.isArray(personagem.iniciado_em_magia_instancias)) personagem.iniciado_em_magia_instancias = [];
-  const fixas = _listasFixasIM();
-  const num = fixas.length;
-  while (personagem.iniciado_em_magia_instancias.length < num) {
-    personagem.iniciado_em_magia_instancias.push({ lista: '', atributo: '', truques: [], magia: '' });
-  }
-  personagem.iniciado_em_magia_instancias.length = num;
-
-  // Instâncias vindas de antecedente têm a lista determinada pela regra (ex.: Acólito → Clérigo)
-  fixas.forEach((lista, i) => {
-    const im = personagem.iniciado_em_magia_instancias[i];
-    if (lista && im.lista !== lista) {
-      im.lista = lista;
+  // Casa pela origem do talento e, sem ela, pela posição; a lista do antecedente é fixa (ex.: Acólito → Clérigo).
+  const origens = origensIniciadoEmMagia(personagem);
+  const casadas = casarInstancias(personagem.iniciado_em_magia_instancias, origens);
+  personagem.iniciado_em_magia_instancias = origens.map(({ origem, listaFixa }, i) => {
+    const im = casadas[i] || { lista: '', atributo: '', truques: [], magia: '' };
+    im.origem = origem;
+    if (listaFixa && im.lista !== listaFixa) {
+      im.lista = listaFixa;
       im.truques = [];
       im.magia = '';
     }
+    return im;
   });
 }
 

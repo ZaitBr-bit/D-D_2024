@@ -8,7 +8,8 @@
 // Extraido de site/js/pages/creator.js sem alteracao de comportamento.
 // ============================================================
 import { ATRIBUTOS_KEYS, ATRIBUTOS_NOMES, ATRIBUTO_NOME_PARA_KEY, CLASSES_INFO, PERICIAS, POINT_BUY_CUSTOS, POINT_BUY_TOTAL, STANDARD_ARRAY } from '../dados-classes.js';
-import { bonusProficiencia, calcMod, fmtMod } from '../utils.js';
+import { recalcularAtributos } from '../regras-criacao-troca.js';
+import { bonusProficiencia, calcMod, escHtml, fmtMod } from '../utils.js';
 import { rotuloPericia } from '../opcoes-dominio.js';
 import { consolidarPericiasProficientes, periciasDeOutrasFontes } from './comum.js';
 import { dadosCache, personagem } from './wizard.js';
@@ -22,6 +23,8 @@ export function renderDistribuicaoInline() {
   if (!ant) return;
 
   const atributosDisponiveis = ant.valores_atributo.split(',').map(a => a.trim()).filter(Boolean);
+  const { modo_bonus, bonus2, bonus1, bonus111 } = dadosCache;
+  const emTres = modo_bonus ? modo_bonus === '1-1-1' : Boolean(bonus111?.length && !bonus2 && !bonus1);
 
   distEl.innerHTML = `
     <div class="card">
@@ -29,10 +32,10 @@ export function renderDistribuicaoInline() {
       <div class="info-box info">Distribua +2 e +1 entre os atributos listados, ou +1/+1/+1.</div>
       <div style="display:flex;gap:8px;margin-bottom:12px">
         <label class="form-check">
-          <input type="radio" name="dist-mode" value="2-1" checked> +2 / +1
+          <input type="radio" name="dist-mode" value="2-1" ${emTres ? '' : 'checked'}> +2 / +1
         </label>
         <label class="form-check">
-          <input type="radio" name="dist-mode" value="1-1-1"> +1 / +1 / +1
+          <input type="radio" name="dist-mode" value="1-1-1" ${emTres ? 'checked' : ''}> +1 / +1 / +1
         </label>
       </div>
       <div id="dist-atributos"></div>
@@ -43,11 +46,23 @@ export function renderDistribuicaoInline() {
 
   distEl.querySelectorAll('[name="dist-mode"]').forEach(radio => {
     radio.addEventListener('change', () => {
+      dadosCache.modo_bonus = radio.value;
       renderDistribuicaoAtributos(atributosDisponiveis);
     });
   });
 }
 
+/** Grava o bônus do antecedente (pares [nome do atributo, valor]) e refaz os totais já distribuídos. */
+function aplicarBonus(pares) {
+  personagem.bonus_antecedente = {};
+  for (const [nome, valor] of pares) {
+    const key = ATRIBUTO_NOME_PARA_KEY[nome];
+    if (key) personagem.bonus_antecedente[key] = valor;
+  }
+  recalcularAtributos({ personagem });
+}
+
+/** Desenha os campos do modo de bônus marcado. */
 function renderDistribuicaoAtributos(atributos) {
   const distEl = document.getElementById('dist-atributos');
   if (!distEl) return;
@@ -112,22 +127,14 @@ function renderDistribuicaoAtributos(atributos) {
       });
 
       // Aplicar bônus
-      personagem.bonus_antecedente = {};
-      if (sel2.value) {
-        const key = ATRIBUTO_NOME_PARA_KEY[sel2.value];
-        if (key) personagem.bonus_antecedente[key] = 2;
-      }
-      if (sel1.value && sel1.value !== sel2.value) {
-        const key = ATRIBUTO_NOME_PARA_KEY[sel1.value];
-        if (key) personagem.bonus_antecedente[key] = 1;
-      }
+      aplicarBonus([[sel2.value, 2], [sel1.value, 1]]);
     };
 
     sel2.addEventListener('change', atualizar);
     sel1.addEventListener('change', atualizar);
 
-    // Aplicar se já tinha seleção
-    if (dadosCache.bonus2 || dadosCache.bonus1) atualizar();
+    // Aplicar se já tinha seleção; vindo do modo +1/+1/+1, tira o bônus dele
+    if (dadosCache.bonus2 || dadosCache.bonus1 || Object.keys(personagem.bonus_antecedente).length) atualizar();
   } else {
     // Modo +1/+1/+1
     // Todos os antecedentes atuais oferecem exatamente três atributos elegíveis.
@@ -155,22 +162,12 @@ function renderDistribuicaoAtributos(atributos) {
         chip.classList.toggle('selected', cb.checked);
 
         dadosCache.bonus111 = [...distEl.querySelectorAll('input:checked')].map(i => i.value);
-        personagem.bonus_antecedente = {};
-        dadosCache.bonus111.forEach(attr => {
-          const key = ATRIBUTO_NOME_PARA_KEY[attr];
-          if (key) personagem.bonus_antecedente[key] = 1;
-        });
+        aplicarBonus(dadosCache.bonus111.map(attr => [attr, 1]));
       });
     });
 
     // Restaurar bonus se ja tinha selecao anterior
-    if (dadosCache.bonus111?.length) {
-      personagem.bonus_antecedente = {};
-      dadosCache.bonus111.forEach(attr => {
-        const key = ATRIBUTO_NOME_PARA_KEY[attr];
-        if (key) personagem.bonus_antecedente[key] = 1;
-      });
-    }
+    if (dadosCache.bonus111?.length) aplicarBonus(dadosCache.bonus111.map(attr => [attr, 1]));
   }
 }
 
@@ -207,9 +204,9 @@ export function renderStepAtributos(el) {
     <div class="section-divider mt-2"><span>Perícias da Classe</span></div>
     <div class="info-box info">
       Escolha ${info?.num_pericias || 2} perícias da classe.
-      ${dadosCache.pericias_antecedente?.length ? `<br>Já possui do antecedente: <strong>${dadosCache.pericias_antecedente.join(', ')}</strong>` : ''}
-      ${personagem.pericia_especie ? `<br>Já possui da espécie: <strong>${personagem.pericia_especie}</strong>` : ''}
-      ${(personagem.pericias_especie?.length) ? `<br>Já possui da espécie (Kenku): <strong>${personagem.pericias_especie.join(', ')}</strong>` : ''}
+      ${dadosCache.pericias_antecedente?.length ? `<br>Já possui do antecedente: <strong>${escHtml(dadosCache.pericias_antecedente.join(', '))}</strong>` : ''}
+      ${personagem.pericia_especie ? `<br>Já possui da espécie: <strong>${escHtml(personagem.pericia_especie)}</strong>` : ''}
+      ${(personagem.pericias_especie?.length) ? `<br>Já possui da espécie (Kenku): <strong>${escHtml(personagem.pericias_especie.join(', '))}</strong>` : ''}
       ${(() => {
         const pTalento = [];
         if (personagem.escolhas_talento) {
@@ -225,9 +222,11 @@ export function renderStepAtributos(el) {
     <div id="pericias-content"></div>
   `;
 
+  /** Desenha o método marcado e passa os valores guardados dele para o personagem. */
   const renderAttr = () => {
     const modo = document.querySelector('[name="attr-mode"]:checked')?.value || 'standard';
     dadosCache.attrMode = modo;
+    aplicarMetodo();
     const attrEl = document.getElementById('attr-content');
     switch (modo) {
       case 'standard': renderStandardArray(attrEl); break;
@@ -242,6 +241,20 @@ export function renderStepAtributos(el) {
   renderPericiasSeletor();
 }
 
+/** Passa para o personagem os valores guardados do método marcado e refaz os totais. */
+function aplicarMetodo() {
+  const { attrMode, stdAssign, pbValues, rolagemValores } = dadosCache;
+  if (attrMode === 'manual') dadosCache.manualValores ??= { ...personagem.atributos_base };
+  const valorDe = {
+    standard: k => STANDARD_ARRAY[stdAssign?.[k]] ?? 10,
+    pointbuy: k => pbValues?.[k] ?? 8,
+    rolagem: k => rolagemValores?.[k] ?? 10,
+    manual: k => dadosCache.manualValores[k] ?? 10,
+  }[attrMode];
+  ATRIBUTOS_KEYS.forEach(k => { personagem.atributos_base[k] = valorDe(k); });
+  recalcularAtributos({ personagem });
+}
+
 // Seletor das perícias da classe.
 //
 // Fica DEPOIS do antecedente e da espécie de propósito: as duas perícias do
@@ -254,7 +267,7 @@ export function renderStepAtributos(el) {
 //
 // O que garante que ainda sobram opções suficientes é a reserva feita nas
 // escolhas livres (Habilidoso, Hábil, Memória Kenku) -- ver
-// periciasReservadasParaClasse em comum.js. Sem ela esta lista podia esvaziar
+// regraDoPopup em regras-criacao-troca.js. Sem ela esta lista podia esvaziar
 // abaixo do exigido e o passo nunca validava: o beco sem saída que originou
 // esta correção (Clérigo + Nobre + Habilidoso em Intuição e Religião deixava
 // só Medicina para 2 escolhas).
@@ -330,6 +343,7 @@ function renderRolagem4d6(el) {
     dadosCache.rolagemValores = {};
     dadosCache.rolagemDados = {};
   }
+  dadosCache.rolagemDados ??= {};
 
   // Verificar se já tem valores rolados para atribuir
   const valoresRolados = Object.values(dadosCache.rolagemValores);
@@ -361,7 +375,7 @@ function renderRolagem4d6(el) {
         let dadosHtml = '';
         if (rolagemInfo) {
           dadosHtml = rolagemInfo.dados.map((d, i) =>
-            `<span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;font-size:0.75rem;font-weight:700;${i === 0 ? 'background:#fee;color:#c00;text-decoration:line-through;opacity:0.5' : 'background:var(--bg-tertiary);color:var(--text-primary)'}">${d}</span>`
+            `<span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;font-size:0.75rem;font-weight:700;${i === 0 ? 'background:#fee;color:#c00;text-decoration:line-through;opacity:0.5' : 'background:var(--bg-tertiary);color:var(--text-primary)'}">${escHtml(d)}</span>`
           ).join(' ');
         }
 
@@ -372,10 +386,10 @@ function renderRolagem4d6(el) {
               ${valorBase !== undefined ? 'Re-rolar' : 'Rolar'}
             </button>
             ${dadosHtml ? `<div style="display:flex;gap:2px;justify-content:center;margin:2px 0">${dadosHtml}</div>` : ''}
-            ${bonus > 0 ? `<div style="font-size:0.7rem;color:var(--success)">+${bonus} antec.</div>` : ''}
+            ${bonus > 0 ? `<div style="font-size:0.7rem;color:var(--success)">+${escHtml(bonus)} antec.</div>` : ''}
             ${valorFinal !== null ? `
               <div class="atributo-mod">${fmtMod(mod)}</div>
-              <div class="atributo-valor">${valorFinal}</div>
+              <div class="atributo-valor">${escHtml(valorFinal)}</div>
             ` : '<div class="atributo-mod" style="color:var(--text-muted)">--</div>'}
           </div>`;
       }).join('')}
@@ -389,10 +403,7 @@ function renderRolagem4d6(el) {
       const resultado = rolar4d6();
       dadosCache.rolagemValores[key] = resultado.total;
       dadosCache.rolagemDados[key] = resultado;
-
-      // Atualizar atributos do personagem
-      personagem.atributos_base[key] = resultado.total;
-      personagem.atributos[key] = resultado.total + (personagem.bonus_antecedente[key] || 0);
+      aplicarMetodo();
       renderRolagem4d6(el);
     });
   });
@@ -403,9 +414,8 @@ function renderRolagem4d6(el) {
       const resultado = rolar4d6();
       dadosCache.rolagemValores[key] = resultado.total;
       dadosCache.rolagemDados[key] = resultado;
-      personagem.atributos_base[key] = resultado.total;
-      personagem.atributos[key] = resultado.total + (personagem.bonus_antecedente[key] || 0);
     });
+    aplicarMetodo();
     renderRolagem4d6(el);
   });
 
@@ -414,10 +424,7 @@ function renderRolagem4d6(el) {
     dadosCache.rolagemValores = {};
     dadosCache.rolagemDados = {};
     dadosCache.rolagemAssign = {};
-    ATRIBUTOS_KEYS.forEach(key => {
-      personagem.atributos_base[key] = 10;
-      personagem.atributos[key] = 10 + (personagem.bonus_antecedente[key] || 0);
-    });
+    aplicarMetodo();
     renderRolagem4d6(el);
   });
 }
@@ -480,10 +487,10 @@ function renderStandardArray(el) {
                 return `<option value="${i}" ${usado ? 'disabled' : ''} ${assignIdx === i ? 'selected' : ''}>${v}</option>`;
               }).join('')}
             </select>
-            ${bonus > 0 ? `<div style="font-size:0.7rem;color:var(--success)">+${bonus} antec.</div>` : ''}
+            ${bonus > 0 ? `<div style="font-size:0.7rem;color:var(--success)">+${escHtml(bonus)} antec.</div>` : ''}
             ${valorFinal !== null ? `
               <div class="atributo-mod">${fmtMod(mod)}</div>
-              <div class="atributo-valor">${valorFinal}</div>
+              <div class="atributo-valor">${escHtml(valorFinal)}</div>
             ` : '<div class="atributo-mod" style="color:var(--text-muted)">--</div>'}
           </div>`;
       }).join('')}
@@ -495,13 +502,7 @@ function renderStandardArray(el) {
     const dist = DISTRIBUICOES_SUGERIDAS[personagem.classe];
     if (!dist) return;
     dadosCache.stdAssign = { ...dist };
-    ATRIBUTOS_KEYS.forEach(k => {
-      const idx = dadosCache.stdAssign[k];
-      const base = idx !== undefined ? STANDARD_ARRAY[idx] : 10;
-      const bonus = personagem.bonus_antecedente[k] || 0;
-      personagem.atributos_base[k] = base;
-      personagem.atributos[k] = base + bonus;
-    });
+    aplicarMetodo();
     renderStandardArray(el);
   });
 
@@ -513,24 +514,15 @@ function renderStandardArray(el) {
       } else {
         dadosCache.stdAssign[key] = parseInt(sel.value);
       }
-      // Atualizar atributos do personagem
-      ATRIBUTOS_KEYS.forEach(k => {
-        const idx = dadosCache.stdAssign[k];
-        const base = idx !== undefined ? STANDARD_ARRAY[idx] : 10;
-        const bonus = personagem.bonus_antecedente[k] || 0;
-        personagem.atributos_base[k] = base;
-        personagem.atributos[k] = base + bonus;
-      });
+      aplicarMetodo();
       renderStandardArray(el);
     });
   });
 }
 
 function renderPointBuy(el) {
-  if (!dadosCache.pbValues) {
-    dadosCache.pbValues = {};
-    ATRIBUTOS_KEYS.forEach(k => dadosCache.pbValues[k] = 8);
-  }
+  dadosCache.pbValues ??= {};
+  ATRIBUTOS_KEYS.forEach(k => { dadosCache.pbValues[k] ??= 8; });
 
   const custoTotal = ATRIBUTOS_KEYS.reduce((sum, k) => sum + (POINT_BUY_CUSTOS[dadosCache.pbValues[k]] || 0), 0);
   const restante = POINT_BUY_TOTAL - custoTotal;
@@ -553,13 +545,13 @@ function renderPointBuy(el) {
             <div class="atributo-nome">${nome}</div>
             <div class="counter" style="justify-content:center;margin:4px 0">
               <button class="counter-btn" data-pb-key="${key}" data-dir="-1" ${base <= 8 ? 'disabled' : ''}>-</button>
-              <span style="font-weight:700;min-width:24px;text-align:center">${base}</span>
+              <span style="font-weight:700;min-width:24px;text-align:center">${escHtml(base)}</span>
               <button class="counter-btn" data-pb-key="${key}" data-dir="+1" ${base >= 15 ? 'disabled' : ''}>+</button>
             </div>
             <div style="font-size:0.65rem;color:var(--text-muted)">custo: ${custo}</div>
-            ${bonus > 0 ? `<div style="font-size:0.7rem;color:var(--success)">+${bonus}</div>` : ''}
+            ${bonus > 0 ? `<div style="font-size:0.7rem;color:var(--success)">+${escHtml(bonus)}</div>` : ''}
             <div class="atributo-mod">${fmtMod(mod)}</div>
-            <div class="atributo-valor">${total}</div>
+            <div class="atributo-valor">${escHtml(total)}</div>
           </div>`;
       }).join('')}
     </div>
@@ -572,12 +564,7 @@ function renderPointBuy(el) {
       const newVal = dadosCache.pbValues[key] + dir;
       if (newVal < 8 || newVal > 15) return;
       dadosCache.pbValues[key] = newVal;
-
-      // Atualizar personagem
-      ATRIBUTOS_KEYS.forEach(k => {
-        personagem.atributos_base[k] = dadosCache.pbValues[k];
-        personagem.atributos[k] = dadosCache.pbValues[k] + (personagem.bonus_antecedente[k] || 0);
-      });
+      aplicarMetodo();
       renderPointBuy(el);
     });
   });
@@ -611,10 +598,10 @@ function renderManual(el) {
           <div class="atributo-box ${ehPrimario ? 'destaque' : ''}">
             <div class="atributo-nome">${nome}${ehPrimario ? ' *' : ''}</div>
             <input type="number" class="form-input" style="text-align:center;font-size:1rem;padding:6px;font-weight:700"
-                   value="${base}" min="1" max="${tetoDe(key)}" data-manual-key="${key}">
-            ${bonus > 0 ? `<div style="font-size:0.7rem;color:var(--success)">+${bonus}</div>` : ''}
+                   value="${escHtml(base)}" min="1" max="${tetoDe(key)}" data-manual-key="${key}">
+            ${bonus > 0 ? `<div style="font-size:0.7rem;color:var(--success)">+${escHtml(bonus)}</div>` : ''}
             <div class="atributo-mod">${fmtMod(mod)}</div>
-            <div class="atributo-valor">${total}</div>
+            <div class="atributo-valor">${escHtml(total)}</div>
           </div>`;
       }).join('')}
     </div>
@@ -622,25 +609,23 @@ function renderManual(el) {
 
   // Grava a cada tecla dentro dos limites; o blur normaliza o que ficou fora
   // e redesenha para o modificador e o total acompanharem.
-  const normalizar = (key, bruto) => {
+  const gravar = (key, bruto) => {
     let val = parseInt(bruto, 10);
     if (isNaN(val)) val = 10;
-    return Math.max(1, Math.min(tetoDe(key), val));
+    dadosCache.manualValores[key] = Math.max(1, Math.min(tetoDe(key), val));
+    aplicarMetodo();
   };
 
   el.querySelectorAll('[data-manual-key]').forEach(inp => {
+    // Campo que só recebeu o foco fica como está: acima do teto, ele é uma pendência do passo.
+    let alterado = false;
     inp.addEventListener('input', () => {
-      const key = inp.dataset.manualKey;
-      const val = normalizar(key, inp.value);
-      personagem.atributos_base[key] = val;
-      personagem.atributos[key] = val + (personagem.bonus_antecedente[key] || 0);
+      alterado = true;
+      gravar(inp.dataset.manualKey, inp.value);
     });
     inp.addEventListener('blur', () => {
-      const key = inp.dataset.manualKey;
-      const val = normalizar(key, inp.value);
-      inp.value = val;
-      personagem.atributos_base[key] = val;
-      personagem.atributos[key] = val + (personagem.bonus_antecedente[key] || 0);
+      if (!alterado) return;
+      gravar(inp.dataset.manualKey, inp.value);
       renderManual(el);
     });
   });

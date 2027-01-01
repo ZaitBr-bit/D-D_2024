@@ -59,9 +59,6 @@ export const GATILHOS_SEM_COBERTURA = [
   'bruxo-subclasse-acao=sorte_tenebroso',
   'bruxo-subclasse-acao=vinganca_calcinante',
   'btn-abrir-taxas',
-  'btn-alterar-antecedente',
-  'btn-alterar-classe',
-  'btn-alterar-especie',
   'btn-aplicar-dv-curto',
   'btn-aplicar-incansavel',
   'btn-bastiao-lei',
@@ -77,14 +74,8 @@ export const GATILHOS_SEM_COBERTURA = [
   // remover um item, e a verificacao deste motor e por substring -- o
   // texto do segundo id contem o primeiro, entao os dois saem cobertos
   // juntos.
-  //
-  // 'btn-confirmar-rem-inv' continua SEM clique proprio. Devolver a entrada
-  // a lista nao e opcao: o teste "a lista de gatilhos sem cobertura so
-  // encolhe" (gatilhos-ui-cobertos.test.mjs) reprova entrada que o motor
-  // considere coberta, e o motor casa por substring. Consertar isso pede
-  // mudar `temCobertura` para casar o id com fronteira ('#id' ou id entre
-  // aspas), o que esta fora do escopo desta entrega.
-  'btn-dist-sugerida',
+  // 'btn-confirmar-rem-inv' tem clique proprio em criador-troca.spec.mjs. O motor casa por
+  // substring: id contido em outro conta como coberto mesmo sem clique.
   // 'btn-editar-item-custom' saiu daqui na Tarefa 9 (issue #43):
   // item-customizado-peso.spec.mjs clica nele para editar o peso.
   'btn-enable-levelup-v2',
@@ -113,7 +104,6 @@ export const GATILHOS_SEM_COBERTURA = [
   'btn-protecao-dano-ok',
   'btn-protecao-rest-ok',
   'btn-qtd-item-menos',
-  'btn-recarregar-especies',
   'btn-resetar-pv-max',
   'btn-resetar-taxas',
   'btn-revelacao-carne',

@@ -1026,7 +1026,6 @@ test('getBonusTruquesOrdem: sem personagem devolve 0 (guarda contra null/undefin
   assert.equal(utils.getBonusTruquesOrdem(undefined), 0);
 });
 const PASSO_MAGIAS_PATH = resolve(SITE_JS_DIR, 'creator/passo-magias.js');
-const WIZARD_PATH = resolve(SITE_JS_DIR, 'creator/wizard.js');
 const GRIMORIO_PATH = resolve(SITE_JS_DIR, 'sheet/grimorio.js');
 const MAGIAS_PATH = resolve(SITE_JS_DIR, 'sheet/magias.js');
 const LEVELUP_FLOW_PATH = resolve(SITE_JS_DIR, 'levelup-flow.js');
@@ -1051,14 +1050,12 @@ function aplicaBonusTruqueTaumaturgo(caminho) {
   return /getBonusTruquesOrdem\s*\(/.test(semComentarios);
 }
 
-test('sanity: o criador (passo-magias.js e wizard.js) aplica o bônus de truque do Taumaturgo/Xamã', () => {
-  for (const caminho of [PASSO_MAGIAS_PATH, WIZARD_PATH]) {
-    assert.ok(aplicaBonusTruqueTaumaturgo(caminho),
-      `${caminho} deveria mencionar Taumaturgo e Xamã (o ramo de bônus de truque, ` +
-      `creator/passo-magias.js:54-62 é a referência) -- se isto falhar, o CRIADOR parou de aplicar ` +
-      `o bônus certo, e a asserção de divergência abaixo (que assume o criador como referência ` +
-      `correta) perde o sentido.`);
-  }
+// O limite cobrado pelo criador (regras-criacao-pendencias.js) é medido em criacao-pendencias.test.mjs.
+test('sanity: o criador (passo-magias.js) aplica o bônus de truque do Taumaturgo/Xamã', () => {
+  assert.ok(aplicaBonusTruqueTaumaturgo(PASSO_MAGIAS_PATH),
+    `${PASSO_MAGIAS_PATH} deveria chamar getBonusTruquesOrdem -- se isto falhar, o CRIADOR parou de ` +
+    `aplicar o bônus certo, e a asserção de divergência abaixo (que assume o criador como referência ` +
+    `correta) perde o sentido.`);
 });
 
 // Achado I1 da revisão final: `aplicaBonusTruqueTaumaturgo` (acima) é uma

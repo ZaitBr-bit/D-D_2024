@@ -4,10 +4,11 @@
 // ============================================================
 import { CLASSES_INFO } from '../dados-classes.js';
 import { getClasse } from '../db.js';
-import { abrirModal, mdParaHtml, toast } from '../utils.js';
+import { abrirModal, escHtml, mdParaHtml, toast } from '../utils.js';
 import { CLASSES_ESCOLHAS, NIVEL_SUBCLASSE } from './comum.js';
 import { rotuloPericia } from '../opcoes-dominio.js';
-import { dadosCache, personagem } from './wizard.js';
+import { abrirEdicao, confirmarEdicao, desfazerEdicao } from './troca-ui.js';
+import { personagem } from './wizard.js';
 import { seloFonte, ligarSelosFonte } from '../fontes.js';
 
 // ============================================================
@@ -24,7 +25,7 @@ export function renderStepClasse(el) {
     if (personagem.ordem_divina) escolhasTxt.push(personagem.ordem_divina);
     if (personagem.ordem_primal) escolhasTxt.push(personagem.ordem_primal);
     if (personagem.escolhas_classe?.estilo_luta?.length) escolhasTxt.push(personagem.escolhas_classe.estilo_luta[0]);
-    const extra = escolhasTxt.length ? ' | ' + escolhasTxt.join(', ') : '';
+    const extra = escolhasTxt.length ? ' | ' + escHtml(escolhasTxt.join(', ')) : '';
     resumoHtml = `
       <div class="selecao-resumo">
         <div class="resumo-info">
@@ -63,10 +64,18 @@ export function renderStepClasse(el) {
   });
 }
 
+/** Abre o popup da classe. Os dados dela só vão para dadosCache ao confirmar. */
 async function abrirPopupClasse(nome) {
   const info = CLASSES_INFO[nome];
+  const vivo = personagem;
   const classeData = await getClasse(nome);
-  dadosCache.classeData = classeData;
+  // Durante a carga o jogador pode ter aberto outro modal, saído do passo ou recomeçado a criação.
+  const modalAberto = document.getElementById('modal-overlay').style.display === 'flex';
+  if (modalAberto || personagem !== vivo || !document.getElementById('grid-classes')) return;
+  if (!classeData) {
+    toast('Não foi possível carregar essa classe.', 'error');
+    return;
+  }
 
   const armaduras = info.armaduras.length > 0 ? info.armaduras.join(', ') : 'Nenhuma';
   const armas = info.armas.join(', ');
@@ -191,10 +200,11 @@ async function abrirPopupClasse(nome) {
     ${caracteristicas1}
   `;
 
+  abrirEdicao();
   abrirModal(nome, corpoHtml, `
     <button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
     <button class="btn btn-primary" id="popup-confirmar-classe">Selecionar ${nome}</button>
-  `);
+  `, desfazerEdicao);
 
   // Evento subclasse
   document.getElementById('sel-subclasse')?.addEventListener('change', (e) => {
@@ -230,22 +240,6 @@ async function abrirPopupClasse(nome) {
         }
         personagem.escolhas_classe[chave] = selecionados;
 
-        // Aplicar efeitos especificos (compatibilidade)
-        if (chave === 'ordem_divina') {
-          personagem.ordem_divina = selecionados[0] || '';
-          const opt = config.opcoes?.find(o => o.nome === selecionados[0]);
-          if (opt?.efeito) {
-            personagem.extras_classe = { ordem: selecionados[0], ...opt.efeito };
-          }
-        }
-        if (chave === 'ordem_primal') {
-          personagem.ordem_primal = selecionados[0] || '';
-          const opt = config.opcoes?.find(o => o.nome === selecionados[0]);
-          if (opt?.efeito) {
-            personagem.extras_classe = { ordem: selecionados[0], ...opt.efeito };
-          }
-        }
-
         // Atualizar visual
         document.querySelectorAll(`[data-escolha-classe="${chave}"]`).forEach(c => {
           c.classList.toggle('selecionada', selecionados.includes(c.dataset.opcao));
@@ -268,31 +262,15 @@ async function abrirPopupClasse(nome) {
         }
       }
     }
-    // Se mudou de classe, limpar dados especificos da classe anterior
-    if (personagem.classe && personagem.classe !== nome) {
-      personagem.subclasse = '';
-      personagem.ordem_divina = '';
-      personagem.ordem_primal = '';
-      personagem.escolhas_classe = {};
-      personagem.extras_classe = {};
-      personagem.proficiencias_extra = [];
-      delete dadosCache.classeData;
-      // As pericias escolhidas eram da lista da classe anterior
-      delete dadosCache.pericias_classe_sel;
-    }
-    personagem.classe = nome;
-    // Compatibilidade: migrar ordem_divina
-    if (nome === 'Clérigo' && personagem.ordem_divina && !personagem.escolhas_classe?.ordem_divina) {
-      if (!personagem.escolhas_classe) personagem.escolhas_classe = {};
-      personagem.escolhas_classe.ordem_divina = [personagem.ordem_divina];
-    }
-    if (nome === 'Druida' && personagem.ordem_primal && !personagem.escolhas_classe?.ordem_primal) {
-      if (!personagem.escolhas_classe) personagem.escolhas_classe = {};
-      personagem.escolhas_classe.ordem_primal = [personagem.ordem_primal];
-    }
-    window.fecharModal();
-    // Re-renderizar o passo com o resumo atualizado
-    const wizContent = document.getElementById('wizard-content');
-    if (wizContent) renderStepClasse(wizContent);
+    confirmarEdicao({
+      tipo: 'classe',
+      nome,
+      classeData,
+      // Re-renderizar o passo com o resumo atualizado
+      aoConcluir: () => {
+        const wizContent = document.getElementById('wizard-content');
+        if (wizContent) renderStepClasse(wizContent);
+      },
+    });
   });
 }

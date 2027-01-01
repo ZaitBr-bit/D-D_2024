@@ -106,17 +106,12 @@ async function testarIniciadoEmMagia(page) {
   expect(await page.locator('[data-im-magia]').count(),
     'nenhum truque/magia oferecido para Iniciado em Magia').toBeGreaterThan(0);
 
-  // 2. Avançar sem preencher atributo/truques/magia é recusado, com um
-  // toast que cita o talento (wizard.js:365-393, validarStep('magias')).
+  // 2. Avançar sem preencher atributo/truques/magia é recusado: a linha
+  // "Falta" cita o talento, e Próximo leva ao primeiro ponto que falta.
   await page.click('#btn-next');
-  // Achado M11: mesma troca de waitForTimeout fixo por waitForSelector do
-  // toast, ver comentário nos outros dois casos deste arquivo.
-  await page.waitForSelector('#toast-container .toast.error', { timeout: 3000 }).catch(() => {});
-  expect(await page.locator('#im-lista-0').count(),
-    'avançou do passo de Magias sem as escolhas de Iniciado em Magia').toBeGreaterThan(0);
-  const toastIM = await lerToastErro(page);
-  expect(toastIM, 'confirmou o passo de Magias sem as escolhas de Iniciado em Magia')
-    .toContain('Iniciado em Magia');
+  await expect(page.locator('#im-atributo-0')).toHaveClass(/criador-alvo/);
+  await expect(page.locator('#criador-falta'), 'aceitou o passo de Magias sem as escolhas de Iniciado em Magia')
+    .toHaveText('Falta: atributo do talento, 2 truques do talento, 1 magia do talento');
 
   // 3. Preenche (driver genérico -- já sabe lidar com os cards e abas de
   // Iniciado em Magia, ver ../helpers.mjs:544-579) e avança ao próximo passo.
@@ -335,7 +330,7 @@ test('criador: Versátil (Humano) concede Habilidoso com escolhas', async ({ con
 // atingia 8 dos 10 talentos "de Origem" (todos MENOS os dois Repetíveis,
 // Habilidoso e Iniciado em Magia): `jaPossui` (site/js/creator/
 // passo-especie.js) incluía o PRÓPRIO `talento_versatil` já confirmado
-// (via `personagem.talentos`, preenchido por `_reconstruirTalentosBase`),
+// (via `personagem.talentos`, na época preenchido por `_reconstruirTalentosBase`),
 // então reabrir o popup fazia o talento se bloquear sozinho -- o card
 // nascia cinza, sem nada marcado, `pointer-events:none` (não dava pra
 // clicar de novo), e o `aoMudar` automático da montagem apagava

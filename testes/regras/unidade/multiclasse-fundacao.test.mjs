@@ -1004,9 +1004,7 @@ function ehEscritaDeEspelho(linha) {
 }
 
 const ESCRITAS_PERMITIDAS = new Set([
-  'site/js/creator/passo-classe.js:201',  // personagem.subclasse = e.target.value
-  'site/js/creator/passo-classe.js:273',  // personagem.subclasse = ''
-  'site/js/creator/passo-classe.js:283',  // personagem.classe = nome
+  'site/js/creator/passo-classe.js:211',  // personagem.subclasse = e.target.value -- de 201 pela edição sobre fotografia (abrirEdicao)
 
   // levelup.js SAIU INTEIRO desta lista no sub-projeto 5 (Tarefa 3a+3b).
   // Eram ONZE entradas: `personagem.nivel`, `personagem.subclasse`,
@@ -1028,7 +1026,7 @@ const ESCRITAS_PERMITIDAS = new Set([
   // saíram no 3e (gasto e reset passaram por gastarDadosVida()/
   // restaurarTodosDadosVida(), em regras-multiclasse.js, que está em
   // ARQUIVOS_AUTORIZADOS); o da subida de nível saiu no sub-projeto 5.
-  'site/js/creator/wizard.js:445',     // grava dados_vida_total na criação de personagem -- de 444 pelo import de campanha.js; de 443 pelo Warforged (import de regras-bonus-especie); de 442 pelo Renascido (import de regras-resistencias-especie acima)
+  'site/js/creator/wizard.js:392',     // grava dados_vida_total na criação de personagem -- de 321 pelo rascunho; de 364 pela saída de validarStep; de 445 pela remoção de limparDadosDoPasso; de 444 pelo import de campanha.js; de 443 pelo Warforged (import de regras-bonus-especie); de 442 pelo Renascido (import de regras-resistencias-especie acima)
   'site/js/store.js:516',  // dados_vida_total: 1  (template de criação) -- de 511 pela recusa de objeto em campo de texto; de 507 pelo histórico da mesa; de 434 pela mesa na nuvem; de 401 pela base de sync das fichas de mesa; de 390 pela limpeza na leitura; de 366 pelo relatório de importação (issue #145)
   'site/js/store.js:517',  // dados_vida_usados: 0 (template de criação) -- idem
 
@@ -1037,8 +1035,7 @@ const ESCRITAS_PERMITIDAS = new Set([
   // restaurarEspacosDePacto/restaurarEspacosDeConjuracao, em
   // sheet/reservas-espacos.js, agora ARQUIVOS_AUTORIZADOS). Sobra só a
   // CRIAÇÃO, que ainda inicializa o campo direto.
-  'site/js/creator/wizard.js:96',   // personagem.espacos_magia = {} na criação -- sub-projeto 5; de 95 pelo import de campanha.js; de 94 pelo Warforged (import acima); de 93 pelo Renascido (import acima)
-  'site/js/creator/wizard.js:451',  // idem, grava a tabela da classe inicial -- sub-projeto 5; de 450 pelo import de campanha.js; de 449 pelo Warforged; de 448 pelo Renascido
+  'site/js/creator/wizard.js:398',  // grava a tabela da classe inicial na criação -- sub-projeto 5; de 327 pelo rascunho; de 370 pela saída de validarStep; de 451 pela remoção de limparDadosDoPasso; de 450 pelo import de campanha.js; de 449 pelo Warforged; de 448 pelo Renascido
   // pages/sheet.js:100-158 era o reconciliador de render -- a Tarefa 4
   // removeu-o (deixando migrarEspacosMagia() no lugar, em
   // sheet/migracoes.js, ARQUIVOS_AUTORIZADOS) e as 9 entradas que

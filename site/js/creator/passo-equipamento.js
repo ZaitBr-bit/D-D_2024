@@ -4,11 +4,11 @@
 // ============================================================
 import { CLASSES_INFO } from '../dados-classes.js';
 import { getClasse } from '../db.js';
-import { DENOMINACOES, ICONE_MOEDA, adicionarMoeda, removerQuantidadeMoeda } from '../moedas.js';
+import { DENOMINACOES, ICONE_MOEDA, adicionarMoeda, criarCarteiraVazia, removerQuantidadeMoeda } from '../moedas.js';
 import { abrirModal, escHtml, fmtPeso, getCapacidadeCarga, getPesoTotalInventario, mdParaHtml, semAcento, toast } from '../utils.js';
 import { tamanhoParaCarga } from '../regras-carga.js';
 import { ANTECEDENTES_ESCOLHAS, KITS_EXPANSAO } from './comum.js';
-import { containerRef, dadosCache, personagem } from './wizard.js';
+import { aoMudarCriacao, containerRef, dadosCache, personagem } from './wizard.js';
 import { temProficienciaArma, temProficienciaArmadura } from '../regras-equipamento.js';
 import { abrirSeletorItens, carregarDadosEquipSheet } from '../itens-seletor.js';
 
@@ -419,30 +419,53 @@ export function montarItensEquipamentoInicial(opcao, tipoOrigem, nomeOrigem, ace
   return montados;
 }
 
-// Função para adicionar itens de equipamento ao inventário
-function adicionarItensEquipamentoInicial(opcao, tipoOrigem, nomeOrigem) {
-  // Limpar itens anteriores dessa origem
-  personagem.inventario = personagem.inventario.filter(item =>
-    !(item.origemTipo === tipoOrigem && item.origemNome === nomeOrigem)
-  );
+/** Itens da opção do pacote com as escolhas de instrumento e de ferramenta do personagem `p`. */
+function itensDoPacote(opcao, tipo, nomeOrigem, p, acervo) {
+  return montarItensEquipamentoInicial(opcao, tipo, nomeOrigem, acervo, {
+    instrumento: p.instrumento_classe_escolhido || p.instrumento_escolhido,
+    escolhasAntecedente: p.escolhas_antecedente
+  });
+}
 
-  if (opcao.apenasOuro) {
-    // Opção de apenas dinheiro - adicionar à carteira
-    personagem.moedas = adicionarMoeda(personagem.moedas, opcao.moedaTipo, opcao.moedaQtd);
-    return;
+/** Substitui no inventário todos os itens do pacote de `tipo` pelos da opção nova. */
+function trocarItensDoPacote(opcao, tipo, nomeOrigem) {
+  personagem.inventario = [
+    ...personagem.inventario.filter(item => !(item.origemTipo === tipo && item.origemNome === nomeOrigem)),
+    ...itensDoPacote(opcao, tipo, nomeOrigem, personagem, dadosCache)
+  ];
+}
+
+/** Tira da carteira o dinheiro da opção anterior do pacote (se houver) e soma o da nova. */
+function trocarDinheiroDoPacote(anterior, nova) {
+  if (anterior?.moedaQtd > 0) {
+    const { sucesso, moedas } = removerQuantidadeMoeda(personagem.moedas, anterior.moedaTipo, anterior.moedaQtd);
+    personagem.moedas = sucesso ? moedas : criarCarteiraVazia();
+    if (!sucesso) toast('Parte do dinheiro do pacote anterior já foi gasta: a carteira foi zerada antes de somar o novo.', 'info');
   }
+  if (nova.moedaQtd > 0) personagem.moedas = adicionarMoeda(personagem.moedas, nova.moedaTipo, nova.moedaQtd);
+}
 
-  personagem.inventario.push(
-    ...montarItensEquipamentoInicial(opcao, tipoOrigem, nomeOrigem, dadosCache, {
-      instrumento: personagem.instrumento_classe_escolhido || personagem.instrumento_escolhido,
-      escolhasAntecedente: personagem.escolhas_antecedente
-    })
-  );
+/**
+ * Troca no inventário de `p` só os itens que mudam entre duas montagens do mesmo pacote.
+ * Quantidade e "equipado" continuam; item que o jogador removeu não volta.
+ */
+function trocarItensAlterados(p, antes, depois) {
+  antes.forEach((antigo, i) => {
+    if (antigo.nome === depois[i].nome) return;
+    const indice = p.inventario.findIndex(item => item.origemTipo === antigo.origemTipo && item.nome === antigo.nome);
+    if (indice < 0) return;
+    const { quantidade, equipado } = p.inventario[indice];
+    p.inventario[indice] = { ...depois[i], quantidade, equipado };
+  });
+}
 
-  // Adicionar moeda da opção (se houver)
-  if (opcao.moedaQtd > 0 && !opcao.apenasOuro) {
-    personagem.moedas = adicionarMoeda(personagem.moedas, opcao.moedaTipo, opcao.moedaQtd);
-  }
+/** Atualiza em `p` o item do pacote do antecedente que cita a ferramenta escolhida, sem mexer no dinheiro. */
+export function trocarItemDaFerramenta(p, escolhasAntes, acervo) {
+  const texto = dadosCache.antecedentes?.find(a => a.nome === p.antecedente)?.equipamento?.replace(/\*/g, '');
+  const opcao = parseEquipamentoOpcoes(texto)?.find(o => o.letra === p.escolha_equip_antecedente);
+  if (!opcao) return;
+  const montar = (dono) => itensDoPacote(opcao, 'antecedente', p.antecedente, dono, acervo);
+  trocarItensAlterados(p, montar({ ...p, escolhas_antecedente: escolhasAntes }), montar(p));
 }
 
 export async function renderStepEquipamento(el) {
@@ -461,7 +484,7 @@ export async function renderStepEquipamento(el) {
   // `municao` do JSON -- por isso municao era inalcancavel pelo botao
   // "+ Item" do criador (nao dava para comprar/adicionar municao na
   // criacao). Disponibilizar dadosCache.municao aqui tambem foi o que
-  // permitiu `adicionarItensEquipamentoInicial` (abaixo) passar a consultar
+  // permitiu `trocarItensDoPacote` (acima) passar a consultar
   // essa lista -- as "20 Flechas" do pacote da classe (Guardiao, Ladino)
   // agora resolvem com peso e custo em vez de cair no ramo generico.
   const dadosEquip = await carregarDadosEquipSheet();
@@ -583,7 +606,7 @@ export async function renderStepEquipamento(el) {
         ${DENOMINACOES.map(tipo => `
           <div class="form-group" style="margin-bottom:0">
             <label class="form-label">${ICONE_MOEDA[tipo]} ${tipo.toUpperCase()}</label>
-            <input type="number" class="form-input" id="input-moeda-${tipo}" value="${personagem.moedas[tipo] || 0}" min="0" style="max-width:90px">
+            <input type="number" class="form-input" id="input-moeda-${tipo}" value="${escHtml(personagem.moedas[tipo] || 0)}" min="0" style="max-width:90px">
           </div>
         `).join('')}
       </div>
@@ -609,24 +632,12 @@ export async function renderStepEquipamento(el) {
       const nomeOrigem = tipo === 'classe' ? personagem.classe : personagem.antecedente;
 
       if (opcao) {
-        // Remover moeda da escolha anterior, se houver (com conversao automatica)
-        const escolhaAnterior = tipo === 'classe' ? personagem.escolha_equip_classe : personagem.escolha_equip_antecedente;
-        if (escolhaAnterior) {
-          const opAnterior = opcoes.find(o => o.letra === escolhaAnterior);
-          if (opAnterior && opAnterior.moedaQtd > 0) {
-            const resultado = removerQuantidadeMoeda(personagem.moedas, opAnterior.moedaTipo, opAnterior.moedaQtd);
-            if (resultado.sucesso) {
-              personagem.moedas = resultado.moedas;
-            }
-          }
-        }
-
-        // Atualizar escolha
+        const letraAnterior = tipo === 'classe' ? personagem.escolha_equip_classe : personagem.escolha_equip_antecedente;
+        // Reescolher a mesma opção só repõe os itens: o dinheiro dela já está na carteira.
+        if (letraAnterior !== letra) trocarDinheiroDoPacote(opcoes.find(o => o.letra === letraAnterior), opcao);
         if (tipo === 'classe') personagem.escolha_equip_classe = letra;
         else personagem.escolha_equip_antecedente = letra;
-
-        // Adicionar itens da nova escolha
-        adicionarItensEquipamentoInicial(opcao, tipo, nomeOrigem);
+        trocarItensDoPacote(opcao, tipo, nomeOrigem);
 
         // Re-renderizar
         renderStepEquipamento(el);
@@ -643,17 +654,14 @@ export async function renderStepEquipamento(el) {
 
   // Evento de escolha de instrumento musical da classe
   document.getElementById('select-instrumento-classe')?.addEventListener('change', (e) => {
+    const opcao = opcoesClasse?.find(o => o.letra === personagem.escolha_equip_classe);
+    const montar = () => (opcao ? itensDoPacote(opcao, 'classe', personagem.classe, personagem, dadosCache) : []);
+    const antes = montar();
     personagem.instrumento_classe_escolhido = e.target.value || null;
-    // Re-adicionar itens da opcao de classe selecionada para atualizar o instrumento
-    if (personagem.escolha_equip_classe && opcoesClasse) {
-      const opcao = opcoesClasse.find(o => o.letra === personagem.escolha_equip_classe);
-      if (opcao) {
-        adicionarItensEquipamentoInicial(opcao, 'classe', personagem.classe);
-        const listaEl = document.getElementById('lista-inventario');
-        if (listaEl) listaEl.innerHTML = renderListaInventario();
-        setupEventosInventario(el);
-      }
-    }
+    trocarItensAlterados(personagem, antes, montar());
+    const listaEl = document.getElementById('lista-inventario');
+    if (listaEl) listaEl.innerHTML = renderListaInventario();
+    setupEventosInventario(el);
   });
 
   document.getElementById('btn-add-item')?.addEventListener('click', () => abrirSeletorItens({
@@ -722,11 +730,11 @@ function renderItemInventario(item, idx) {
   // Verificar proficiência para armas e armaduras
   let profBadge = '';
   if (item.tipo === 'arma' && item.dados?.categoria) {
-    const prof = temProficienciaArma(personagem, { categoria: item.dados.categoria, propriedades: item.dados.propriedades || '' });
+    const prof = temProficienciaArma(personagem, { categoria: soTexto(item.dados.categoria), propriedades: soTexto(item.dados.propriedades) });
     profBadge = prof ? '<span class="badge badge-prof-sm">Prof</span>' : '<span class="badge badge-no-prof-sm">Sem Prof</span>';
   }
   if ((item.tipo === 'armadura' || item.tipo === 'escudo') && item.dados?.categoria) {
-    const prof = temProficienciaArmadura(personagem, { categoria: item.dados.categoria, nome: item.nome });
+    const prof = temProficienciaArmadura(personagem, { categoria: soTexto(item.dados.categoria), nome: soTexto(item.nome) });
     profBadge = prof ? '<span class="badge badge-prof-sm">Prof</span>' : '<span class="badge badge-no-prof-sm">Sem Prof</span>';
   }
 
@@ -740,7 +748,7 @@ function renderItemInventario(item, idx) {
   // Descricao curta para equipamentos
   const descCurta = item.dados?.descricao || item.descricao || '';
   const descPreview = descCurta && item.tipo === 'equipamento'
-    ? `<div class="inv-item-detalhe" style="font-size:0.7rem;color:var(--text-muted);margin-top:1px">${descCurta.length > 80 ? descCurta.substring(0, 80) + '...' : descCurta}</div>`
+    ? `<div class="inv-item-detalhe" style="font-size:0.7rem;color:var(--text-muted);margin-top:1px">${escHtml(descCurta.length > 80 ? descCurta.substring(0, 80) + '...' : descCurta)}</div>`
     : '';
 
   return `
@@ -761,7 +769,7 @@ function renderItemInventario(item, idx) {
       <div class="inv-item-acoes" style="align-items:center">
         <div class="inv-qty-control" style="display:flex;align-items:center;gap:2px">
           <button class="btn btn-sm btn-icon" data-qty-minus-inv="${idx}" style="font-size:0.7rem;padding:1px 5px">−</button>
-          <span style="min-width:20px;text-align:center;font-size:0.8rem;font-weight:700">${item.quantidade ?? 1}</span>
+          <span style="min-width:20px;text-align:center;font-size:0.8rem;font-weight:700">${escHtml(item.quantidade ?? 1)}</span>
           <button class="btn btn-sm btn-icon" data-qty-plus-inv="${idx}" style="font-size:0.7rem;padding:1px 5px">+</button>
         </div>
         <label class="form-check inv-equip-label" title="Equipar/Desequipar">
@@ -781,7 +789,7 @@ function setupEventosInventario(containerEl) {
       const item = personagem.inventario[idx];
       if (!item) return;
       abrirModal('Remover Item', `
-        <p>Deseja realmente remover <strong>${escHtml(item.nome)}</strong>${item.quantidade > 1 ? ` (x${item.quantidade})` : ''} do inventário?</p>
+        <p>Deseja realmente remover <strong>${escHtml(item.nome)}</strong>${item.quantidade > 1 ? ` (x${escHtml(item.quantidade)})` : ''} do inventário?</p>
       `, `
         <button class="btn btn-danger" id="btn-confirmar-rem-inv">Remover</button>
         <button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
@@ -893,6 +901,8 @@ function setupDragDropInventario(containerEl) {
 
         listaEl.innerHTML = renderListaInventario();
         setupEventosInventario(containerEl);
+        // Arrastar não gera click, input nem change.
+        aoMudarCriacao();
       }
     });
   });
@@ -968,7 +978,12 @@ function mostrarFormCustomItem() {
   });
 }
 
-// Mostra popup com detalhes completos de um item do inventário
+/** Devolve `valor` se for texto; senão, texto vazio. Rascunho alterado à mão pode trazer outro tipo. */
+function soTexto(valor) {
+  return typeof valor === 'string' ? valor : '';
+}
+
+/** Mostra popup com detalhes completos de um item do inventário. */
 function mostrarDetalheItem(item) {
   if (!item) return;
   let corpo = '';
@@ -976,16 +991,16 @@ function mostrarDetalheItem(item) {
   if (item.tipo === 'arma') {
     const d = item.dados || {};
     corpo += `<div class="row" style="font-size:0.85rem;gap:8px;margin-bottom:10px">`;
-    if (d.categoria) corpo += `<div class="col"><strong>Categoria:</strong> ${d.categoria}</div>`;
-    if (d.dano) corpo += `<div class="col"><strong>Dano:</strong> ${d.dano}</div>`;
+    if (d.categoria) corpo += `<div class="col"><strong>Categoria:</strong> ${escHtml(d.categoria)}</div>`;
+    if (d.dano) corpo += `<div class="col"><strong>Dano:</strong> ${escHtml(d.dano)}</div>`;
     corpo += `</div>`;
 
-    if (d.maestria) corpo += `<div style="font-size:0.85rem;margin-bottom:6px"><strong>Maestria:</strong> ${d.maestria}</div>`;
-    if (d.custo || d.peso) corpo += `<div style="font-size:0.85rem;margin-bottom:6px"><strong>Custo:</strong> ${d.custo || '—'} | <strong>Peso:</strong> ${d.peso || '—'}</div>`;
+    if (d.maestria) corpo += `<div style="font-size:0.85rem;margin-bottom:6px"><strong>Maestria:</strong> ${escHtml(d.maestria)}</div>`;
+    if (d.custo || d.peso) corpo += `<div style="font-size:0.85rem;margin-bottom:6px"><strong>Custo:</strong> ${escHtml(d.custo || '—')} | <strong>Peso:</strong> ${escHtml(d.peso || '—')}</div>`;
 
     // Mostrar descrições das propriedades
     if (d.propriedades) {
-      const propsNomes = d.propriedades.split(',').map(p => p.trim().replace(/\s*\(.*\)/, ''));
+      const propsNomes = soTexto(d.propriedades).split(',').map(p => p.trim().replace(/\s*\(.*\)/, ''));
       const propsDescs = (dadosCache.propriedadesArmas || []);
       const propsComDesc = propsNomes
         .map(nome => {
@@ -1006,9 +1021,9 @@ function mostrarDetalheItem(item) {
 
       // Mostrar descrição da maestria
       if (d.maestria) {
-        const maestriaDesc = propsDescs.find(p => semAcento(p.nome).toLowerCase() === semAcento(d.maestria).toLowerCase());
+        const maestriaDesc = propsDescs.find(p => semAcento(p.nome).toLowerCase() === semAcento(soTexto(d.maestria)).toLowerCase());
         if (maestriaDesc) {
-          corpo += `<div class="section-divider mt-1"><span>Maestria: ${d.maestria}</span></div>`;
+          corpo += `<div class="section-divider mt-1"><span>Maestria: ${escHtml(d.maestria)}</span></div>`;
           corpo += `<div class="md-content" style="font-size:0.8rem">${mdParaHtml(maestriaDesc.descricao)}</div>`;
         }
       }
@@ -1016,19 +1031,19 @@ function mostrarDetalheItem(item) {
   } else if (item.tipo === 'armadura' || item.tipo === 'escudo') {
     const d = item.dados || {};
     corpo += `<div style="font-size:0.85rem;margin-bottom:6px">`;
-    if (d.categoria) corpo += `<strong>Categoria:</strong> ${d.categoria}<br>`;
-    if (d.ca) corpo += `<strong>Classe de Armadura:</strong> ${d.ca}<br>`;
-    if (d.requisito_forca && d.requisito_forca !== '—') corpo += `<strong>Requisito de Força:</strong> ${d.requisito_forca}<br>`;
-    if (d.furtividade && d.furtividade !== '—') corpo += `<strong>Furtividade:</strong> ${d.furtividade}<br>`;
-    if (d.custo || d.peso) corpo += `<strong>Custo:</strong> ${d.custo || '—'} | <strong>Peso:</strong> ${d.peso || '—'}`;
+    if (d.categoria) corpo += `<strong>Categoria:</strong> ${escHtml(d.categoria)}<br>`;
+    if (d.ca) corpo += `<strong>Classe de Armadura:</strong> ${escHtml(d.ca)}<br>`;
+    if (d.requisito_forca && d.requisito_forca !== '—') corpo += `<strong>Requisito de Força:</strong> ${escHtml(d.requisito_forca)}<br>`;
+    if (d.furtividade && d.furtividade !== '—') corpo += `<strong>Furtividade:</strong> ${escHtml(d.furtividade)}<br>`;
+    if (d.custo || d.peso) corpo += `<strong>Custo:</strong> ${escHtml(d.custo || '—')} | <strong>Peso:</strong> ${escHtml(d.peso || '—')}`;
     corpo += `</div>`;
   } else {
     const d = item.dados || {};
     if (d.custo || d.peso) {
-      corpo += `<div style="font-size:0.85rem"><strong>Custo:</strong> ${d.custo || '—'} | <strong>Peso:</strong> ${d.peso || '—'}</div>`;
+      corpo += `<div style="font-size:0.85rem"><strong>Custo:</strong> ${escHtml(d.custo || '—')} | <strong>Peso:</strong> ${escHtml(d.peso || '—')}</div>`;
     }
     if (item.descricao) {
-      corpo += `<div class="md-content" style="margin-top:6px;font-size:0.85rem">${mdParaHtml(item.descricao)}</div>`;
+      corpo += `<div class="md-content" style="margin-top:6px;font-size:0.85rem">${mdParaHtml(soTexto(item.descricao))}</div>`;
     }
   }
 

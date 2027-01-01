@@ -118,15 +118,17 @@ let _especies = null;
  * Carrega todas as espécies: as do Livro do Jogador seguidas das de
  * expansão (com campo `fonte`). Expansão que falha fica de fora e a
  * lista combinada não entra em cache, para nova tentativa na próxima chamada.
+ * O objeto devolvido traz `incompleta: true` nesse caso.
  */
 export async function getEspecies() {
   if (!_especies) {
     const carga = Promise.all([fetchJSON('origens/especies.json'), ...ESPECIES_DE_EXPANSAO.map(fetchJSON)])
       .then(([livro, ...expansoes]) => {
-        if (!livro || expansoes.some((e) => !e)) { if (_especies === carga) _especies = null; }
+        const faltou = expansoes.some((e) => !e);
+        if (!livro || faltou) { if (_especies === carga) _especies = null; }
         if (!livro) return null;
         const especies = [...(livro.especies || []), ...expansoes.flatMap((e) => e?.especies || [])];
-        return { ...livro, total: especies.length, especies };
+        return { ...livro, total: especies.length, especies, ...(faltou && { incompleta: true }) };
       });
     _especies = carga;
   }

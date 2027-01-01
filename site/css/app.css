@@ -292,39 +292,35 @@ th { font-weight: 700; color: var(--primary); background: #f9f6f2; font-size: 0.
 tr:hover td { background: #faf8f4; }
 
 /* --- Wizard de criação --- */
-.wizard-steps {
-  display: flex; gap: 0; margin-bottom: 20px;
-  overflow-x: auto; -webkit-overflow-scrolling: touch;
-  padding-bottom: 4px;
-}
+.wizard-steps { display: flex; gap: 2px; }
+/* No celular só o passo atual mostra o nome; os outros têm 36 x 44 px de toque. */
 .wizard-step {
-  flex: 1; min-width: 40px; text-align: center;
-  padding: 8px 4px; font-size: 0.7rem; font-weight: 600;
-  color: var(--text-muted); position: relative;
-  border-bottom: 3px solid var(--border-light);
-  transition: all 0.3s;
-  cursor: pointer;
-  overflow: hidden;
+  flex: 0 0 36px; min-width: 36px; min-height: 44px; padding: 4px 2px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  background: none; border: none; border-bottom: 3px solid var(--border-light);
+  font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--text-muted);
+  cursor: pointer; transition: color 0.3s, border-color 0.3s;
 }
-.wizard-step-label {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.wizard-step.active {
-  color: var(--primary); border-bottom-color: var(--primary);
-}
-.wizard-step.done {
-  color: var(--success); border-bottom-color: var(--success);
-}
+.wizard-step:disabled { cursor: not-allowed; }
+.wizard-step:focus-visible, .criador-falta:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.wizard-step.active { flex: 1 1 auto; color: var(--primary); border-bottom-color: var(--primary); }
+.wizard-step.done { color: #1b5e20; border-bottom-color: var(--success); }
+.wizard-step.pendente { color: #7c6200; border-bottom-color: var(--warning); }
+.wizard-step-label { white-space: nowrap; }
 .wizard-step-num {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 24px; height: 24px; border-radius: 50%;
   background: var(--border-light); color: var(--text-muted);
-  font-size: 0.7rem; font-weight: 700; margin-bottom: 2px;
+  font-size: 0.75rem; font-weight: 700;
 }
-.wizard-step.active .wizard-step-num { background: var(--primary); color: #fff; }
 .wizard-step.done .wizard-step-num { background: var(--success); color: #fff; }
+.wizard-step.pendente .wizard-step-num { background: var(--warning); color: #2c2c2c; font-size: 0.95rem; }
+@media (max-width: 767px) {
+  .wizard-step:not(.active) .wizard-step-label { display: none; }
+}
+@media (min-width: 768px) {
+  .wizard-step { flex: 1 1 auto; }
+}
 
 /* (wizard-nav antigo removido - agora usa wizard-nav-fixed) */
 
@@ -1329,6 +1325,18 @@ button.chip-magia-ativa { cursor: pointer; }
    barra vazia com padding e borda presa no rodapé. */
 .modal-acoes:empty { display: none; }
 
+/* Pergunta do rascunho no criador: rótulo à esquerda, valor à direita. */
+#rascunho-resumo { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 0.95rem; line-height: 1.4; }
+#rascunho-resumo dt { color: var(--text-muted); }
+#rascunho-resumo dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.rascunho-apoio { margin-top: 16px; font-size: 0.85rem; color: var(--text-muted); }
+
+/* Aviso de troca no criador: três listas curtas sobre o popup. */
+#troca-aviso { display: grid; gap: 14px; font-size: 0.85rem; }
+#troca-aviso .info-box { margin: 0; }
+.troca-lista h3 { font-size: 0.9rem; margin-bottom: 4px; }
+.troca-lista ul { padding-left: 20px; line-height: 1.5; overflow-wrap: anywhere; }
+
 /* A largura do modal não comporta seis cards de atributo sem corte. */
 .modal-corpo .atributos-grid-edicao {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1672,12 +1680,16 @@ button.chip-magia-ativa { cursor: pointer; }
 /* Barra de etapas fixa no topo (abaixo do header) */
 .wizard-steps-sticky {
   position: sticky;
-  top: 0;
+  top: calc(var(--header-h) + var(--safe-top));
   z-index: 50;
   background: var(--bg);
   margin: -16px -16px 16px;
-  padding: 12px 16px 0;
+  padding: 4px 8px 0;
   box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+/* Acompanha o respiro menor de #app-content no celular: a faixa vai de borda a borda. */
+@media (max-width: 480px) {
+  .wizard-steps-sticky { margin: -10px -10px 12px; }
 }
 
 /* Barra de navegacao fixa no rodape */
@@ -1702,10 +1714,35 @@ button.chip-magia-ativa { cursor: pointer; }
   align-items: center;
 }
 
-/* Espaco inferior no conteudo para nao ficar atras da nav fixa */
+/* Linha "Falta" acima dos botoes: toca-la leva ao ponto que falta */
+.criador-falta {
+  display: block; width: 100%; max-width: 800px; min-height: 36px;
+  margin: 0 auto; padding: 8px 16px 0;
+  background: none; border: none; cursor: pointer;
+  font: inherit; font-size: 0.85rem; font-weight: 600; line-height: 1.35; text-align: left;
+  color: var(--primary); text-decoration: underline dotted; text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.criador-falta:disabled { cursor: default; color: var(--text-muted); text-decoration: none; }
+.criador-falta.completo { color: #1b5e20; }
+
+/* Ponto que falta no passo; as margens descontam o cabecalho, a trilha e o rodape fixo.
+   O id vence o `outline: none` dos campos em foco. */
+#wizard-content .criador-alvo {
+  outline: 3px solid var(--warning); outline-offset: 3px; border-radius: var(--radius-sm);
+  scroll-margin: calc(var(--header-h) + var(--safe-top) + 64px) 0 calc(var(--criador-rodape, 110px) + 12px);
+}
+
+/* As abas ficam numa faixa com rolagem, que cortaria o contorno por fora. */
+#wizard-content .tab.criador-alvo { outline-offset: -3px; }
+
+/* Espaco inferior no conteudo para nao ficar atras da nav fixa (altura medida em wizard.js) */
 .wizard-content-area {
-  padding-bottom: 80px;
   min-height: 50vh;
+}
+/* Na criacao, o texto de atribuicao e o fim da pagina: a altura do rodape fixo fica depois dele. */
+#app-content:has(.wizard-nav-fixed) ~ #rodape-atribuicao {
+  padding-bottom: calc(var(--criador-rodape, 110px) + 16px);
 }
 
 /* Resumo compacto da selecao atual */
@@ -1745,13 +1782,13 @@ button.chip-magia-ativa { cursor: pointer; }
   }
 }
 
-/* Animacao suave no conteudo do wizard */
-@keyframes slideInRight {
-  from { opacity: 0; transform: translateX(16px); }
-  to { opacity: 1; transform: translateX(0); }
+/* Animacao suave no conteudo do wizard; na vertical, porque a horizontal criava rolagem lateral enquanto durava */
+@keyframes entrarPasso {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
 .wizard-content-area > * {
-  animation: slideInRight 0.2s ease-out;
+  animation: entrarPasso 0.2s ease-out;
 }
 
 /* --- PWA Update Banner --- */

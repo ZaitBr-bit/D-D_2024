@@ -127,7 +127,8 @@ export async function modulosApp() {
          // regrasUsosGratisMagia.magiaRecursoDedicadoGratisDisponivel/
          // consumirUsoRecursoDedicadoGratis.
          regrasUsosGratisMagia, regrasAtaque, sheetAtaqueCalculo, magiasManuais, talentosFicha,
-         especializacaoLadino, regrasCasa] = await Promise.all([
+         especializacaoLadino, regrasCasa,
+         criacaoTroca, criacaoCatalogo, criadorEquipamento, moedas, criacaoPendencias] = await Promise.all([
     importar('site/js/regras-cobertura.js'),
     importar('site/js/talentos-effects.js'),
     importar('site/js/store.js'),
@@ -215,6 +216,13 @@ export async function modulosApp() {
     importar('site/js/regras-especializacao-ladino.js'),
     // Regra da casa que ignora o limite de atributos (limite-atributo.test.mjs).
     importar('site/js/regras-casa.js'),
+    // Troca de classe, espécie ou antecedente no criador (criacao-troca.test.mjs).
+    importar('site/js/regras-criacao-troca.js'),
+    importar('site/js/creator/catalogo.js'),
+    importar('site/js/creator/passo-equipamento.js'),
+    importar('site/js/moedas.js'),
+    // Passos e pendências do criador (criacao-pendencias.test.mjs).
+    importar('site/js/regras-criacao-pendencias.js'),
   ]);
   // Um modulo de classe por nome de ARQUIVO (minusculo, sem acento -- ex.:
   // sheetClasses.clerigo, sheetClasses.paladino), e nao pelo nome que o app
@@ -235,7 +243,8 @@ export async function modulosApp() {
              proficiencias, magiaClasse, regrasPreparoMagias, sheetClasses, sheetHabilidades,
              sheetMaestrias, sheetHpDescanso, sheetCombate, itemCustomForm, sintonizacao, sheetEdicao,
              regrasUsosGratisMagia, regrasAtaque, sheetAtaqueCalculo, magiasManuais, talentosFicha,
-             especializacaoLadino, regrasCasa };
+             especializacaoLadino, regrasCasa,
+             criacaoTroca, criacaoCatalogo, criadorEquipamento, moedas, criacaoPendencias };
   return _cache;
 }
 

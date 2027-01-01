@@ -2,57 +2,20 @@
 // Passo 7: detalhes pessoais e idiomas
 // Extraido de site/js/pages/creator.js sem alteracao de comportamento.
 // ============================================================
-import { ATRIBUTOS_NOMES, CLASSES_INFO, IDIOMAS_COMUNS } from '../dados-classes.js';
+import { ATRIBUTOS_NOMES, CLASSES_INFO } from '../dados-classes.js';
 import { calcMod, calcPVNivel1, descreverCapacidadeCarga, escHtml, getTamanho, processarImagemArquivo, toast } from '../utils.js';
 import { tamanhoParaCarga } from '../regras-carga.js';
-import { dadosCache, personagem } from './wizard.js';
+import { origensIniciadoEmMagia } from '../regras-criacao-troca.js';
+import { regraIdiomasPorNome } from './comum.js';
+import { aoMudarCriacao, dadosCache, personagem } from './wizard.js';
 
 // ============================================================
 // PASSO 7: DETALHES
 // ============================================================
 
-// PHB 2024 (cap. 2): personagem conhece Comum + 2 idiomas da lista de
-// Idiomas Comuns. IDIOMAS_COMUNS_2024 (nome local mantido pelas referências
-// abaixo) agora vem de dados-classes.js -- fonte única com sheet/edicao.js
-// (issue #58), sem mudar nenhum valor da lista.
-const IDIOMAS_COMUNS_2024 = IDIOMAS_COMUNS;
-
-export function obterRegraIdiomasAtual() {
-  const antecedente = dadosCache.antecedentes?.find(a => a.nome === personagem.antecedente);
-  const especie = dadosCache.especies?.find(e => e.nome === personagem.especie);
-
-  const obrigatorios = new Set(['Comum']);
-  let maxAdicionais = antecedente ? 2 : 0;
-  let opcoes = new Set(IDIOMAS_COMUNS_2024.filter(i => i !== 'Comum'));
-
-  // Extensível por dados: se no futuro os JSONs tiverem campos de idiomas, esta função já suporta
-  const aplicarConfig = (obj) => {
-    if (!obj) return;
-    if (Array.isArray(obj.idiomas_obrigatorios)) {
-      obj.idiomas_obrigatorios.forEach(i => obrigatorios.add(i));
-    }
-    if (Array.isArray(obj.idiomas_opcoes)) {
-      opcoes = new Set(obj.idiomas_opcoes.filter(i => !obrigatorios.has(i)));
-    }
-    if (Array.isArray(obj.idiomas_extra_opcoes)) {
-      obj.idiomas_extra_opcoes.forEach(i => { if (!obrigatorios.has(i)) opcoes.add(i); });
-    }
-    if (Number.isInteger(obj.idiomas_adicionais)) {
-      maxAdicionais = Math.max(0, obj.idiomas_adicionais);
-    }
-    if (Number.isInteger(obj.idiomas_bonus)) {
-      maxAdicionais += Math.max(0, obj.idiomas_bonus);
-    }
-  };
-
-  aplicarConfig(antecedente);
-  aplicarConfig(especie);
-
-  return {
-    obrigatorios: [...obrigatorios],
-    opcoes: [...opcoes],
-    maxAdicionais
-  };
+/** Regra de idiomas do personagem em criação. */
+function obterRegraIdiomasAtual() {
+  return regraIdiomasPorNome(dadosCache.antecedentes, dadosCache.especies, personagem.antecedente, personagem.especie);
 }
 
 function sanitizarIdiomasSelecionados(listaIdiomas, regraIdiomas) {
@@ -74,6 +37,7 @@ export function renderStepDetalhes(el) {
     + (personagem.especie === 'Anão' ? (personagem.nivel || 1) : 0) 
     + ((personagem.talentos || []).some(t => (typeof t === 'string' ? t : t.nome) === 'Vigoroso') ? (personagem.nivel || 1) * 2 : 0)
     : 0;
+  const semPassoMagias = !info?.conjurador && !origensIniciadoEmMagia(personagem).length;
   const regraIdiomas = obterRegraIdiomasAtual();
   const obrigatoriosIdiomasSet = new Set(regraIdiomas.obrigatorios);
 
@@ -194,6 +158,7 @@ export function renderStepDetalhes(el) {
         Talento: ${escHtml(personagem.talentos.join(', ')) || 'Nenhum'}
         ${(personagem.iniciado_em_magia_instancias || []).filter(im => im.lista).map(im => `<br>Iniciado em Magia (${escHtml(im.lista)}): Atributo ${escHtml(ATRIBUTOS_NOMES[im.atributo] || im.atributo)} | Truques: ${escHtml((im.truques||[]).join(', '))} | Magia: ${escHtml(im.magia)}`).join('')}
       </div>
+      ${semPassoMagias ? '<p style="font-size:0.85rem;color:var(--text-muted)">Se possuir magias de outras fontes (talento, espécie, etc.) você poderá adicioná-las na ficha depois.</p>' : ''}
     </div>
 
     <!-- Tamanho da Criatura -->
@@ -360,7 +325,10 @@ export function renderStepDetalhes(el) {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
+    const { id } = personagem;
     const dataUrl = await processarImagemArquivo(file, 300);
+    // O jogador começou outro personagem durante a carga.
+    if (personagem.id !== id) return;
     if (!dataUrl) {
       toast('Não foi possível processar essa imagem', 'error');
       return;
@@ -370,6 +338,7 @@ export function renderStepDetalhes(el) {
     if (preview) preview.innerHTML = `<img src="${escHtml(dataUrl)}" alt="">`;
     const btnRemover = document.getElementById('det-imagem-remover');
     if (btnRemover) btnRemover.style.display = '';
+    aoMudarCriacao();
   });
 
   document.getElementById('det-imagem-remover')?.addEventListener('click', () => {
@@ -381,25 +350,24 @@ export function renderStepDetalhes(el) {
   });
 }
 
+const CAMPOS_TEXTO = {
+  nome: 'det-nome', aparencia: 'det-aparencia', personalidade: 'det-personalidade', ideais: 'det-ideais',
+  lacos: 'det-lacos', defeitos: 'det-defeitos', historia_personagem: 'det-historia', notas: 'det-notas',
+};
+
+/** Passa para o personagem os textos, idiomas e tamanho de Detalhes. Campo fora da tela não é alterado. */
 export function coletarDetalhes() {
-  personagem.nome = document.getElementById('det-nome')?.value?.trim() || personagem.nome;
-  personagem.aparencia = document.getElementById('det-aparencia')?.value || '';
-  personagem.personalidade = document.getElementById('det-personalidade')?.value || '';
-  personagem.ideais = document.getElementById('det-ideais')?.value || '';
-  personagem.lacos = document.getElementById('det-lacos')?.value || '';
-  personagem.defeitos = document.getElementById('det-defeitos')?.value || '';
-  personagem.historia_personagem = document.getElementById('det-historia')?.value || '';
-  personagem.notas = document.getElementById('det-notas')?.value || '';
+  for (const [campo, id] of Object.entries(CAMPOS_TEXTO)) {
+    const el = document.getElementById(id);
+    if (el) personagem[campo] = campo === 'nome' ? el.value.trim() : el.value;
+  }
 
   // Alinhamento ja eh salvo interativamente via evento de clique
 
-  // Coletar idiomas selecionados
-  const idiomasSelecionados = [];
-  document.querySelectorAll('[data-idioma]').forEach(cb => {
-    if (cb.checked) idiomasSelecionados.push(cb.dataset.idioma);
-  });
-  const regraIdiomas = obterRegraIdiomasAtual();
-  personagem.idiomas = sanitizarIdiomasSelecionados(idiomasSelecionados, regraIdiomas);
+  if (document.getElementById('det-idiomas-grid')) {
+    const marcados = [...document.querySelectorAll('[data-idioma]:checked')].map(cb => cb.dataset.idioma);
+    personagem.idiomas = sanitizarIdiomasSelecionados(marcados, obterRegraIdiomasAtual());
+  }
 
   // Coletar tamanho escolhido
   const tamanhoSel = document.querySelector('[name="det-tamanho"]:checked');

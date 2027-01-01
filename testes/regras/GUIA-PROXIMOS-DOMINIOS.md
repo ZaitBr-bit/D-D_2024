@@ -312,7 +312,7 @@ em cima de funções puras do app — `obterAtributosASITalento`,
 `validarEscolhasTalento`, `resolverPassivosTalentos` — e o hábito natural,
 copiando essa estrutura, seria procurar o equivalente para antecedentes. Não
 existe: `passo-antecedente.js` só exporta `renderStepAntecedente` e
-`_reconstruirTalentosBase` (verificado no pré-voo do plano, e confirmado de
+`_reconstruirTalentosBase`, depois absorvida por `aplicarTroca` (verificado no pré-voo do plano, e confirmado de
 novo ao desenhar o motor); o resto do comportamento vive dentro de handlers
 de evento, sem ponto de entrada isolável em Node. O motor de unidade
 (`antecedentes.test.mjs`) confrontou outra coisa: `dados/origens/

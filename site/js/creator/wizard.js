@@ -1,9 +1,9 @@
 // ============================================================
 // Estado e navegacao do criador
 //
-// `personagem`, `stepAtual`, `dadosCache` e `containerRef` moram aqui
-// porque e aqui que sao reatribuidos (renderWizard e avancar). Os
-// setters do fim do arquivo existem so para renderCreator.
+// `personagem`, `stepAtual`, `visitados`, `dadosCache` e `containerRef` moram
+// aqui porque e aqui que sao reatribuidos. Os setters do fim do arquivo
+// existem so para pages/creator.js e troca-ui.js.
 //
 // ATENCAO: renderWizard monta o shell do criador. As classes
 // wizard-steps-sticky, wizard-content-area, wizard-nav-fixed e
@@ -11,413 +11,360 @@
 // exatamente aqui que a refatoracao anterior quebrou o layout.
 // Extraido de site/js/pages/creator.js sem alteracao de comportamento.
 // ============================================================
-import { ATRIBUTOS_KEYS, CLASSES_INFO, POINT_BUY_CUSTOS, POINT_BUY_TOTAL } from '../dados-classes.js';
-import { criarCarteiraVazia } from '../moedas.js';
-import { validarEscolhasTalento } from '../regras-cobertura.js';
-import { salvarPersonagem } from '../store.js';
+import { CLASSES_INFO } from '../dados-classes.js';
+import { PASSOS, linhaDePendencias, passosDaCriacao, pendenciasDoPasso } from '../regras-criacao-pendencias.js';
+import { CHAVES_ESCOLHAS, recortarEscolhas } from '../regras-criacao-troca.js';
+import { getPersonagem, salvarPersonagem } from '../store.js';
+import { enfileirarSync } from '../sync.js';
 import { vincularPersonagem } from '../campanha.js';
-import { calcMod, calcPVNivel1, getBonusTruquesOrdem, getEspacosMagia, getMagiaPreparadas, getTruquesConhecidos, magiaMagoEstaNoGrimorio, toast } from '../utils.js';
-import { ANTECEDENTES_ESCOLHAS, CLASSES_ESCOLHAS, ESPECIES_TRACOS_ESCOLHA, FERRAMENTAS_TODAS, INSTRUMENTOS_MUSICAIS, consolidarPericiasProficientes, obterTruquesEspecie } from './comum.js';
+import { calcMod, calcPVNivel1, debounce, gerarId, getEspacosMagia, toast } from '../utils.js';
+import { montarCatalogo } from './catalogo.js';
+import { FERRAMENTAS_TODAS, INSTRUMENTOS_MUSICAIS, consolidarPericiasProficientes, obterTruquesEspecie } from './comum.js';
 import { aplicarFerramentasDaCriacao, concederTruquesDeEntrada } from '../regras-artifice.js';
 import { resistenciasDaEspecie } from '../regras-resistencias-especie.js';
 import { aplicarFerramentaDaEspecie } from '../regras-bonus-especie.js';
 import { renderStepAntecedente } from './passo-antecedente.js';
 import { renderStepAtributos } from './passo-atributos.js';
 import { renderStepClasse } from './passo-classe.js';
-import { coletarDetalhes, obterRegraIdiomasAtual, renderStepDetalhes } from './passo-detalhes.js';
+import { coletarDetalhes, renderStepDetalhes } from './passo-detalhes.js';
 import { renderStepEquipamento } from './passo-equipamento.js';
 import { renderStepEspecie } from './passo-especie.js';
-import { _contarInstanciasIM, _nomeBaseTalento, renderStepMagias } from './passo-magias.js';
+import { renderStepMagias } from './passo-magias.js';
+import { apagarRascunho, gravarRascunho, textoDoRascunho } from './rascunho.js';
+import { edicaoAberta } from './troca-ui.js';
 
-const STEPS = [
-  { id: 'classe', label: 'Classe' },
-  { id: 'especie', label: 'Espécie' },
-  { id: 'antecedente', label: 'Antecedente' },
-  { id: 'atributos', label: 'Atributos' },
-  { id: 'equipamento', label: 'Equipamento' },
-  { id: 'magias', label: 'Magias' },
-  { id: 'detalhes', label: 'Detalhes' }
-];
+const ESPERA_MUDANCA = 200;
+const ESPERA_ALVO = 3000;
 
 export let personagem = null;
 let stepAtual = 0;
+// Índices em PASSOS dos passos em que o jogador já entrou.
+let visitados = new Set();
 export let dadosCache = {};
 export let containerRef = null;
 
-// Limpa os dados associados a um passo especifico do wizard
-// Chamado ao voltar para um passo anterior, limpando os passos posteriores
-function limparDadosDoPasso(stepIndex) {
-  const stepId = STEPS[stepIndex]?.id;
-  if (!stepId) return;
+// Desenho do passo atual, com as cargas dele, e se ele já terminou.
+let passoPronto = Promise.resolve();
+let passoDesenhado = false;
+// Último HTML da trilha: redesenhar sem mudança perderia um toque em andamento.
+let trilhaDesenhada = '';
+// True depois de Criar Personagem: repetir a conclusão somaria proficiências e vínculo.
+let jaCriado = false;
+// Último conteúdo que esta aba abriu ou gravou: igual a ele, não há mudança do jogador a gravar.
+let ultimoRascunho = null;
+// Texto do rascunho ao abrir a criação; undefined depois do primeiro desenho ou sem rascunho.
+let textoAberto;
 
-  switch (stepId) {
-    case 'especie':
-      personagem.especie = '';
-      personagem.tracos_escolhidos = [];
-      break;
-
-    case 'antecedente':
-      personagem.antecedente = '';
-      personagem.talentos = [];
-      personagem.escolhas_antecedente = {};
-      personagem.bonus_antecedente = {};
-      delete dadosCache.pericias_antecedente;
-      delete dadosCache.atributos_antecedente;
-      delete dadosCache.bonus2;
-      delete dadosCache.bonus1;
-      delete dadosCache.bonus111;
-      break;
-
-    case 'atributos':
-      personagem.atributos = { forca: 10, destreza: 10, constituicao: 10, inteligencia: 10, sabedoria: 10, carisma: 10 };
-      personagem.atributos_base = { forca: 10, destreza: 10, constituicao: 10, inteligencia: 10, sabedoria: 10, carisma: 10 };
-      personagem.pericias_proficientes = [];
-      delete dadosCache.attrMode;
-      delete dadosCache.stdAssign;
-      delete dadosCache.pbValues;
-      delete dadosCache.rolagemValores;
-      delete dadosCache.rolagemDados;
-      delete dadosCache.rolagemAssign;
-      delete dadosCache.pericias_classe_sel;
-      break;
-
-    case 'equipamento':
-      personagem.inventario = [];
-      personagem.escolha_equip_classe = null;
-      personagem.escolha_equip_antecedente = null;
-      personagem.instrumento_classe_escolhido = null;
-      personagem.moedas = criarCarteiraVazia();
-      break;
-
-    case 'magias':
-      personagem.magias_conhecidas = [];
-      personagem.magias_preparadas = [];
-      personagem.grimorio = [];
-      personagem.espacos_magia = {};
-      delete dadosCache.magiasClasse;
-      delete dadosCache.indiceMagias;
-      break;
-
-    case 'detalhes':
-      personagem.alinhamento = '';
-      personagem.aparencia = '';
-      personagem.personalidade = '';
-      personagem.ideais = '';
-      personagem.lacos = '';
-      personagem.defeitos = '';
-      personagem.historia_personagem = '';
-      personagem.notas = '';
-      personagem.tamanho = '';
-      personagem.idiomas = ['Comum'];
-      break;
-  }
+/** Catálogo das regras com a classe e os dados do livro já carregados. */
+function catalogoAtual() {
+  return montarCatalogo(dadosCache);
 }
 
-// Limpa todos os passos de (stepAlvo + 1) ate stepAtual (inclusive)
-// Exemplo: de step 4 voltando para step 1 -> limpa steps 2, 3, 4
-function limparPassosPosteriores(stepAlvo) {
-  for (let i = stepAlvo + 1; i <= stepAtual; i++) {
-    limparDadosDoPasso(i);
-  }
+/** Índices dos passos que existem para o personagem. */
+function passosAtuais() {
+  return passosDaCriacao({ personagem }, catalogoAtual());
 }
 
+/** O que falta no passo de índice `passo`. */
+function pendenciasDe(passo) {
+  return pendenciasDoPasso(PASSOS[passo].id, { personagem, escolhas: dadosCache }, catalogoAtual());
+}
+
+/** True se o jogador já chegou ao passo. O que surge antes de um visitado (Magias) também conta. */
+function foiVisitado(passo) {
+  return [...visitados].some(v => v >= passo);
+}
+
+/** Leva ao personagem o que está na tela, inclusive o campo em edição, que só grava ao perder o foco. */
+function gravarCampos() {
+  const campo = document.activeElement;
+  if (campo?.closest('#wizard-content')) campo.blur();
+  coletarDetalhes();
+}
+
+/** Muda de passo sem apagar nada. Com o personagem já criado, não faz nada. */
+function irParaPasso(passo) {
+  if (jaCriado) return;
+  gravarCampos();
+  stepAtual = passo;
+  renderWizard();
+}
+
+/** Resolve depois de `ms` milissegundos. */
+function esperar(ms) {
+  return new Promise(resolve => { setTimeout(resolve, ms); });
+}
+
+/** HTML da trilha: o passo atual com número e nome; os demais com número, visto ou "!". */
+function trilhaHtml(passos) {
+  const posicao = passos.indexOf(stepAtual);
+  const completo = !pendenciasDe(stepAtual).length;
+  return passos.map((passo, i) => {
+    const { label } = PASSOS[passo];
+    const atual = passo === stepAtual;
+    const visitado = foiVisitado(passo);
+    const falta = visitado && pendenciasDe(passo).length > 0;
+    const liberado = visitado || (completo && i === posicao + 1);
+    const marca = !visitado ? i + 1 : falta ? '!' : '&#10003;';
+    return `
+      <button type="button" data-step="${passo}" ${liberado ? '' : 'disabled'} ${atual ? 'aria-current="step"' : ''}
+              class="wizard-step ${atual ? 'active' : falta ? 'pendente' : visitado ? 'done' : ''}"
+              aria-label="${label}${falta ? ', falta preencher' : visitado ? ', completo' : ''}">
+        ${atual ? '' : `<span class="wizard-step-num">${marca}</span>`}
+        <span class="wizard-step-label">${atual ? `${i + 1}. ` : ''}${label}</span>
+      </button>`;
+  }).join('');
+}
+
+/** Redesenha a trilha e a contagem de passos, se mudaram, mantendo o foco do teclado. */
+function desenharTrilha() {
+  const passos = passosAtuais();
+  const html = trilhaHtml(passos);
+  if (html === trilhaDesenhada) return;
+  trilhaDesenhada = html;
+  const trilha = containerRef.querySelector('.wizard-steps');
+  const focado = document.activeElement?.closest('.wizard-step')?.dataset.step;
+  trilha.innerHTML = html;
+  if (focado) trilha.querySelector(`[data-step="${focado}"]`)?.focus({ preventScroll: true });
+  document.getElementById('criador-contagem').textContent = `${passos.indexOf(stepAtual) + 1} de ${passos.length}`;
+}
+
+/** Escreve a linha "Falta" e tira o destaque do que já foi resolvido. */
+function desenharFalta() {
+  const pendencias = pendenciasDe(stepAtual);
+  const linha = document.getElementById('criador-falta');
+  linha.textContent = linhaDePendencias(pendencias);
+  linha.disabled = !pendencias.length;
+  linha.classList.toggle('completo', !pendencias.length);
+  containerRef.querySelectorAll('.criador-alvo').forEach(el => {
+    if (!pendencias.some(p => el.matches(p.alvo))) el.classList.remove('criador-alvo');
+  });
+}
+
+/**
+ * Atualiza a trilha, a linha "Falta" e o rascunho depois de uma mudança. Não faz nada com um popup
+ * de edição aberto, com o passo ainda carregando ou fora da tela de criação.
+ */
+export function aoMudarCriacao() {
+  if (!document.getElementById('criador-falta') || !passoDesenhado || edicaoAberta()) return;
+  coletarDetalhes();
+  desenharTrilha();
+  desenharFalta();
+  guardarRascunho();
+}
+
+/**
+ * Grava o estado confirmado no aparelho, se ele mudou nesta aba: outra pode ter gravado ou apagado o rascunho.
+ * Sem classe, com o personagem já criado ou fora da criação, não faz nada.
+ */
+function guardarRascunho() {
+  if (jaCriado || !personagem?.classe || !document.getElementById('criador-falta')) return;
+  const rascunho = { estado: estadoAtual(), passo: stepAtual, visitados: [...visitados] };
+  const conteudo = JSON.stringify(rascunho);
+  if (conteudo === ultimoRascunho) return;
+  // O desenho de abertura só normaliza o que foi lido; não substitui o que outra aba gravou ou apagou.
+  const abertura = textoAberto !== undefined;
+  const gravou = (!abertura || textoAberto === textoDoRascunho()) && gravarRascunho(rascunho);
+  textoAberto = undefined;
+  if (gravou || abertura) ultimoRascunho = conteudo;
+}
+
+/** Guarda o rascunho ao sair da tela ou da página, com o campo em edição. Escolha de popup aberto fica de fora. */
+export function guardarAoSair() {
+  if (!document.getElementById('criador-falta') || jaCriado || edicaoAberta()) return;
+  gravarCampos();
+  guardarRascunho();
+}
+
+/** Guarda o rascunho quando a página é ocultada e devolve o foco ao campo em edição. */
+function guardarAoOcultar() {
+  if (document.visibilityState !== 'hidden') return;
+  const campo = document.activeElement;
+  guardarAoSair();
+  if (campo !== document.activeElement) campo.focus({ preventScroll: true });
+}
+
+const agendarMudanca = debounce(aoMudarCriacao, ESPERA_MUDANCA);
+
+/** Monta a tela da criação no passo atual. */
 export function renderWizard() {
   const container = containerRef;
+  const passos = passosAtuais();
+  const posicao = passos.indexOf(stepAtual);
+  visitados.add(stepAtual);
+  const foco = document.activeElement?.closest('.wizard-step') ? '.wizard-step.active'
+    : document.activeElement?.closest('.wizard-nav-fixed') ? `#${document.activeElement.id}` : null;
+
   container.innerHTML = `
-    <div class="wizard-steps wizard-steps-sticky">
-      ${STEPS.map((s, i) => `
-        <div class="wizard-step ${i === stepAtual ? 'active' : ''} ${i < stepAtual ? 'done' : ''}"
-             data-step="${i}">
-          <div class="wizard-step-num">${i < stepAtual ? '&#10003;' : i + 1}</div>
-          <div class="wizard-step-label">${s.label}</div>
-        </div>
-      `).join('')}
-    </div>
+    <nav class="wizard-steps wizard-steps-sticky" aria-label="Passos da criação"></nav>
     <div id="wizard-content" class="wizard-content-area"></div>
     <div class="wizard-nav-fixed">
+      <div role="status"><button type="button" class="criador-falta" id="criador-falta" disabled>Carregando…</button></div>
       <div class="wizard-nav-inner">
-        <button class="btn btn-secondary" id="btn-prev" ${stepAtual === 0 ? 'disabled' : ''}>
+        <button class="btn btn-secondary" id="btn-prev" ${posicao === 0 ? 'disabled' : ''}>
           &#8592; Anterior
         </button>
-        <span style="font-size:0.8rem;color:var(--text-muted)">
-          ${stepAtual + 1} de ${STEPS.length}
-        </span>
-        ${stepAtual === STEPS.length - 1
+        <span id="criador-contagem" style="font-size:0.8rem;color:var(--text-muted)"></span>
+        ${posicao === passos.length - 1
           ? '<button class="btn btn-success" id="btn-finalizar">Criar Personagem &#10003;</button>'
           : '<button class="btn btn-primary" id="btn-next">Pr\u00f3ximo &#8594;</button>'
         }
       </div>
     </div>
   `;
+  trilhaDesenhada = '';
+  desenharTrilha();
+  if (foco) {
+    // O botão usado pode ter sumido (Próximo, no último passo) ou estar desabilitado (Anterior, no primeiro).
+    const destino = [foco, '#btn-finalizar', '.wizard-step.active']
+      .map(seletor => container.querySelector(seletor)).find(el => el && !el.disabled);
+    destino.focus({ preventScroll: true });
+  }
 
-  // Eventos dos botões de navegação
-  document.getElementById('btn-prev')?.addEventListener('click', () => {
-    // Limpar dados do passo atual antes de voltar
-    limparDadosDoPasso(stepAtual);
-    stepAtual--;
-    renderWizard();
+  document.getElementById('btn-prev').addEventListener('click', () => {
+    irParaPasso(passosAtuais().findLast(p => p < stepAtual));
   });
-  document.getElementById('btn-next')?.addEventListener('click', () => avancar());
-  document.getElementById('btn-finalizar')?.addEventListener('click', () => finalizar());
+  document.getElementById('btn-next')?.addEventListener('click', avancar);
+  document.getElementById('btn-finalizar')?.addEventListener('click', finalizar);
+  document.getElementById('criador-falta').addEventListener('click', () => {
+    mostrarPendencia(Date.now() + ESPERA_ALVO);
+  });
 
-  // Clique nas steps para navegar diretamente (somente para passos já visitados)
-  container.querySelectorAll('.wizard-step').forEach(el => {
-    el.addEventListener('click', () => {
-      const target = parseInt(el.dataset.step);
-      if (target < stepAtual) {
-        // Limpar dados de todos os passos posteriores ao destino
-        limparPassosPosteriores(target);
-        stepAtual = target;
-        renderWizard();
-      }
-    });
+  // Passo ainda não visitado só abre por avancar(), que confere as pendências do atual.
+  container.querySelector('.wizard-steps').addEventListener('click', (e) => {
+    const passo = Number(e.target.closest('.wizard-step')?.dataset.step ?? stepAtual);
+    if (passo === stepAtual) return;
+    if (foiVisitado(passo)) irParaPasso(passo);
+    else avancar();
   });
+
+  // Captura no documento: cards que param o evento e os modais, fora da tela do passo, também contam.
+  for (const evento of ['input', 'change', 'click']) document.addEventListener(evento, agendarMudanca, true);
+  window.addEventListener('pagehide', guardarAoSair);
+  document.addEventListener('visibilitychange', guardarAoOcultar);
+
+  // O rodapé cresce com a linha "Falta"; o conteúdo reserva a altura dele.
+  new ResizeObserver(([{ target }]) => {
+    document.documentElement.style.setProperty('--criador-rodape', `${target.offsetHeight}px`);
+  }).observe(container.querySelector('.wizard-nav-fixed'));
 
   // Rolar ao topo ao trocar de passo
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
-  // Renderizar conteudo do passo atual
-  const stepContent = document.getElementById('wizard-content');
-  renderStep(stepContent);
+  // As pendências só valem depois do desenho: o passo normaliza perícias, idiomas e talentos.
+  const conteudo = document.getElementById('wizard-content');
+  passoDesenhado = false;
+  passoPronto = renderStep(conteudo)
+    .catch(err => console.error('Falha ao desenhar o passo da criação:', err))
+    .then(() => {
+      if (!conteudo.isConnected) return;
+      passoDesenhado = true;
+      aoMudarCriacao();
+    });
 }
 
-function renderStep(el) {
-  switch (STEPS[stepAtual].id) {
-    case 'classe': renderStepClasse(el); break;
-    case 'especie': renderStepEspecie(el); break;
-    case 'antecedente': renderStepAntecedente(el); break;
-    case 'atributos': renderStepAtributos(el); break;
-    case 'equipamento': renderStepEquipamento(el); break;
-    case 'magias': renderStepMagias(el); break;
-    case 'detalhes': renderStepDetalhes(el); break;
+/** Desenha o conteúdo do passo atual; resolve quando as cargas dele terminam. */
+async function renderStep(el) {
+  switch (PASSOS[stepAtual].id) {
+    case 'classe': return renderStepClasse(el);
+    case 'especie': return renderStepEspecie(el);
+    case 'antecedente': return renderStepAntecedente(el);
+    case 'atributos': return renderStepAtributos(el);
+    case 'equipamento': return renderStepEquipamento(el);
+    case 'magias': return renderStepMagias(el);
+    case 'detalhes': return renderStepDetalhes(el);
   }
 }
 
-function avancar() {
-  // Validar passo atual antes de avançar
-  if (!validarStep()) return;
-  stepAtual++;
-  renderWizard();
+/** Espera o passo carregar, até o instante `limite`. Devolve o conteúdo dele, ou null se o jogador saiu do passo. */
+async function esperarPasso(limite) {
+  const conteudo = document.getElementById('wizard-content');
+  await Promise.race([passoPronto, esperar(limite - Date.now())]);
+  return conteudo?.isConnected ? conteudo : null;
 }
 
-function validarStep() {
-  switch (STEPS[stepAtual].id) {
-    case 'classe':
-      if (!personagem.classe) { toast('Selecione uma classe', 'error'); return false; }
-      // Validar escolhas obrigatórias da classe
-      const classeEscolhas = CLASSES_ESCOLHAS[personagem.classe];
-      if (classeEscolhas) {
-        for (const [chave, config] of Object.entries(classeEscolhas)) {
-          // Ignorar escolhas com nivel minimo acima do nivel atual
-          const nivelMin = parseInt(config.nivelMinimo || 1);
-          if ((personagem.nivel || 1) < nivelMin) continue;
-          const selecionados = personagem.escolhas_classe?.[chave] || [];
-          if (selecionados.length < config.maxEscolhas) {
-            toast(`Selecione ${config.maxEscolhas} opção(ões) de ${config.titulo}`, 'error');
-            return false;
-          }
-        }
-      }
-      // Compatibilidade: verificar ordem_divina também
-      if (personagem.classe === 'Clérigo' && !personagem.ordem_divina && !personagem.escolhas_classe?.ordem_divina?.length) {
-        toast('Selecione sua Ordem Divina (Protetor ou Taumaturgo)', 'error');
-        return false;
-      }
-      return true;
-    case 'especie':
-      if (!personagem.especie) { toast('Selecione uma espécie', 'error'); return false; }
-      // Validar seleção de traços obrigatórios
-      const escolhaConfig = ESPECIES_TRACOS_ESCOLHA[personagem.especie];
-      if (escolhaConfig) {
-        const selecionados = personagem.tracos_escolhidos || [];
-        if (selecionados.length < escolhaConfig.maxEscolhas) {
-          toast(`Selecione ${escolhaConfig.maxEscolhas} traço(s) de ${escolhaConfig.titulo}`, 'error');
-          return false;
-        }
-      }
-      return true;
-    case 'antecedente':
-      if (!personagem.antecedente) { toast('Selecione um antecedente', 'error'); return false; }
-      // Validar escolhas de antecedente (ferramenta/instrumento)
-      const antEscolha = ANTECEDENTES_ESCOLHAS[personagem.antecedente];
-      if (antEscolha && !personagem.escolhas_antecedente?.[antEscolha.campo]) {
-        toast(`Selecione ${antEscolha.titulo}`, 'error');
-        return false;
-      }
-      // Validar distribuicao de bonus de atributos do antecedente
-      {
-        const bonusKeys = Object.keys(personagem.bonus_antecedente || {});
-        const bonusTotal = Object.values(personagem.bonus_antecedente || {}).reduce((s, v) => s + v, 0);
-        if (bonusTotal < 3) {
-          toast('Distribua os bônus de atributos do antecedente (+2/+1 ou +1/+1/+1)', 'error');
-          return false;
-        }
-      }
-      return true;
-    case 'atributos': {
-      const modo = dadosCache.attrMode || 'standard';
+/** Vai ao passo seguinte; com pendência, leva ao que falta. */
+async function avancar() {
+  const limite = Date.now() + ESPERA_ALVO;
+  if (!await esperarPasso(limite)) return;
+  gravarCampos();
+  if (pendenciasDe(stepAtual).length) mostrarPendencia(limite);
+  else irParaPasso(passosAtuais().find(p => p > stepAtual));
+}
 
-      // Validacao especifica por modo de distribuicao
-      if (modo === 'standard') {
-        // Conjunto Padrao: todos os 6 atributos devem estar atribuidos via stdAssign
-        const assignKeys = Object.keys(dadosCache.stdAssign || {});
-        if (assignKeys.length < 6) {
-          toast(`Distribua todos os valores do Conjunto Padrão (${assignKeys.length}/6 atribuídos)`, 'error');
-          return false;
-        }
-      } else if (modo === 'pointbuy') {
-        // Compra de Pontos: todos os pontos devem ter sido gastos (restante = 0)
-        const custoTotal = ATRIBUTOS_KEYS.reduce((sum, k) => sum + (POINT_BUY_CUSTOS[dadosCache.pbValues?.[k] ?? 8] || 0), 0);
-        const restante = POINT_BUY_TOTAL - custoTotal;
-        if (restante > 0) {
-          toast(`Gaste todos os pontos de Compra de Pontos (${restante} restantes)`, 'error');
-          return false;
-        }
-        if (restante < 0) {
-          toast('Você excedeu o limite de pontos na Compra de Pontos', 'error');
-          return false;
-        }
-      } else if (modo === 'rolagem') {
-        // Rolagem 4d6: todos os 6 atributos devem ter sido rolados
-        const rolados = Object.keys(dadosCache.rolagemValores || {});
-        if (rolados.length < 6) {
-          toast(`Role os dados para todos os atributos (${rolados.length}/6 rolados)`, 'error');
-          return false;
-        }
-      }
+/** Rola até o primeiro ponto que falta no passo e o destaca. Se ele não aparecer até `limite`, mostra a mensagem. */
+async function mostrarPendencia(limite) {
+  const conteudo = await esperarPasso(limite);
+  if (!conteudo) return;
+  gravarCampos();
+  const [primeira] = pendenciasDe(stepAtual);
+  if (!primeira) return;
 
-      // Verificar pericias da classe
-      const infoAttr = CLASSES_INFO[personagem.classe];
-      const periciasSel = dadosCache.pericias_classe_sel || [];
-      if (infoAttr && periciasSel.length < infoAttr.num_pericias) {
-        toast(`Selecione ${infoAttr.num_pericias} perícias da classe (${periciasSel.length} selecionadas)`, 'error');
-        return false;
-      }
-      return true;
-    }
-    case 'equipamento': {
-      // Verificar se o equipamento inicial da classe foi selecionado (quando ha opcoes)
-      const classeDataEq = dadosCache.classeData;
-      const equipTexto = classeDataEq?.tracos_basicos?.['Equipamento Inicial'] || '';
-      const temOpcoesClasse = equipTexto.match(/Escolha\s+[A-Z]/i);
-      if (temOpcoesClasse && !personagem.escolha_equip_classe) {
-        toast('Selecione o equipamento inicial da classe', 'error');
-        return false;
-      }
-      // Verificar se requer escolha de instrumento musical
-      if (/instrumento musical à sua escolha/i.test(equipTexto) && !personagem.instrumento_classe_escolhido) {
-        toast('Escolha um Instrumento Musical para o equipamento da classe', 'error');
-        return false;
-      }
-      // Verificar equip do antecedente
-      const antEq = dadosCache.antecedentes?.find(a => a.nome === personagem.antecedente);
-      const equipAntTexto = antEq?.equipamento?.replace(/\*/g, '') || '';
-      const temOpcoesAnt = equipAntTexto.match(/Escolha\s+[A-Z]/i);
-      if (temOpcoesAnt && !personagem.escolha_equip_antecedente) {
-        toast('Selecione o equipamento do antecedente', 'error');
-        return false;
-      }
-      return true;
-    }
-    case 'magias': {
-      // Validar seleção de truques e magias para conjuradores
-      const infoMagia = CLASSES_INFO[personagem.classe];
-      const _temIM = (personagem.talentos || []).some(t => _nomeBaseTalento(t) === 'Iniciado em Magia');
-
-      if (infoMagia?.conjurador) {
-        const tabelaCaract = dadosCache.classeData?.tabela_caracteristicas;
-        if (!tabelaCaract) return true;
-
-        let truquesNecessarios = getTruquesConhecidos(tabelaCaract, personagem.nivel);
-        const preparadasNecessarias = getMagiaPreparadas(tabelaCaract, personagem.nivel);
-
-        // Bonus de truques do Clerigo Taumaturgo / Druida Xama (utils.js,
-        // mesma função que o resto do app -- ver getBonusTruquesOrdem)
-        truquesNecessarios += getBonusTruquesOrdem(personagem);
-
-        const truquesSelecionados = (personagem.magias_conhecidas || []).filter(m => m.circulo === 0).length;
-        const preparadasSelecionadas = (personagem.magias_preparadas || []).length;
-
-        if (truquesNecessarios > 0 && truquesSelecionados < truquesNecessarios) {
-          toast(`Selecione ${truquesNecessarios} truques (${truquesSelecionados} selecionados)`, 'error');
-          return false;
-        }
-        if (preparadasNecessarias > 0 && preparadasSelecionadas < preparadasNecessarias) {
-          toast(`Selecione ${preparadasNecessarias} magias (${preparadasSelecionadas} selecionadas)`, 'error');
-          return false;
-        }
-        if (personagem.classe === 'Mago' && personagem.nivel === 1) {
-          const grimorio = Array.isArray(personagem.grimorio) ? personagem.grimorio : [];
-          const preparadas = Array.isArray(personagem.magias_preparadas) ? personagem.magias_preparadas : [];
-          if (grimorio.length !== 6 || grimorio.some(m => Number(m?.circulo) !== 1)) {
-            toast(`Selecione 6 magias de 1º círculo para o grimório (${grimorio.length} selecionadas)`, 'error');
-            return false;
-          }
-          if (preparadas.length !== 4 || preparadas.some(m => !magiaMagoEstaNoGrimorio(personagem, m?.nome))) {
-            toast('Selecione 4 magias preparadas que também estejam no grimório', 'error');
-            return false;
-          }
-        }
-      }
-
-      // Validar Iniciado em Magia (todas as instâncias)
-      if (_temIM) {
-        const instancias = personagem.iniciado_em_magia_instancias || [];
-        const numEsperado = _contarInstanciasIM();
-        for (let i = 0; i < numEsperado; i++) {
-          const im = instancias[i];
-          const rotulo = numEsperado > 1 ? `Iniciado em Magia (${i + 1})` : 'Iniciado em Magia';
-          if (!im?.lista) { toast(`${rotulo}: selecione a lista de magias`, 'error'); return false; }
-          if (!im?.atributo) { toast(`${rotulo}: selecione o atributo de conjuração`, 'error'); return false; }
-          if ((im?.truques || []).length < 2) { toast(`${rotulo}: selecione 2 truques`, 'error'); return false; }
-          if (!im?.magia) { toast(`${rotulo}: selecione 1 magia de 1o círculo`, 'error'); return false; }
-          const personagemSemInstanciaAtual = {
-            ...personagem,
-            iniciado_em_magia_instancias: instancias.filter((_, indice) => indice !== i)
-          };
-          const validacaoIM = validarEscolhasTalento(personagemSemInstanciaAtual, 'Iniciado em Magia', {
-            iniciado_em_magia: im
-          });
-          if (!validacaoIM.valido) {
-            toast(`${rotulo}: ${validacaoIM.erro}`, 'error');
-            return false;
-          }
-        }
-        // Listas devem ser diferentes entre instâncias
-        const listas = instancias.slice(0, numEsperado).map(i => i.lista);
-        if (new Set(listas).size < listas.length) {
-          toast('Iniciado em Magia: cada instância deve usar uma lista de magias diferente', 'error');
-          return false;
-        }
-      }
-      return true;
-    }
-    case 'detalhes':
-      return true;
+  // Parte do passo pode recarregar depois de pronta (abas do Iniciado em Magia).
+  let alvos = conteudo.querySelectorAll(primeira.alvo);
+  while (!alvos.length && Date.now() < limite) {
+    await esperar(100);
+    if (!conteudo.isConnected) return;
+    alvos = conteudo.querySelectorAll(primeira.alvo);
   }
-  return true;
+  if (!alvos.length) {
+    toast(primeira.mensagem, 'error');
+    return;
+  }
+
+  conteudo.querySelectorAll('.criador-alvo').forEach(el => el.classList.remove('criador-alvo'));
+  alvos.forEach(el => el.classList.add('criador-alvo'));
+  const [alvo] = alvos;
+  if (alvo.tabIndex < 0) alvo.tabIndex = -1;
+  alvo.focus({ preventScroll: true });
+  const cabe = alvo.offsetHeight < window.innerHeight / 2;
+  alvo.scrollIntoView({ behavior: 'smooth', block: cabe ? 'center' : 'start' });
 }
 
-// Validacao final antes de criar o personagem
-function validarFinal() {
-  coletarDetalhes();
-  if (!personagem.nome || personagem.nome === 'Sem Nome') {
-    toast('Informe o nome do personagem', 'error');
+/** Grava a ficha criada. Se não couber, libera o espaço do rascunho e tenta mais uma vez. */
+function salvarCriado(criado) {
+  try {
+    salvarPersonagem(criado);
+    return true;
+  } catch {
+    apagarRascunho();
+    // Apagado por esta aba: se a ficha não couber, o mesmo estado precisa ser gravado de novo.
+    ultimoRascunho = null;
+  }
+  if (getPersonagem(criado.id)) {
+    // A ficha coube e só a fila da nuvem falhou: salvar de novo sem mudança não a enfileira.
+    try {
+      enfileirarSync(criado);
+    } catch (err) {
+      console.error('Falha ao enfileirar o personagem criado:', err);
+    }
+    return true;
+  }
+  try {
+    salvarPersonagem(criado);
+    return true;
+  } catch (err) {
+    console.error('Falha ao salvar o personagem criado:', err);
     return false;
   }
-  // Verificar idiomas (deve ter pelo menos Comum + os adicionais obrigatorios)
-  const regraVal = obterRegraIdiomasAtual();
-  const idiomasSel = (personagem.idiomas || []).filter(i => i !== 'Comum');
-  if (regraVal.maxAdicionais > 0 && idiomasSel.length < regraVal.maxAdicionais) {
-    toast(`Selecione ${regraVal.maxAdicionais} idiomas adicionais (${idiomasSel.length} selecionados)`, 'error');
-    return false;
-  }
-  return true;
 }
 
+/** Conclui a criação: grava o personagem e abre a ficha. Com pendência, leva ao primeiro passo que a tem. */
 async function finalizar() {
-  // Validar dados finais antes de criar
-  if (!validarFinal()) return;
+  if (jaCriado) return;
+  gravarCampos();
+  const pendente = passosAtuais().find(p => pendenciasDe(p).length);
+  if (pendente !== undefined) {
+    if (pendente !== stepAtual) irParaPasso(pendente);
+    mostrarPendencia(Date.now() + ESPERA_ALVO);
+    return;
+  }
+  // Daqui em diante o personagem já está criado: aoMudarCriacao não tem o que atualizar.
+  passoDesenhado = false;
+  jaCriado = true;
+  // Ficha com o mesmo id (rascunho concluído em outra aba) não pode ser substituída.
+  if (getPersonagem(personagem.id)) personagem.id = gerarId();
+  const antes = estadoAtual();
 
   // Garantia da lista de pericias: a escolha da classe mora no passo 1 e as
   // demais fontes em passos diferentes, entao a montagem final e refeita aqui
@@ -585,14 +532,24 @@ async function finalizar() {
       rolagens: dadosCache.attrMode === 'rolagem' ? { ...(dadosCache.rolagemValores || {}) } : null
     }
   };
+  // `origem` só serve à criação: o personagem salvo mantém o formato de sempre.
+  (personagem.iniciado_em_magia_instancias || []).forEach(im => { delete im.origem; });
   const criado = personagem;
-  salvarPersonagem(criado);
+  if (!salvarCriado(criado)) {
+    // Volta ao estado de antes da conclusão: repetir não soma nada, e o rascunho é regravado.
+    definirEstado(antes);
+    jaCriado = false;
+    passoDesenhado = true;
+    aoMudarCriacao();
+    toast('Não foi possível salvar o personagem. Libere espaço no aparelho e toque em Criar Personagem de novo.', 'error');
+    return;
+  }
+  apagarRascunho();
   toast('Personagem criado com sucesso!', 'success');
   // Rota `#criar/{cid}`: a ficha nasce na mesa.
   const mesa = /^#criar\/([A-Za-z0-9_-]+)$/.exec(window.location.hash)?.[1];
   if (mesa) {
-    const botao = document.getElementById('btn-finalizar');
-    if (botao) botao.disabled = true;
+    containerRef.querySelectorAll('.wizard-step, .wizard-nav-fixed button').forEach(el => { el.disabled = true; });
     const rota = window.location.hash;
     const resposta = await vincularPersonagem(mesa, criado);
     if (!resposta.ok) toast(resposta.erro, 'error');
@@ -603,20 +560,40 @@ async function finalizar() {
 }
 
 // --- Setters -------------------------------------------------------------
-// Modulos ES nao permitem atribuir a um binding importado. Estas quatro
-// funcoes sao a UNICA adicao de codigo do criador (spec 3.1); todas sao
-// chamadas exclusivamente por renderCreator, uma vez cada, ao abrir o wizard.
-// renderWizard e avancar continuam reatribuindo `stepAtual` diretamente --
-// moram neste mesmo modulo, entao nao passam por setter.
+// Modulos ES nao permitem atribuir a um binding importado. As cinco primeiras
+// funcoes sao chamadas so por pages/creator.js, ao abrir o wizard.
 
 /** Define o personagem em construcao. Chamado so por renderCreator. */
-export function definirPersonagem(valor) { personagem = valor; }
+export function definirPersonagem(valor) {
+  personagem = valor;
+  jaCriado = false;
+  ultimoRascunho = null;
+  textoAberto = undefined;
+}
 
-/** Define o passo atual do wizard. Chamado so por renderCreator. */
-export function definirStep(valor) { stepAtual = valor; }
+/** Informa o texto do rascunho que a criação vai abrir. Chamado so por pages/creator.js. */
+export function definirTextoAberto(texto) { textoAberto = texto; }
+
+/** Define o passo atual do wizard e os já visitados. Chamado so por pages/creator.js. */
+export function definirStep(valor, vistos = []) {
+  stepAtual = valor;
+  visitados = new Set(vistos);
+}
 
 /** Define o cache de dados dos passos. Chamado so por renderCreator. */
 export function definirDadosCache(valor) { dadosCache = valor; }
 
 /** Define o conteiner raiz do criador. Chamado so por renderCreator. */
 export function definirContainer(valor) { containerRef = valor; }
+
+/** Cópia do estado da criação: o personagem e as escolhas guardadas em dadosCache. */
+export function estadoAtual() {
+  return { personagem: structuredClone(personagem), escolhas: recortarEscolhas(dadosCache) };
+}
+
+/** Aplica uma cópia de `estado`. Escolha ausente nele é apagada de dadosCache; os dados do livro ficam. */
+export function definirEstado(estado) {
+  personagem = structuredClone(estado.personagem);
+  for (const chave of CHAVES_ESCOLHAS) delete dadosCache[chave];
+  Object.assign(dadosCache, recortarEscolhas(estado.escolhas));
+}
