@@ -816,6 +816,11 @@ tr:hover td { background: #faf8f4; }
 #card-atributos .salva-item .pericia-nome { flex: none; }
 #card-atributos .salva-item .vantagem-nota { margin-left: 0; width: auto; min-width: 18px; padding: 0 2px; }
 #card-atributos .salva-item.proficiente .pericia-nome { font-weight: 700; }
+/* Aviso de limite no card: sem a reserva de altura do modal e com toque de 44 px. */
+#card-atributos .atributo-limite { display: block; position: relative; max-width: 100%; text-align: center; }
+#card-atributos .atributo-limite::before { content: none; }
+#card-atributos .atributo-limite::after { content: ''; position: absolute; inset: -10px -4px; }
+#card-atributos .atributo-acima { font-size: 0.6rem; font-weight: 700; color: #7c6200; }
 @media (max-width: 360px) {
   #card-atributos .atributos-grid { gap: 6px; }
   #card-atributos .atributo-nome { font-size: 0.55rem; letter-spacing: 0; }
@@ -871,6 +876,9 @@ tr:hover td { background: #faf8f4; }
 #secao-inventario .inv-secao-titulo { padding: 6px 10px 4px; }
 /* Linha de peso, sobrecarga e sintonizados. */
 #secao-inventario .inv-carga { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 2px 8px; padding: 2px 0; border-bottom: 1px solid var(--border-light); margin-bottom: 2px; }
+/* Linha baixa com área de toque de 44 px, maior para cima, onde não há outro alvo. */
+#secao-inventario .inv-regra-sobrecarga::after { content: ''; position: absolute; inset: -18px -4px -8px; }
+#secao-inventario .inv-regra-sobrecarga { position: relative; padding: 0 4px; background: none; border: 0; font: inherit; font-size: 0.75rem; color: var(--text-muted); text-decoration: underline; cursor: pointer; }
 #secao-inventario .inv-item-badges .badge { padding-block: 1px; }
 .inv-uso { display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; color: var(--text-muted); }
 .inv-uso .btn { min-height: 24px; padding: 2px 8px; font-size: 0.7rem; }
@@ -1326,6 +1334,14 @@ button.chip-magia-ativa { cursor: pointer; }
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .modal-corpo .atributos-grid-edicao .atributo-box { min-width: 0; }
+.atributo-limite {
+  background: none; border: 0; padding: 4px 0; cursor: pointer;
+  font: inherit; font-size: 0.7rem; color: #7c6200; text-decoration: underline;
+  display: grid;
+}
+/* Reserva a altura do maior aviso, com ou sem texto. */
+.atributo-limite::before { content: '⚠ 999, limitado a 30'; visibility: hidden; }
+.atributo-limite::before, .atributo-limite span { grid-area: 1 / 1; }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }

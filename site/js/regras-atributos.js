@@ -14,6 +14,22 @@ import { efeitosAtivos } from './regras-itens-magicos.js';
 
 export const CHAVES_ATRIBUTO = ['forca', 'destreza', 'constituicao', 'inteligencia', 'sabedoria', 'carisma'];
 
+/** Maior valor de atributo em jogo sem a regra da casa. */
+export const LIMITE_PADRAO_ATRIBUTO = 30;
+/** Maior valor de atributo com a opção "Ignorar limite padrão dos atributos (30)" marcada. */
+export const MAXIMO_ATRIBUTO = 999;
+
+/** Se o personagem marcou a opção que ignora o limite padrão. */
+export function ignoraLimiteAtributo(personagem) {
+  return personagem?.config?.ignora_limite_atributo === true;
+}
+
+/** Aplica o teto em jogo (30 ou 999); valor não numérico volta como veio. */
+export function limitarAtributo(personagem, valor) {
+  const teto = ignoraLimiteAtributo(personagem) ? MAXIMO_ATRIBUTO : LIMITE_PADRAO_ATRIBUTO;
+  return Number(valor) > teto ? teto : valor;
+}
+
 /**
  * Itens do acervo (`dados.magico_id`) cujo mínimo de Força o Martelo dos
  * Trovões aumenta: Cinturão de Força do Gigante (pai e as cinco variantes) e
@@ -71,10 +87,10 @@ function aumentosPassivos(personagem, chave) {
 }
 
 /**
- * Valor em jogo com a origem do último item que o mudou, ou null quando
+ * Valor com itens, antes do limite, e a origem do último item que o mudou; null quando
  * nenhum item mudou o valor-base.
  */
-function valorDeItens(personagem, chave) {
+function valorDeItensSemLimite(personagem, chave) {
   const base = Number(personagem?.atributos?.[chave]);
   let valor = base;
   let origem = null;
@@ -100,10 +116,25 @@ function valorDeItens(personagem, chave) {
   };
 }
 
-/** Valor do atributo em jogo: o base, o mínimo de item ativo e os aumentos passivos até o teto. */
+/** Resultado de valorDeItensSemLimite com o `valor` já limitado; `base` continua com o valor real. */
+function valorDeItens(personagem, chave) {
+  const mudou = valorDeItensSemLimite(personagem, chave);
+  return mudou && { ...mudou, valor: limitarAtributo(personagem, mudou.valor) };
+}
+
+/** Valor do atributo em jogo: o base, o mínimo de item ativo e os aumentos passivos, até o limite. */
 export function atributoEfetivo(personagem, chave) {
   const mudou = valorDeItens(personagem, chave);
-  return mudou ? mudou.valor : personagem?.atributos?.[chave];
+  return mudou ? mudou.valor : limitarAtributo(personagem, personagem?.atributos?.[chave]);
+}
+
+/** Quando o valor real (com itens) passa de 30: {real, emJogo, limitado}; senão null. */
+export function atributoAcimaDoLimite(personagem, chave) {
+  const mudou = valorDeItensSemLimite(personagem, chave);
+  const real = Number(mudou ? mudou.valor : personagem?.atributos?.[chave]);
+  if (!(real > LIMITE_PADRAO_ATRIBUTO)) return null;
+  const emJogo = limitarAtributo(personagem, real);
+  return { real, emJogo, limitado: emJogo < real };
 }
 
 /** Os seis atributos em jogo, sem tocar em personagem.atributos. */

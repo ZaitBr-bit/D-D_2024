@@ -127,7 +127,7 @@ export async function modulosApp() {
          // regrasUsosGratisMagia.magiaRecursoDedicadoGratisDisponivel/
          // consumirUsoRecursoDedicadoGratis.
          regrasUsosGratisMagia, regrasAtaque, sheetAtaqueCalculo, magiasManuais, talentosFicha,
-         especializacaoLadino] = await Promise.all([
+         especializacaoLadino, regrasCasa] = await Promise.all([
     importar('site/js/regras-cobertura.js'),
     importar('site/js/talentos-effects.js'),
     importar('site/js/store.js'),
@@ -213,6 +213,8 @@ export async function modulosApp() {
     importar('site/js/sheet/talentos.js'),
     // Regra pura da Especialização de entrada do Ladino (issue #162).
     importar('site/js/regras-especializacao-ladino.js'),
+    // Regra da casa que ignora o limite de atributos (limite-atributo.test.mjs).
+    importar('site/js/regras-casa.js'),
   ]);
   // Um modulo de classe por nome de ARQUIVO (minusculo, sem acento -- ex.:
   // sheetClasses.clerigo, sheetClasses.paladino), e nao pelo nome que o app
@@ -233,7 +235,7 @@ export async function modulosApp() {
              proficiencias, magiaClasse, regrasPreparoMagias, sheetClasses, sheetHabilidades,
              sheetMaestrias, sheetHpDescanso, sheetCombate, itemCustomForm, sintonizacao, sheetEdicao,
              regrasUsosGratisMagia, regrasAtaque, sheetAtaqueCalculo, magiasManuais, talentosFicha,
-             especializacaoLadino };
+             especializacaoLadino, regrasCasa };
   return _cache;
 }
 

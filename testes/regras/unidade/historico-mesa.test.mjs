@@ -234,3 +234,16 @@ test('passado o limite da fila, o descarte é registrado', (t) => {
   assert.equal(lerFilaHistorico().length, 300);
   assert.equal(aviso.mock.callCount(), 1);
 });
+
+test('ligar a opção de ignorar o limite de atributo é uma mudança; ficha sem config não gera nada', () => {
+  assert.deepEqual(compararFichas(BASE, com({ config: { ignora_limite_atributo: true } })),
+    [{ campo: 'Ignorar limite padrão dos atributos (30)', antes: 'não', depois: 'sim' }]);
+  assert.deepEqual(compararFichas(BASE, com({ config: { ignora_limite_atributo: false } })), []);
+  assert.deepEqual(compararFichas(BASE, com({ config: null })), []);
+});
+
+test('ligar a sobrecarga é uma mudança; desligada não gera nada', () => {
+  assert.deepEqual(compararFichas(BASE, com({ config: { sobrecarga_afeta_deslocamento: true } })),
+    [{ campo: 'Sobrecarga de peso reduz o Deslocamento', antes: 'não', depois: 'sim' }]);
+  assert.deepEqual(compararFichas(BASE, com({ config: { sobrecarga_afeta_deslocamento: false } })), []);
+});

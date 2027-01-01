@@ -19,7 +19,11 @@ import {
 } from './regras-especializacao-ladino.js';
 import { concederTruquesDeEntrada, estadoArtifice } from './regras-artifice.js';
 import { validarConhecidos, trocasEntre, chaveConhecido, planosConhecidosMax, ehArmeiroAprimorado, removerItensDeConhecidos } from './regras-planos-artifice.js';
-import { atributoEfetivo } from './regras-atributos.js';
+import { atributoEfetivo, ignoraLimiteAtributo, limitarAtributo } from './regras-atributos.js';
+import {
+  atualizarExcedenteTemporario, excedentePvDaBase, removerTemporarioSuperado,
+  sincronizarExcedenteTemporario, temporarioAcompanhaLimite,
+} from './regras-pv-temporario.js';
 import {
   linhasDaSubclasseNoNivel, opcoesDaLinha, truquesConhecidosDe,
   aplicarEscolhaSubclasse, aplicarConcessaoAutomatica,
@@ -1277,14 +1281,16 @@ function ganhouNovoCirculoDeEspacos(tabelaCaracteristicas, nivelAnterior, novoNi
  *   atual acompanha so a variacao desse modificador: item que fixa a Constituicao
  *   (Amuleto da Saude) absorve a mudanca da base e o PV atual nao muda. O maximo
  *   continua acompanhando a base; sincronizarBonusPvNivel acerta o bonus do item.
+ * @param {number} [pvExtra] - PV somados na mesma conta, antes do piso e do teto.
  * @returns {number} Delta de PV efetivamente aplicado ao maximo (0 se nada mudou).
  */
-export function aplicarPvRetroativoPorCon(personagem, modAntes, modDepois, emJogo = null) {
-  if (!personagem || modDepois === modAntes) return 0;
+export function aplicarPvRetroativoPorCon(personagem, modAntes, modDepois, emJogo = null, pvExtra = 0) {
+  if (!personagem || (modDepois === modAntes && !pvExtra)) return 0;
   const nivel = personagem.nivel || 1;
   const maxAntes = personagem.pv_max || 1;
-  personagem.pv_max = Math.max(1, maxAntes + (modDepois - modAntes) * nivel);
+  personagem.pv_max = Math.max(1, maxAntes + (modDepois - modAntes) * nivel + pvExtra);
   const aplicado = personagem.pv_max - maxAntes;
+  atualizarExcedenteTemporario(personagem);
   // Parcela do delta do maximo que o item de Constituicao absorve (0 sem item).
   const absorvidoPorItem = emJogo
     ? ((modDepois - modAntes) - (emJogo.depois - emJogo.antes)) * nivel
@@ -1330,6 +1336,11 @@ export function modConEmJogo(personagem) {
   return calcMod(Number(atributoEfetivo(personagem, 'constituicao')) || 10);
 }
 
+/** Modificador da Constituição-base já limitada; é o que o PV máximo contém. */
+export function modConBase(personagem) {
+  return calcMod(limitarAtributo(personagem, Number(personagem?.atributos?.constituicao) || 10));
+}
+
 /**
  * Executa `aplicar` (que altera atributos-base) e ajusta o PV pela mudança do
  * modificador de Constituição, no mesmo padrão do ASI do level-up: o máximo
@@ -1340,11 +1351,11 @@ export function modConEmJogo(personagem) {
  * @returns {*} Retorno de `aplicar`.
  */
 export function comAjustePvPorCon(personagem, aplicar) {
-  const modAntes = calcMod(Number(personagem?.atributos?.constituicao) || 10);
+  const modAntes = modConBase(personagem);
   const modJogoAntes = modConEmJogo(personagem);
   const retorno = aplicar();
   if (personagem?.pv_max > 0) {
-    aplicarPvRetroativoPorCon(personagem, modAntes, calcMod(Number(personagem.atributos?.constituicao) || 10),
+    aplicarPvRetroativoPorCon(personagem, modAntes, modConBase(personagem),
       { antes: modJogoAntes, depois: modConEmJogo(personagem) });
   }
   return retorno;
@@ -1375,6 +1386,29 @@ function aplicarDeltaBonusPvEscalavel(personagem, esperado, aplicado, gravarApli
 }
 
 /**
+ * Recalcula o PV máximo quando a opção de limite difere da usada no cálculo gravado
+ * (`pv_con_sem_limite`). Devolve true quando houve troca em ficha com PV máximo.
+ */
+function sincronizarPvComLimite(personagem) {
+  const semLimite = ignoraLimiteAtributo(personagem);
+  if ((personagem.pv_con_sem_limite === true) === semLimite) return false;
+  // Com pv_max zerado, só o marcador muda: o recálculo da ficha já usa a opção atual.
+  const comPv = personagem.pv_max > 0;
+  if (comPv) {
+    const excedente = excedentePvDaBase(personagem);
+    if (excedente !== 0) personagem.pv_max = Math.max(1, personagem.pv_max + (semLimite ? excedente : -excedente));
+  }
+  if (semLimite) personagem.pv_con_sem_limite = true;
+  else delete personagem.pv_con_sem_limite;
+  return comPv;
+}
+
+/** Depois da troca de limite, limita o PV atual de antes só pelo teto final. */
+function restaurarPvAposTroca(personagem, atual) {
+  if (atual !== undefined) personagem.pv_atual = Math.min(atual, personagem.pv_max_override || personagem.pv_max);
+}
+
+/**
  * Sincroniza os QUATRO bônus de PV que escalam com o nível (Tenacidade Anã,
  * Companheiro Dracônico, talento Vigoroso e item que define Constituição,
  * como o Amuleto da Saúde) para o valor que o nível ATUAL
@@ -1398,6 +1432,11 @@ function aplicarDeltaBonusPvEscalavel(personagem, esperado, aplicado, gravarApli
  */
 export function sincronizarBonusPvNivel(personagem) {
   if (!personagem) return;
+
+  // Antes dos bônus: o PV máximo precisa estar no limite atual.
+  const { pv_atual: atual } = personagem;
+  const acompanha = temporarioAcompanhaLimite(personagem);
+  const trocouLimite = sincronizarPvComLimite(personagem);
 
   // Tenacidade Anã: +1 PV por nível (Espécies.md).
   const ehAnao = personagem.especie === 'Anão';
@@ -1439,12 +1478,14 @@ export function sincronizarBonusPvNivel(personagem) {
   // Item que define Constituição (Amuleto da Saúde): a diferença de
   // modificador entre o efetivo e o base vale em cada nível enquanto o item
   // está ativo, e sai inteira quando ele deixa de valer.
-  const conBase = Number(personagem.atributos?.constituicao) || 10;
-  const conEfetiva = Number(atributoEfetivo(personagem, 'constituicao')) || 10;
-  aplicarBonusPvItemConstituicao(
-    personagem,
-    Math.max(0, calcMod(conEfetiva) - calcMod(conBase)) * (personagem.nivel || 1)
-  );
+  aplicarBonusPvItemConstituicao(personagem, acompanha);
+
+  if (trocouLimite) restaurarPvAposTroca(personagem, atual);
+}
+
+/** Bônus de PV que o item de Constituição vale agora, pela opção de limite de `personagem`. */
+function bonusPvItemCon(personagem) {
+  return Math.max(0, modConEmJogo(personagem) - modConBase(personagem)) * (personagem.nivel || 1);
 }
 
 /**
@@ -1454,23 +1495,38 @@ export function sincronizarBonusPvNivel(personagem) {
  * temporário (`pv_max_override`, absoluto) acompanha o mesmo delta e é
  * removido quando deixa de superar o máximo. Grava o total aplicado em
  * `bonus_pv_itens_con_aplicado`.
+ * Com a opção de limite marcada, o temporário segue o cálculo limitado a 30; o bônus limitado já
+ * considerado fica em `bonus_pv_itens_con_limitado`.
  * @param {object} personagem
- * @param {number} esperado - total que o bônus deve valer agora.
+ * @param {boolean} acompanha - Se o temporário acompanha a opção de limite.
  */
-function aplicarBonusPvItemConstituicao(personagem, esperado) {
+function aplicarBonusPvItemConstituicao(personagem, acompanha) {
+  const marcada = ignoraLimiteAtributo(personagem);
+  const semRegra = marcada
+    ? { ...personagem, config: { ...personagem.config, ignora_limite_atributo: false } }
+    : personagem;
+  const esperado = bonusPvItemCon(personagem);
+  const limitado = marcada ? bonusPvItemCon(semRegra) : esperado;
   const aplicado = personagem.bonus_pv_itens_con_aplicado || 0;
-  if (esperado === aplicado) return;
   const diff = esperado - aplicado;
-  personagem.pv_max = Math.max(1, (personagem.pv_max || 1) + diff);
-  if (personagem.pv_max_override) {
-    personagem.pv_max_override += diff;
-    if (personagem.pv_max_override <= personagem.pv_max) delete personagem.pv_max_override;
+  // Também desmarcada: na troca de opção o valor guardado deixa o temporário parado.
+  const diffLimitado = limitado - (personagem.bonus_pv_itens_con_limitado ?? aplicado);
+  if (marcada) personagem.bonus_pv_itens_con_limitado = limitado;
+  else delete personagem.bonus_pv_itens_con_limitado;
+  if (diff !== 0) {
+    personagem.pv_max = Math.max(1, (personagem.pv_max || 1) + diff);
+    personagem.bonus_pv_itens_con_aplicado = esperado;
   }
-  if (diff < 0) {
+  if (personagem.pv_max_override && diffLimitado !== 0) {
+    personagem.pv_max_override += diffLimitado;
+    removerTemporarioSuperado(personagem);
+  }
+  sincronizarExcedenteTemporario(personagem, acompanha);
+  // Com a opção marcada, o PV atual é sempre limitado: o temporário digitado não cobre a parte acima de 30.
+  if (diff < 0 || diffLimitado < 0 || marcada) {
     const teto = personagem.pv_max_override || personagem.pv_max;
     personagem.pv_atual = Math.min(personagem.pv_atual || 0, teto);
   }
-  personagem.bonus_pv_itens_con_aplicado = esperado;
 }
 
 /**
@@ -1649,7 +1705,7 @@ export async function subirDeNivel(personagem, opcoes = {}) {
   // `modConAntes` continua sendo calculado aqui porque alimenta
   // `aplicarPvRetroativoPorCon` mais abaixo -- `pvGanhoAoSubir` deriva o
   // seu proprio modificador do personagem.
-  const modConAntes = calcMod(personagem.atributos.constituicao);
+  const modConAntes = modConBase(personagem);
   const modJogoAntes = modConEmJogo(personagem);
   const bonusItemConAntes = personagem.bonus_pv_itens_con_aplicado || 0;
   const pvMaxAntesDaSubida = personagem.pv_max;
@@ -2584,7 +2640,7 @@ export async function subirDeNivel(personagem, opcoes = {}) {
   // máximos acompanham em +1 por nível para cada +1 de modificador. A conta
   // mora em aplicarPvRetroativoPorCon porque a edição manual da ficha usa a
   // MESMA regra, inclusive no sentido inverso ao reverter.
-  let modConDepois = calcMod(personagem.atributos.constituicao);
+  let modConDepois = modConBase(personagem);
   let modJogoDepois = modConEmJogo(personagem);
   let bonusConRetroativo = aplicarPvRetroativoPorCon(personagem, modConAntes, modConDepois, { antes: modJogoAntes, depois: modJogoDepois });
   
@@ -2652,7 +2708,7 @@ export async function subirDeNivel(personagem, opcoes = {}) {
       // O +1 embutido do talento pode mudar o modificador de CON depois do
       // retroativo acima; o delta restante entra aqui e `modConDepois` passa a
       // ser a base do capstone, que não recontará o que já foi aplicado.
-      const modConPosTalento = calcMod(personagem.atributos.constituicao);
+      const modConPosTalento = modConBase(personagem);
       const modJogoPosTalento = modConEmJogo(personagem);
       bonusConRetroativo += aplicarPvRetroativoPorCon(personagem, modConDepois, modConPosTalento, { antes: modJogoDepois, depois: modJogoPosTalento });
       modConDepois = modConPosTalento;
@@ -3063,7 +3119,7 @@ export async function subirDeNivel(personagem, opcoes = {}) {
     aplicarCapstoneAtributo(personagem, capstone.atributos, capstone.ganho);
     // Recalcular PV com novo mod de CON (retroativo para todos os níveis).
     // Inerte quando o capstone não mexe em Constituição, como o do Monge.
-    const modConCapstone = calcMod(personagem.atributos.constituicao);
+    const modConCapstone = modConBase(personagem);
     if (modConCapstone > modConDepois) {
       const bonusCapstone = (modConCapstone - modConDepois) * nivelTotalNovo;
       // O PV atual só sobe pela variação do modificador em jogo (item que fixa a Constituição absorve o resto).

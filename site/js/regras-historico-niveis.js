@@ -139,6 +139,7 @@ export function compararNiveis(antes, depois) {
   const linhas = [
     ['Classes', textoClasses(antes), textoClasses(depois)],
     ['PV máximo', antes.pv_max_override || antes.pv_max, depois.pv_max_override || depois.pv_max],
+    // atributo-base: o aviso compara o valor real guardado em cada nível, sem item nem limite.
     ...ATRIBUTOS_KEYS.map((k) => [ATRIBUTOS_NOMES[k], antes.atributos?.[k], depois.atributos?.[k]]),
   ];
   const muda = linhas.filter(([, de, para]) => de !== para).map(([rotulo, de, para]) => ({ rotulo, de, para }));

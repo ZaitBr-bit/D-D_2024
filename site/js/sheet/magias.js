@@ -20,6 +20,7 @@ import { interceptarConvocarFamiliar, registrarFamiliarPendente } from './famili
 import { personagemDaTela } from './forma-numeros.js';
 import { motivoEmFormaPorNome, motivoSemConjuracaoEmForma } from './forma-selvagem.js';
 import { limitesDosDados, valorPelaMedia, valorPelosDados } from '../regras-pv-dados.js';
+import { aplicarBonusPvMax, limparPvMaxTemporario } from '../regras-pv-temporario.js';
 import { aposConjurarMagia } from './necromante.js';
 import { gastarPontosFeiticaria, getEstadoRecursosFeiticeiro } from './classes/feiticeiro.js';
 import { getCavaleiroMisticoConjuracao } from './classes/guerreiro.js';
@@ -2340,7 +2341,7 @@ function aplicarEfeitoMagico(nomeMagia, circ, opcoes) {
         char.exaustao = Math.max(0, (char.exaustao || 0) - 1);
         if (char.exaustao === 0) char.condicoes = (char.condicoes || []).filter(c => c !== 'Exaustão');
       } else if (opcoes.condicao_removida === 'Redução de PV máximos') {
-        delete char.pv_max_override;
+        limparPvMaxTemporario(char);
       } else {
         const nomeCondicao = opcoes.condicao_removida.replace(' (1 nível)', '');
         char.condicoes = (char.condicoes || []).filter(c => c !== nomeCondicao);
@@ -2403,8 +2404,7 @@ function aplicarEfeitoMagico(nomeMagia, circ, opcoes) {
         char.efeitos_magicos.push({ nome: nomeMagia, tipo: 'protecao_pv_max', concentracao: concentracao, circulo: circuloNum, rotulo: 'PV máximos protegidos' });
       } else if (ef.tipo === 'bonus_pv_max') {
         const bonusPV = opcoes?.valor_pv ?? (config.dados_pv ? valorPelaMedia(config.dados_pv, circuloNum) : (ef.media || 11));
-        char.pv_max_override = (char.pv_max_override || char.pv_max) + bonusPV;
-        char.pv_atual = (char.pv_atual || 0) + bonusPV;
+        aplicarBonusPvMax(char, bonusPV);
         char.efeitos_magicos.push({ nome: nomeMagia + ' (PV Máx)', tipo: 'bonus_pv_max', valor: bonusPV, concentracao: concentracao, circulo: circuloNum, rotulo: `PV máx +${bonusPV}` });
       }
     }

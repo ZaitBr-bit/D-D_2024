@@ -88,6 +88,7 @@ function renderSalvaguardaMorte() {
 /** Pontos de Vida: número, Dano e Cura, barra proporcional e salvaguardas de morte. */
 function renderPontosDeVida() {
   const max = char.pv_max_override || char.pv_max;
+  const ajuste = max - char.pv_max;
   const cor = COR_PV[estadoPv(char.pv_atual, max)];
   return `
     <div class="hp-section">
@@ -95,7 +96,7 @@ function renderPontosDeVida() {
         <div class="hp-pv-display">
           <div class="hp-pv-value" style="color:${cor}">${char.pv_atual} / ${max}</div>
           <div class="hp-pv-label">PV</div>
-          ${char.pv_max_override && char.pv_max_override !== char.pv_max ? `<div class="hp-pv-base">(Base: ${char.pv_max} | Bônus: +${char.pv_max_override - char.pv_max})</div>` : ''}
+          ${ajuste ? `<div class="hp-pv-base">(Base: ${char.pv_max} | ${ajuste > 0 ? `Bônus: +${ajuste}` : `Ajuste: ${ajuste}`})</div>` : ''}
         </div>
         <div class="no-print hp-buttons">
           <button class="btn btn-sm btn-danger" id="hp-minus">Dano</button>

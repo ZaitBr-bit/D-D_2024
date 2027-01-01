@@ -4,11 +4,15 @@
 // ============================================================
 import { ATRIBUTOS_KEYS, ATRIBUTOS_NOMES, IDIOMAS_COMUNS, IDIOMAS_RAROS, PERICIAS, POINT_BUY_CUSTOS, POINT_BUY_TOTAL, STANDARD_ARRAY } from '../dados-classes.js';
 import { TETO_ATRIBUTO_MANUAL, atributosAcimaDoTeto, validarAtributosEditados, validarAtributosManuais, validarListaUnica } from '../ficha-edicao-validacoes.js';
-import { aplicarEdicao, consolidarEdicoesAtributos, deltaManualAtributos, registrarAjusteManualAtributos, reverterEdicao } from '../ficha-edicoes.js';
+import { aplicarEdicao, consolidarEdicoesAtributos, deltaManualAtributos, reverterEdicao } from '../ficha-edicoes.js';
 import { abrirLevelUpCards } from '../levelup-ui.js';
-import { XP_POR_NIVEL, aplicarPvRetroativoPorCon, modConEmJogo, podeSubirDeNivel } from '../levelup.js';
+import { XP_POR_NIVEL, podeSubirDeNivel, sincronizarBonusPvNivel } from '../levelup.js';
+import { atributoAcimaDoLimite, ignoraLimiteAtributo, limitarAtributo } from '../regras-atributos.js';
+import { ajustarPvDaRedistribuicao, aplicarAtributosManuais, definirIgnorarLimite, pvMaximoComLimite } from '../regras-casa.js';
+import { temporarioAcompanhaLimite } from '../regras-pv-temporario.js';
 import { abrirModal, calcMod, escHtml, fmtMod, processarImagemArquivo, toast } from '../utils.js';
 import { rotuloPericia } from '../opcoes-dominio.js';
+import { dadosDoAtributo } from './card-atributos.js';
 import { campoEstaEditado, char, salvar, seloEdicao, talentosCache } from './estado.js';
 import { ligarHistoricoNiveis } from './historico-niveis.js';
 import { renderFichaCompleta } from './ficha.js';
@@ -63,7 +67,8 @@ function salvarFlagLevelUpFlowV2(ativo) {
 // (sem id próprio) não é alcançável só por getElementById, ao contrário do
 // resto deste modal, que usa ids fixos.
 export function abrirModalEdicaoFicha(secaoInicial = 'atributos') {
-  const secoes = ['atributos', 'pericias', 'idiomas', 'detalhes'];
+  const secoes = ['atributos', 'pericias', 'idiomas', 'detalhes', 'regras'];
+  const rotulosSecao = { regras: 'Regras da casa' };
   let secao = secoes.includes(secaoInicial) ? secaoInicial : 'atributos';
   // Issue #58: idiomas passam a ser editáveis livremente (adicionar/tirar),
   // sem a regra de orçamento da criação (obterRegraIdiomasAtual, so vale no
@@ -72,19 +77,46 @@ export function abrirModalEdicaoFicha(secaoInicial = 'atributos') {
   // livre, e só gravada em char.idiomas no Salvar.
   let propostaIdiomas = [...(char.idiomas || [])];
   let imagemPendente = char.imagem || '';
-  let propostaAtributos = Object.fromEntries(ATRIBUTOS_KEYS.map(key => [key, char.atributos_base?.[key] ?? char.atributos[key]]));
+  // Base e totais do `char` atual: a nuvem pode trocá-lo com o modal aberto.
+  const baseAtual = () => Object.fromEntries(ATRIBUTOS_KEYS.map(key => [key, char.atributos_base?.[key] ?? char.atributos[key]]));
+  const totaisAtuais = () => Object.fromEntries(ATRIBUTOS_KEYS.map(key => [key, char.atributos?.[key] ?? 10]));
+  // Só é pendência o que difere da base carregada no modal.
+  let baseCarregada = baseAtual();
+  let propostaAtributos = { ...baseCarregada };
   const bonusAtributo = key => char.bonus_antecedente?.[key] || 0;
+  // Método escolhido para ficha sem método; fica na closure para sobreviver à troca de aba.
+  let propostaMetodo = '';
+  const rotulosMetodo = { standard: 'Conjunto Padrão', pointbuy: 'Compra de Pontos', rolagem: 'Rolagem 4d6', manual: 'Valores Manuais' };
 
   // Modo de edição livre: vale só enquanto o modal está aberto. Reabrir traz
   // o modo desligado -- ninguém edita à mão por acidente.
   let modoManual = false;
-  let propostaManual = Object.fromEntries(ATRIBUTOS_KEYS.map(key => [key, char.atributos?.[key] ?? 10]));
+  // Só os campos digitados pelo jogador; os ausentes seguem o `char`.
+  let propostaManual = {};
+  // Edição manual sobre a ficha atual.
+  const manualVigente = () => ({ ...totaisAtuais(), ...propostaManual });
+  // Guarda o valor digitado, no intervalo aceito; vazio ou igual ao total atual não é pendência.
+  const registrarManual = (key, valor) => {
+    const aceito = Math.max(1, Math.min(TETO_ATRIBUTO_MANUAL, valor));
+    if (Number.isInteger(valor) && aceito !== totaisAtuais()[key]) propostaManual[key] = aceito;
+    else delete propostaManual[key];
+  };
+  // null enquanto o jogador não muda a opção: vale a do `char` atual.
+  let opcaoAlterada = null;
+  const opcaoNaTela = () => opcaoAlterada ?? ignoraLimiteAtributo(char);
+  const opcaoMudou = () => opcaoNaTela() !== ignoraLimiteAtributo(char);
+  // Mesma regra para a sobrecarga.
+  let sobrecargaAlterada = null;
+  const sobrecargaSalva = () => !!char.config?.sobrecarga_afeta_deslocamento;
+  const sobrecargaNaTela = () => sobrecargaAlterada ?? sobrecargaSalva();
+  const sobrecargaMudou = () => sobrecargaNaTela() !== sobrecargaSalva();
 
-  // Caixa de um atributo no modo livre. O campo opera sobre o TOTAL exibido na
+  // Textos da caixa manual sobre o valor proposto. O campo opera sobre o TOTAL exibido na
   // ficha (char.atributos), não sobre a base: é o número que o jogador vê e o
   // que ele quer digitar (issue #13).
-  const caixaManual = key => {
-    const total = propostaManual[key];
+  const dadosManual = key => {
+    const total = manualVigente()[key];
+    const emJogo = limitarAtributo({ config: { ignora_limite_atributo: opcaoNaTela() } }, total);
     const base = char.atributos_base?.[key] ?? 0;
     const bonus = bonusAtributo(key);
     const manualJaSalvo = deltaManualAtributos(char)[key] || 0;
@@ -99,14 +131,35 @@ export function abrirModalEdicaoFicha(secaoInicial = 'atributos') {
     if (bonus) composicao.push(`+${bonus} antecedente`);
     if (ganhoSistema) composicao.push(`${ganhoSistema > 0 ? '+' : ''}${ganhoSistema} nível`);
     if (manualAcumulado) composicao.push(`${manualAcumulado > 0 ? '+' : ''}${manualAcumulado} manual`);
+    let aviso = '';
+    if (atributoAcimaDoLimite({ atributos: { total } }, 'total') !== null) {
+      aviso = opcaoNaTela() ? 'acima de 30' : `⚠ ${total}, limitado a 30`;
+    }
+    return { total, composicao: composicao.join(' · '), mod: fmtMod(calcMod(emJogo)), emJogo, aviso };
+  };
+  // Caixa de um atributo no modo livre. O aviso existe mesmo vazio, para a altura não mudar.
+  const caixaManual = key => {
+    const { total, composicao, mod, emJogo, aviso } = dadosManual(key);
     return `<div class="atributo-box" data-key="${key}">
       <div class="atributo-nome">${ATRIBUTOS_NOMES[key]}</div>
       <input type="number" class="form-input" style="text-align:center;font-size:1rem;padding:6px;font-weight:700"
              min="1" max="${TETO_ATRIBUTO_MANUAL}" data-edicao-manual-atributo="${key}" value="${total}">
-      <div style="font-size:0.65rem;color:var(--text-muted)">${composicao.join(' · ')}</div>
-      <div class="atributo-mod">${fmtMod(calcMod(total))}</div>
-      <div class="atributo-total">${total}</div>
+      <div style="font-size:0.65rem;color:var(--text-muted)" data-manual-composicao>${composicao}</div>
+      <div class="atributo-mod">${mod}</div>
+      <div class="atributo-total">${emJogo}</div>
+      <button type="button" class="atributo-limite" data-edicao-abrir-regras style="visibility:${aviso ? 'visible' : 'hidden'}"><span>${aviso}</span></button>
     </div>`;
+  };
+  // Reescreve os textos da caixa sem recriar o campo nem o botão (o foco e o toque se mantêm).
+  const atualizarCaixaManual = (caixa, key) => {
+    const { total, composicao, mod, emJogo, aviso } = dadosManual(key);
+    caixa.querySelector('[data-edicao-manual-atributo]').value = total;
+    caixa.querySelector('[data-manual-composicao]').textContent = composicao;
+    caixa.querySelector('.atributo-mod').textContent = mod;
+    caixa.querySelector('.atributo-total').textContent = emJogo;
+    const botao = caixa.querySelector('[data-edicao-abrir-regras]');
+    botao.style.visibility = aviso ? 'visible' : 'hidden';
+    botao.querySelector('span').textContent = aviso;
   };
   const caixaAtributo = (key, conteudo) => {
     const base = propostaAtributos[key];
@@ -123,8 +176,32 @@ export function abrirModalEdicaoFicha(secaoInicial = 'atributos') {
   };
   const atributosEstaoEditados = () => ATRIBUTOS_KEYS.some(key =>
     campoEstaEditado(`atributos_base.${key}`) || campoEstaEditado(`atributos.${key}`));
+  // Cópia da ficha com a edição manual pendente aplicada pelos mesmos passos do Salvar.
+  const fichaComEdicao = () => {
+    const copia = structuredClone(char);
+    if (modoManual) aplicarAtributosManuais(copia, manualVigente());
+    // A sincronização move o temporário quando há item de Constituição.
+    sincronizarBonusPvNivel(copia);
+    return copia;
+  };
+  // Conteúdo da aba Regras da casa: o limite (atributos acima de 30 e efeito no PV) e a sobrecarga.
+  const abaRegras = () => {
+    const ficha = fichaComEdicao();
+    // `config` é o salvo: "hoje vale" não muda enquanto a opção está só marcada.
+    const acima = ATRIBUTOS_KEYS
+      .map(key => [key, atributoAcimaDoLimite(ficha, key)])
+      .filter(([, dados]) => dados);
+    const conAcima = acima.some(([key]) => key === 'constituicao');
+    return `<label class="form-check" style="justify-content:flex-start"><input type="checkbox" id="edicao-ignora-limite" ${opcaoNaTela() ? 'checked' : ''}> Ignorar limite padrão dos atributos (30)</label>
+      <div class="info-box info" style="font-size:0.8rem;margin-bottom:10px">No livro, 30 é o valor mais alto de um atributo. Com a opção marcada, Força, Destreza e os demais atributos valem até 999.</div>
+      ${acima.length ? `<ul data-regras-acima style="margin:0 0 10px;padding-left:18px">${acima.map(([key, dados]) => `<li>${ATRIBUTOS_NOMES[key]}: ${dados.real}, hoje vale ${dados.emJogo}</li>`).join('')}</ul>` : ''}
+      ${conAcima && opcaoMudou() ? `<div style="margin-bottom:10px"><strong>PV máximo: ${pvMaximoComLimite(ficha, ignoraLimiteAtributo(char))} → ${pvMaximoComLimite(ficha, opcaoNaTela())}</strong></div>` : ''}
+      ${conAcima && ficha.pv_max_override && !temporarioAcompanhaLimite(ficha) ? `<div class="info-box warning" style="font-size:0.8rem">PV máximo temporário de ${Number(ficha.pv_max_override)} continua valendo. Ele não muda com esta opção.</div>` : ''}
+      <label class="form-check" style="justify-content:flex-start"><input type="checkbox" id="edicao-sobrecarga" ${sobrecargaNaTela() ? 'checked' : ''}> Sobrecarga de peso reduz o Deslocamento</label>
+      <div class="info-box info" style="font-size:0.8rem">Com a opção marcada, carregar mais que a capacidade limita o Deslocamento a 1,5 m.</div>`;
+  };
   const render = () => {
-    const navegacao = `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px">${secoes.map(s => `<button class="btn btn-sm ${s === secao ? 'btn-primary' : 'btn-secondary'}" data-edicao-secao="${s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div>`;
+    const navegacao = `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px">${secoes.map(s => `<button class="btn btn-sm ${s === secao ? 'btn-primary' : 'btn-secondary'}" data-edicao-secao="${s}">${rotulosSecao[s] || s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div>`;
     if (secao === 'atributos') {
       const barraModo = `<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
         <button class="btn btn-sm ${modoManual ? 'btn-primary' : 'btn-secondary'}" id="btn-edicao-modo-manual">${modoManual ? 'Voltar ao método da criação' : '✏️ Edição manual (sem regras)'}</button>
@@ -134,6 +211,11 @@ export function abrirModalEdicaoFicha(secaoInicial = 'atributos') {
           <div class="info-box warning" style="font-size:0.8rem;margin-bottom:10px">Edição livre: digite o valor final de cada atributo, entre 1 e ${TETO_ATRIBUTO_MANUAL}. O ajuste feito aqui fica marcado como manual na ficha, e o método usado na criação continua registrado.</div>
           <div class="atributos-grid atributos-grid-edicao">${ATRIBUTOS_KEYS.map(caixaManual).join('')}</div>
           ${atributosEstaoEditados() ? '<button class="btn btn-sm btn-secondary mt-1" data-reverter-atributos>Reverter distribuição de atributos</button>' : ''}`;
+      }
+      // Sem redistribuição pendente, as caixas seguem a ficha atual.
+      if (!baseAlterada()) {
+        baseCarregada = baseAtual();
+        propostaAtributos = { ...baseCarregada };
       }
       const cfg = char.configuracao_criacao?.atributos || {};
       const metodo = cfg.metodo || '';
@@ -179,10 +261,11 @@ export function abrirModalEdicaoFicha(secaoInicial = 'atributos') {
       }
       return navegacao + barraModo + `
         <div class="info-box info" style="font-size:0.8rem;margin-bottom:10px">${ajudaMetodo} Ganhos de nível permanecem preservados ao reverter.</div>
-        ${!metodo ? `<div class="form-group"><label class="form-label">Método usado na criação</label><select id="edicao-metodo-atributos" class="form-input"><option value="">-- Selecionar --</option><option value="standard">Conjunto Padrão</option><option value="pointbuy">Compra de Pontos</option><option value="rolagem">Rolagem 4d6</option><option value="manual">Valores Manuais</option></select></div>` : `<div class="form-group"><label class="form-label">Método usado na criação</label><select class="form-input" disabled><option>${escHtml({ standard: 'Conjunto Padrão', pointbuy: 'Compra de Pontos', rolagem: 'Rolagem 4d6', manual: 'Valores Manuais' }[metodo] || metodo)}</option></select></div>`}
+        ${!metodo ? `<div class="form-group"><label class="form-label">Método usado na criação</label><select id="edicao-metodo-atributos" class="form-input"><option value="">-- Selecionar --</option>${Object.entries(rotulosMetodo).map(([valor, rotulo]) => `<option value="${valor}" ${propostaMetodo === valor ? 'selected' : ''}>${rotulo}</option>`).join('')}</select></div>` : `<div class="form-group"><label class="form-label">Método usado na criação</label><select class="form-input" disabled><option>${escHtml(rotulosMetodo[metodo] || metodo)}</option></select></div>`}
         <div class="atributos-grid atributos-grid-edicao">${controles}</div>
         ${atributosEstaoEditados() ? '<button class="btn btn-sm btn-secondary mt-1" data-reverter-atributos>Reverter distribuição de atributos</button>' : ''}`;
     }
+    if (secao === 'regras') return navegacao + abaRegras();
     if (secao === 'pericias') {
       const limite = (char.pericias_proficientes || []).length;
       return navegacao + `<div class="info-box info" style="font-size:0.8rem;margin-bottom:10px">Mantenha ${limite} proficiência(s). Especializações continuam exigindo proficiência.</div><div style="max-height:45vh;overflow:auto">${PERICIAS.map(p => `<label class="form-check" style="justify-content:flex-start;margin:0 0 6px"><input type="checkbox" data-edicao-pericia="${escHtml(p.nome)}" ${(char.pericias_proficientes || []).includes(p.nome) ? 'checked' : ''}> ${rotuloPericia(p.nome)}${(char.pericias_expertise || []).includes(p.nome) ? ' (Especialização)' : ''}</label>`).join('')}</div>${campoEstaEditado('pericias_proficientes') ? '<button class="btn btn-sm btn-secondary mt-1" data-reverter-campo="pericias_proficientes">Reverter perícias</button>' : ''}`;
@@ -248,6 +331,78 @@ export function abrirModalEdicaoFicha(secaoInicial = 'atributos') {
     vincular();
     vincularBotaoSalvar();
   };
+  // Aplica as opções alteradas; vem depois dos atributos, para o PV usar os valores já gravados.
+  const aplicarOpcaoPendente = () => {
+    if (opcaoMudou()) definirIgnorarLimite(char, opcaoAlterada);
+    if (sobrecargaMudou()) char.config = { ...char.config, sobrecarga_afeta_deslocamento: sobrecargaAlterada };
+  };
+  // Se a proposta pelo método da criação difere da base carregada no modal.
+  const baseAlterada = () => ATRIBUTOS_KEYS.some(k => propostaAtributos[k] !== baseCarregada[k]);
+  // Valida a redistribuição pelo método da criação; devolve a gravação, ou null (com toast). Não altera `char`.
+  const prepararRedistribuicao = () => {
+    const metodo = char.configuracao_criacao?.atributos?.metodo || propostaMetodo;
+    if (!metodo) { toast('Informe o método de criação.', 'error'); return null; }
+    const proposta = baseAlterada() ? { ...propostaAtributos } : baseAtual();
+    if (Object.values(proposta).some(v => !Number.isInteger(v))) { toast('Informe todos os atributos.', 'error'); return null; }
+    const config = { ...char.configuracao_criacao?.atributos };
+    if (!config.valoresBase) config.valoresBase = { ...char.atributos_base };
+    if (!config.rolagens && metodo === 'rolagem') config.rolagens = { ...char.atributos_base };
+    config.metodo = metodo;
+    const comConfig = { ...char, configuracao_criacao: { ...char.configuracao_criacao, atributos: config } };
+    const resultado = validarAtributosEditados(comConfig, proposta, { STANDARD_ARRAY, POINT_BUY_CUSTOS, POINT_BUY_TOTAL });
+    if (!resultado.ok) { toast(resultado.erro, 'error'); return null; }
+    const atributosPropostos = Object.fromEntries(ATRIBUTOS_KEYS.map(k => {
+      const bonus = char.bonus_antecedente?.[k] || 0;
+      const ganhoSistema = (char.atributos?.[k] || 0) - (char.atributos_base?.[k] || 0) - bonus;
+      return [k, proposta[k] + bonus + ganhoSistema];
+    }));
+    // Só recusa o atributo que ultrapassa 20 por causa desta edição; valor atual acima de 20 (Manual, capstone) pode ser mantido.
+    if (atributosAcimaDoTeto(char.atributos, atributosPropostos).length) { toast('Nenhum atributo pode ultrapassar 20.', 'error'); return null; }
+    return () => {
+      char.configuracao_criacao = { ...char.configuracao_criacao, atributos: config };
+      consolidarEdicoesAtributos(char);
+      const mudouBase = ATRIBUTOS_KEYS.some(k => char.atributos_base?.[k] !== proposta[k]);
+      const mudouTotal = ATRIBUTOS_KEYS.some(k => char.atributos?.[k] !== atributosPropostos[k]);
+      if (mudouBase || mudouTotal) {
+        ajustarPvDaRedistribuicao(char, () => {
+          aplicarEdicao(char, 'atributos_base', proposta);
+          aplicarEdicao(char, 'atributos', atributosPropostos);
+          consolidarEdicoesAtributos(char);
+        });
+      }
+    };
+  };
+  // Valida os dados próprios da aba aberta; devolve a gravação deles, ou null (com toast).
+  const prepararSecao = () => {
+    if (secao === 'pericias') {
+      const proposta = [...document.querySelectorAll('[data-edicao-pericia]:checked')].map(el => el.dataset.edicaoPericia);
+      const resultado = validarListaUnica(proposta, new Set(PERICIAS.map(p => p.nome)), (char.pericias_proficientes || []).length, 'Perícias');
+      if (!resultado.ok) { toast(resultado.erro, 'error'); return null; }
+      if ((char.pericias_expertise || []).some(p => !proposta.includes(p))) { toast('Não remova uma perícia com Especialização.', 'error'); return null; }
+      return () => aplicarEdicao(char, 'pericias_proficientes', proposta);
+    }
+    if (secao === 'idiomas') return () => aplicarEdicao(char, 'idiomas', [...new Set(propostaIdiomas)]);
+    if (secao === 'detalhes') return () => {
+      const nome = document.querySelector('[data-edicao-identidade="nome"]')?.value?.trim();
+      aplicarEdicao(char, 'nome', nome || char.nome);
+      aplicarEdicao(char, 'alinhamento', document.querySelector('[data-edicao-identidade="alinhamento"]')?.value || '');
+      aplicarEdicao(char, 'imagem', imagemPendente);
+      document.querySelectorAll('[data-edicao-detalhe]').forEach(el => aplicarEdicao(char, el.dataset.edicaoDetalhe, el.value));
+    };
+    return () => {};
+  };
+  // Valida a redistribuição pendente e a aba aberta antes de gravar; null quando alguma falha.
+  const prepararGravacao = () => {
+    let redistribuir = () => {};
+    // A aba Atributos sempre exige o método, salvo quando só uma regra da casa mudou; as outras, só com pendência.
+    const pendente = baseAlterada() || !!propostaMetodo;
+    if (!modoManual && (pendente || (secao === 'atributos' && !opcaoMudou() && !sobrecargaMudou()))) {
+      redistribuir = prepararRedistribuicao();
+      if (!redistribuir) return null;
+    }
+    const gravarSecao = prepararSecao();
+    return gravarSecao && (() => { redistribuir(); gravarSecao(); });
+  };
   // O botão Salvar mora no RODAPÉ do modal, fora de #edicao-ficha-corpo, e
   // por isso NUNCA é recriado pelos re-renders do corpo (troca de aba, cada
   // `change` de campo no modo manual etc.). vincular() é chamada de novo a
@@ -258,68 +413,35 @@ export function abrirModalEdicaoFicha(secaoInicial = 'atributos') {
   // abrirModal criar o botão -- e não dentro de vincular().
   const vincularBotaoSalvar = () => {
     document.getElementById('btn-salvar-edicao-ficha')?.addEventListener('click', () => {
-      if (secao === 'atributos' && modoManual) {
-        const resultado = validarAtributosManuais(propostaManual);
+      // A edição manual pendente vale de qualquer aba; as duas validações vêm antes de gravar.
+      if (modoManual) {
+        const resultado = validarAtributosManuais(manualVigente());
         if (!resultado.ok) { toast(resultado.erro, 'error'); return; }
-        const antes = { ...char.atributos };
-        const modConAntes = calcMod(antes.constituicao ?? 10);
-        const modJogoAntes = modConEmJogo(char);
-        const deltas = Object.fromEntries(ATRIBUTOS_KEYS.map(k => [k, propostaManual[k] - (antes[k] ?? 0)]));
-        if (ATRIBUTOS_KEYS.some(k => deltas[k] !== 0)) {
-          consolidarEdicoesAtributos(char);
-          aplicarEdicao(char, 'atributos', { ...propostaManual });
-          registrarAjusteManualAtributos(char, deltas);
-          consolidarEdicoesAtributos(char);
-          // A cascata da ficha é calculada no render; só o PV é persistido, e
-          // por isso é o único que precisa ser movido à mão aqui.
-          aplicarPvRetroativoPorCon(char, modConAntes, calcMod(char.atributos?.constituicao ?? 10), { antes: modJogoAntes, depois: modConEmJogo(char) });
-        }
-      } else if (secao === 'atributos') {
-        const metodo = char.configuracao_criacao?.atributos?.metodo || document.getElementById('edicao-metodo-atributos')?.value;
-        if (!metodo) { toast('Informe o método de criação.', 'error'); return; }
-        const proposta = { ...propostaAtributos };
-        if (Object.values(proposta).some(v => !Number.isInteger(v))) { toast('Informe todos os atributos.', 'error'); return; }
-        if (!char.configuracao_criacao) char.configuracao_criacao = {};
-        if (!char.configuracao_criacao.atributos) char.configuracao_criacao.atributos = {};
-        if (!char.configuracao_criacao.atributos.valoresBase) char.configuracao_criacao.atributos.valoresBase = { ...char.atributos_base };
-        if (!char.configuracao_criacao.atributos.rolagens && metodo === 'rolagem') char.configuracao_criacao.atributos.rolagens = { ...char.atributos_base };
-        char.configuracao_criacao.atributos.metodo = metodo;
-        const resultado = validarAtributosEditados(char, proposta, { STANDARD_ARRAY, POINT_BUY_CUSTOS, POINT_BUY_TOTAL });
-        if (!resultado.ok) { toast(resultado.erro, 'error'); return; }
-        const atributosPropostos = Object.fromEntries(ATRIBUTOS_KEYS.map(k => {
-          const bonus = char.bonus_antecedente?.[k] || 0;
-          const ganhoSistema = (char.atributos?.[k] || 0) - (char.atributos_base?.[k] || 0) - bonus;
-          return [k, proposta[k] + bonus + ganhoSistema];
-        }));
-        // Só recusa o atributo que ultrapassa 20 por causa desta edição; valor atual acima de 20 (Manual, capstone) pode ser mantido.
-        if (atributosAcimaDoTeto(char.atributos, atributosPropostos).length) { toast('Nenhum atributo pode ultrapassar 20.', 'error'); return; }
-        consolidarEdicoesAtributos(char);
-        const mudouBase = ATRIBUTOS_KEYS.some(k => char.atributos_base?.[k] !== proposta[k]);
-        const mudouTotal = ATRIBUTOS_KEYS.some(k => char.atributos?.[k] !== atributosPropostos[k]);
-        if (mudouBase || mudouTotal) {
-          aplicarEdicao(char, 'atributos_base', proposta);
-          aplicarEdicao(char, 'atributos', atributosPropostos);
-          consolidarEdicoesAtributos(char);
-        }
-      } else if (secao === 'pericias') {
-        const proposta = [...document.querySelectorAll('[data-edicao-pericia]:checked')].map(el => el.dataset.edicaoPericia);
-        const resultado = validarListaUnica(proposta, new Set(PERICIAS.map(p => p.nome)), (char.pericias_proficientes || []).length, 'Perícias');
-        if (!resultado.ok) { toast(resultado.erro, 'error'); return; }
-        if ((char.pericias_expertise || []).some(p => !proposta.includes(p))) { toast('Não remova uma perícia com Especialização.', 'error'); return; }
-        aplicarEdicao(char, 'pericias_proficientes', proposta);
-      } else if (secao === 'idiomas') {
-        aplicarEdicao(char, 'idiomas', [...new Set(propostaIdiomas)]);
-      } else if (secao === 'detalhes') {
-        const nome = document.querySelector('[data-edicao-identidade="nome"]')?.value?.trim();
-        aplicarEdicao(char, 'nome', nome || char.nome);
-        aplicarEdicao(char, 'alinhamento', document.querySelector('[data-edicao-identidade="alinhamento"]')?.value || '');
-        aplicarEdicao(char, 'imagem', imagemPendente);
-        document.querySelectorAll('[data-edicao-detalhe]').forEach(el => aplicarEdicao(char, el.dataset.edicaoDetalhe, el.value));
-      } else {
-        window.fecharModal();
-        return;
       }
+      const gravar = prepararGravacao();
+      if (!gravar) return;
+      if (modoManual) aplicarAtributosManuais(char, manualVigente());
+      gravar();
+      aplicarOpcaoPendente();
       salvar(); window.fecharModal(); window.definirTituloHeader?.(char.nome); renderFichaCompleta(); toast('Alterações salvas.', 'success');
+    });
+  };
+  // Liga o campo e o aviso de uma caixa manual.
+  const vincularCaixaManual = caixa => {
+    const input = caixa.querySelector('[data-edicao-manual-atributo]');
+    // `input` cobre o valor redigitado igual ao exibido, que não dispara `change`.
+    input?.addEventListener('input', () => registrarManual(input.dataset.edicaoManualAtributo, parseInt(input.value, 10)));
+    input?.addEventListener('change', () => {
+      const key = input.dataset.edicaoManualAtributo;
+      const valor = parseInt(input.value, 10);
+      if (valor > TETO_ATRIBUTO_MANUAL) toast(`O máximo é ${TETO_ATRIBUTO_MANUAL}.`, 'error');
+      registrarManual(key, valor);
+      atualizarCaixaManual(caixa, key);
+    });
+    caixa.querySelector('[data-edicao-abrir-regras]')?.addEventListener('click', () => {
+      secao = 'regras';
+      const corpo = document.getElementById('edicao-ficha-corpo');
+      if (corpo) { corpo.innerHTML = render(); vincular(); }
     });
   };
   const vincular = () => {
@@ -332,19 +454,23 @@ export function abrirModalEdicaoFicha(secaoInicial = 'atributos') {
       modoManual = !modoManual;
       // Entrar no modo livre parte sempre dos totais atuais da ficha, para que
       // um ajuste abandonado no meio não vaze para a próxima abertura.
-      if (modoManual) propostaManual = Object.fromEntries(ATRIBUTOS_KEYS.map(key => [key, char.atributos?.[key] ?? 10]));
+      if (modoManual) propostaManual = {};
       const corpo = document.getElementById('edicao-ficha-corpo');
       if (corpo) { corpo.innerHTML = render(); vincular(); }
     });
-    document.querySelectorAll('[data-edicao-manual-atributo]').forEach(input => input.addEventListener('change', () => {
-      const key = input.dataset.edicaoManualAtributo;
-      const valor = parseInt(input.value, 10);
-      propostaManual[key] = Number.isInteger(valor)
-        ? Math.max(1, Math.min(TETO_ATRIBUTO_MANUAL, valor))
-        : (char.atributos?.[key] ?? 10);
+    document.querySelectorAll('#edicao-ficha-corpo .atributo-box').forEach(vincularCaixaManual);
+    document.getElementById('edicao-ignora-limite')?.addEventListener('change', event => {
+      opcaoAlterada = event.target.checked === ignoraLimiteAtributo(char) ? null : event.target.checked;
       const corpo = document.getElementById('edicao-ficha-corpo');
-      if (corpo) { corpo.innerHTML = render(); vincular(); }
-    }));
+      if (corpo) {
+        corpo.innerHTML = render(); vincular();
+        document.getElementById('edicao-ignora-limite')?.focus();
+      }
+    });
+    document.getElementById('edicao-sobrecarga')?.addEventListener('change', event => {
+      sobrecargaAlterada = event.target.checked === sobrecargaSalva() ? null : event.target.checked;
+    });
+    document.getElementById('edicao-metodo-atributos')?.addEventListener('change', event => { propostaMetodo = event.target.value; });
     document.querySelectorAll('[data-edicao-atributo]').forEach(input => input.addEventListener('change', () => {
       const metodo = char.configuracao_criacao?.atributos?.metodo || '';
       if (metodo === 'standard' || metodo === 'rolagem' || metodo === 'manual') {
@@ -402,39 +528,47 @@ export function abrirModalEdicaoFicha(secaoInicial = 'atributos') {
       if (remover) remover.style.display = 'none';
     });
     document.querySelector('[data-reverter-atributos]')?.addEventListener('click', () => {
-      // Este handler é COMPARTILHADO com a redistribuição do método com
-      // regras (selects data-edicao-atributo, ramo `else if (secao ===
-      // 'atributos')` do salvamento): reverterEdicao desfaz as duas coisas
-      // na mesma tacada. A redistribuição nunca move PV ao salvar, então
-      // aplicar o inverso sem essa guarda inventaria PV numa reversão que
-      // nunca o concedeu -- exatamente o bug de moeda fantasma que esta
-      // tarefa existe para evitar. Por isso o inverso usa só a fatia MANUAL
-      // do movimento de Constituição, lida ANTES de consolidar/reverter
-      // apagarem a entrada onde ela mora.
-      const conAtual = char.atributos?.constituicao ?? 10;
+      // Este handler é COMPARTILHADO com a redistribuição do método com regras. Sem CON acima
+      // de 30, só a fatia MANUAL move PV; ela é lida antes de a reversão apagar a entrada.
       const deltaManualCon = deltaManualAtributos(char).constituicao || 0;
-      const modJogoAntesReversao = modConEmJogo(char);
-      consolidarEdicoesAtributos(char);
-      const mudouBase = reverterEdicao(char, 'atributos_base');
-      const mudouTotal = reverterEdicao(char, 'atributos');
-      if (mudouBase || mudouTotal) {
-        if (deltaManualCon !== 0) {
-          // Sentido inverso do salvamento manual: desfazer a edição desfaz
-          // também o PV que ela concedeu.
-          aplicarPvRetroativoPorCon(char, calcMod(conAtual), calcMod(conAtual - deltaManualCon), { antes: modJogoAntesReversao, depois: modConEmJogo(char) });
-        }
+      const mudou = ajustarPvDaRedistribuicao(char, () => {
+        consolidarEdicoesAtributos(char);
+        const mudouBase = reverterEdicao(char, 'atributos_base');
+        const mudouTotal = reverterEdicao(char, 'atributos');
+        return mudouBase || mudouTotal;
+      }, deltaManualCon);
+      if (mudou) {
+        aplicarOpcaoPendente();
         salvar(); window.fecharModal(); renderFichaCompleta(); toast('Distribuição de atributos restaurada.', 'success');
       }
     });
     document.querySelectorAll('[data-reverter-campo]').forEach(btn => btn.addEventListener('click', () => {
-      if (reverterEdicao(char, btn.dataset.reverterCampo)) { salvar(); window.fecharModal(); renderFichaCompleta(); toast('Campo restaurado.', 'success'); }
+      if (reverterEdicao(char, btn.dataset.reverterCampo)) { aplicarOpcaoPendente(); salvar(); window.fecharModal(); renderFichaCompleta(); toast('Campo restaurado.', 'success'); }
     }));
   };
   abrir();
 }
 
+/** Popup do aviso de limite de um atributo, com atalho para a aba Regras da casa. */
+function abrirPopupLimite(key) {
+  const { acima } = dadosDoAtributo(key);
+  if (!acima) return;
+  const nome = ATRIBUTOS_NOMES[key];
+  abrirModal('Limite de atributo',
+    `<p>No livro, 30 é o valor mais alto de um atributo. ${nome} está em ${acima.real}, mas a ficha usa ${acima.emJogo}. Nenhum valor é apagado da ficha. Para usar o ${acima.real}, marque Ignorar limite padrão dos atributos (30) em Regras da casa.</p>`,
+    '<button class="btn btn-secondary" onclick="fecharModal()">Fechar</button><button class="btn btn-primary" id="btn-abrir-regras-casa">Abrir Regras da casa</button>');
+  document.getElementById('btn-abrir-regras-casa')?.addEventListener('click', () => {
+    window.fecharModal();
+    abrirModalEdicaoFicha('regras');
+  });
+}
+
 export function setupEventosEdicao() {
   document.getElementById('btn-editar-ficha')?.addEventListener('click', () => abrirModalEdicaoFicha());
+  // Atalho do Inventário.
+  document.getElementById('btn-regra-sobrecarga')?.addEventListener('click', () => abrirModalEdicaoFicha('regras'));
+  document.querySelectorAll('[data-limite-atributo]').forEach(btn =>
+    btn.addEventListener('click', () => abrirPopupLimite(btn.dataset.limiteAtributo)));
 
   // Botao discreto do selo "pre-requisito dispensado" (cabecalho da ficha,
   // fora do modal de edicao -- por isso tem listener proprio: o listener de

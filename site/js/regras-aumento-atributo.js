@@ -9,8 +9,7 @@
 // ============================================================
 import { aplicarDeltaSistema } from './ficha-edicoes.js';
 import { CHAVES_ATRIBUTO } from './regras-atributos.js';
-import { aplicarPvRetroativoPorCon, modConEmJogo } from './levelup.js';
-import { calcMod } from './utils.js';
+import { aplicarPvRetroativoPorCon, modConBase, modConEmJogo } from './levelup.js';
 
 /** Aumento permanente pendente do item (`dados.aumento_permanente`); null sem aumento, já aplicado ou com o item destruído. */
 export function aumentoPermanenteDoItem(item) {
@@ -48,7 +47,7 @@ export function aplicarAumentoPermanente(personagem, item, { atributo, reduzir }
   const ganho = Math.min(valorAumento, maximo - valorBase(personagem, alvo));
   if (ganho <= 0) return { ok: false, erro: `O atributo já está no máximo (${maximo}).` };
 
-  const modConAntes = calcMod(valorBase(personagem, 'constituicao'));
+  const modConAntes = modConBase(personagem);
   const modJogoAntes = modConEmJogo(personagem);
   const aplicadoAumento = aplicarDeltaSistema(personagem, `atributos.${alvo}`, ganho);
   const resultado = { ok: true, aumento: { atributo: alvo, aplicado: aplicadoAumento } };
@@ -62,7 +61,7 @@ export function aplicarAumentoPermanente(personagem, item, { atributo, reduzir }
   // Mudança no modificador da Constituição-base vale +/-1 PV por nível (mesma regra da edição manual).
   // O PV atual só muda quando o modificador de Constituição em jogo muda (Amuleto da Saúde absorve o aumento).
   if (personagem.pv_max > 0) {
-    aplicarPvRetroativoPorCon(personagem, modConAntes, calcMod(valorBase(personagem, 'constituicao')),
+    aplicarPvRetroativoPorCon(personagem, modConAntes, modConBase(personagem),
       { antes: modJogoAntes, depois: modConEmJogo(personagem) });
   }
   item.aumento_aplicado = true;

@@ -13,13 +13,42 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.6.9';
+export const VERSAO_ATUAL = '3.7.0';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.7.0',
+    data: '2026-12-31',
+    rotulo: 'Regras da casa',
+    resumo: 'Atributos podem passar de 30, e as regras opcionais da mesa ganharam um lugar próprio em Editar ficha.',
+    melhorias: [
+      {
+        grupo: '🏠 Regras da casa',
+        itens: [
+          'Aba nova em Editar ficha. "Ignorar limite padrão dos atributos (30)" libera atributos até 999. '
+            + 'Ela vem desmarcada.',
+          'Com a opção desmarcada, a ficha calcula com 30, avisa no atributo e guarda o valor real. '
+            + 'Marcar ou desmarcar recalcula os Pontos de Vida.',
+          'A opção de sobrecarga saiu do Inventário e foi para esta aba. No Inventário ficou um atalho '
+            + 'que mostra se ela está ligada.',
+          'O histórico da mesa registra quando um jogador muda uma dessas opções.',
+        ],
+      },
+    ],
+    correcoes: [
+      {
+        grupo: '🔧 Ficha',
+        itens: [
+          'Mudanças de atributos feitas em Editar ficha não se perdem mais ao trocar de aba antes de salvar.',
+          'PV máximo temporário menor que o normal aparece como "Ajuste: -46", e não mais "Bônus: +-46".',
+        ],
+      },
+    ],
+  },
   {
     versao: '3.6.9',
     data: '2026-12-31',

@@ -85,24 +85,21 @@ test('ficha: a composição do modo manual declara o ganho de nível e soma o to
   expect(soma, `os termos de "${composicao}" deveriam somar o total exibido (17)`).toBe(17);
 });
 
-test('ficha: o modo manual grampeia (não recusa) o valor digitado acima de 30', async ({ context }) => {
+test('ficha: o modo manual grampeia (não recusa) o valor digitado acima de 999', async ({ context }) => {
   const { page } = await abrirEdicaoManual(context, 'regras-edicao-manual-2');
 
-  // O `max` do input impede a digitação em navegador; o `change` do módulo
-  // GRAMPEIA o valor em 30 -- não há recusa nem toast, o campo é corrigido
-  // silenciosamente. A força da semente é 12, então o grampeio em 30 tem de
-  // se refletir também no delta manual gravado (+18), prova de que o 30
-  // salvo veio desse grampeio e não de outro caminho.
-  await page.fill('[data-edicao-manual-atributo="forca"]', '35');
+  // O `change` corta o valor em 999. Força 12 na semente: o delta manual gravado (+987)
+  // prova que o 999 salvo veio desse corte.
+  await page.fill('[data-edicao-manual-atributo="forca"]', '1200');
   await page.locator('[data-edicao-manual-atributo="forca"]').dispatchEvent('change');
   await assentar(page).catch(() => {});
   await page.click('#btn-salvar-edicao-ficha');
   await page.waitForTimeout(400);
 
   const salvo = await personagemSalvo(page);
-  expect(salvo?.atributos?.forca, 'o teto de 30 (issue #85) tem de segurar mesmo no modo sem regras').toBe(30);
+  expect(salvo?.atributos?.forca, 'o teto de 999 vale no modo sem regras').toBe(999);
   expect(salvo?.edicoes?.campos?.atributos?.manual?.forca,
-    'o delta manual gravado deveria refletir o valor grampeado (12 -> 30), não os 35 digitados').toBe(18);
+    'o delta manual deveria refletir o valor cortado (12 -> 999)').toBe(987);
 });
 
 // Issue #85: um Bárbaro de nível 20 com Campeão Primitivo (Força/

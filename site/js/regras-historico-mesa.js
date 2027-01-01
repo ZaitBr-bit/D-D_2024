@@ -157,6 +157,8 @@ function retratar(bruta) {
   porClasses(r, ficha);
   por(r, 'XP', texto(numero(ficha.xp)), '0');
   for (const [chave, rotulo] of Object.entries(ATRIBUTOS)) por(r, rotulo, texto(numero(objeto(ficha.atributos)[chave])), '0');
+  por(r, 'Ignorar limite padrão dos atributos (30)', objeto(ficha.config).ignora_limite_atributo === true ? 'sim' : 'não', 'não');
+  por(r, 'Sobrecarga de peso reduz o Deslocamento', objeto(ficha.config).sobrecarga_afeta_deslocamento === true ? 'sim' : 'não', 'não');
   por(r, 'PV', texto(numero(ficha.pv_atual)), '0');
   por(r, 'PV máximo', texto(numero(ficha.pv_max_override || ficha.pv_max)), '0');
   por(r, 'PV temporário', texto(numero(ficha.pv_temporario)), '0');

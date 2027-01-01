@@ -12,6 +12,7 @@ import { conjuraPorAlgumaClasse } from '../regras-multiclasse-conjuracao.js';
 import { ordemDosBlocos, perfilDaFicha } from '../regras-ordem-ficha.js';
 import { possuiAlgumaMagia } from '../regras-origens-magia.js';
 import { atributoEfetivo } from '../regras-atributos.js';
+import { modConBase } from '../levelup.js';
 import { caNaForma, SUBCLASSE_LUA } from '../regras-forma-selvagem.js';
 import { subclasseDe } from '../regras-multiclasse.js';
 import { resolverPassivosTalentos } from '../talentos-effects.js';
@@ -167,8 +168,7 @@ export function renderFichaCompleta() {
   // nao muda agora -- o que muda e o que acontece ao equipar um Escudo.
   const caEmpatadas = caCandidatas.length >= 2
     && caCandidatas.every(c => c.valor === caCandidatas[0].valor);
-  // atributo-base: este modCon só alimenta o recálculo de PV de ficha corrompida (pv_max <= 0) com o valor-base; nesse ramo o marcador do bônus de item é zerado e sincronizarBonusPvNiveis reaplica o bônus no render seguinte
-  const modCon = calcMod(char.atributos.constituicao);
+  const modCon = modConBase(char);
   const ataquesPorAcao = getAtaquesPorAcao();
   const estadoGuardiao = getEstadoRecursosGuardiao();
   // O card Magias aparece por qualquer um destes caminhos; os recursos das
@@ -210,6 +210,8 @@ export function renderFichaCompleta() {
     // O PV recalculado não inclui o bônus de item; zera o marcador para a
     // próxima sincronização aplicá-lo de novo.
     char.bonus_pv_itens_con_aplicado = 0;
+    if (char.bonus_pv_itens_con_limitado !== undefined) char.bonus_pv_itens_con_limitado = 0;
+    delete char.pv_con_nao_contado;
     salvar();
   }
 

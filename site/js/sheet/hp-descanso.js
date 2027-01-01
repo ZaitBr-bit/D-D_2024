@@ -16,6 +16,7 @@ import { elixiresDoDescanso } from '../regras-subclasses-artifice.js';
 import { gastarDadosVida, nivelNa, reservasDadosVida, restaurarTodosDadosVida, subclasseDe, temClasse } from '../regras-multiclasse.js';
 import { trocasDoDescansoLongo, avisoTrocaTruqueForaDoLivro } from '../regras-preparo-magias.js';
 import { sincronizarBonusPvNivel } from '../levelup.js';
+import { definirPvMaxTemporario, limparPvMaxTemporario, removerBonusPvMax } from '../regras-pv-temporario.js';
 // SUBCLASSES_CONJURADORAS: a MESMA constante que trocasDoDescansoLongo usa
 // por dentro (regras-preparo-magias.js) para saber se uma subclasse
 // conjura pela característica dela (Cavaleiro Místico/Trapaceiro Arcano) --
@@ -111,14 +112,7 @@ export const sincronizarBonusPvVigoroso = sincronizarBonusPvNiveis;
 export function quebrarConcentracaoAtiva() {
   const concAtiva = getConcentracaoAtiva();
   if (!concAtiva) return null;
-  const efsPVMax = (char.efeitos_magicos || []).filter(e => e.concentracao && e.tipo === 'bonus_pv_max');
-  for (const ef of efsPVMax) {
-    if (char.pv_max_override) {
-      char.pv_max_override -= ef.valor || 0;
-      if (char.pv_max_override <= char.pv_max) delete char.pv_max_override;
-      char.pv_atual = Math.min(char.pv_atual, char.pv_max_override || char.pv_max);
-    }
-  }
+  removerBonusPvMax(char, (char.efeitos_magicos || []).filter(e => e.concentracao));
   char.efeitos_magicos = (char.efeitos_magicos || []).filter(e => !e.concentracao);
   return concAtiva;
 }
@@ -428,7 +422,7 @@ export function setupEventosHP() {
     );
     setupNumberPicker('input-pv-max');
     document.getElementById('btn-resetar-pv-max')?.addEventListener('click', () => {
-      delete char.pv_max_override;
+      limparPvMaxTemporario(char);
       char.pv_atual = Math.min(char.pv_atual, char.pv_max);
       salvar();
       window.fecharModal();
@@ -436,11 +430,7 @@ export function setupEventosHP() {
     });
     document.getElementById('btn-aplicar-pv-max')?.addEventListener('click', () => {
       const novoMax = parseInt(document.getElementById('input-pv-max-val')?.value) || char.pv_max;
-      if (novoMax !== char.pv_max) {
-        char.pv_max_override = novoMax;
-      } else {
-        delete char.pv_max_override;
-      }
+      definirPvMaxTemporario(char, novoMax);
       salvar();
       window.fecharModal();
       renderFichaCompleta();
@@ -585,17 +575,7 @@ export function setupEventosDescanso() {
     el.addEventListener('click', () => {
       const nome = el.dataset.removerEfeito;
       // Reverter bonus de PV maximo de efeitos compostos (ex: Banquete de Herois)
-      const efsPVMax = (char.efeitos_magicos || []).filter(e => {
-        const base = e.nome.replace(/ \(.*\)$/, '');
-        return base === nome && e.tipo === 'bonus_pv_max';
-      });
-      for (const ef of efsPVMax) {
-        if (char.pv_max_override) {
-          char.pv_max_override -= ef.valor || 0;
-          if (char.pv_max_override <= char.pv_max) delete char.pv_max_override;
-          char.pv_atual = Math.min(char.pv_atual, char.pv_max_override || char.pv_max);
-        }
-      }
+      removerBonusPvMax(char, (char.efeitos_magicos || []).filter(e => e.nome.replace(/ \(.*\)$/, '') === nome));
       // Remover todos os efeitos com mesmo nome base (filhos compostos)
       char.efeitos_magicos = (char.efeitos_magicos || []).filter(e => {
         const base = e.nome.replace(/ \(.*\)$/, '');
@@ -977,13 +957,7 @@ export function setupEventosDescanso() {
 
   document.getElementById('btn-descanso-longo')?.addEventListener('click', () => {
     // Reverter bonus de PV maximo de efeitos magicos antes de limpar
-    const efsPVMax = (char.efeitos_magicos || []).filter(e => e.tipo === 'bonus_pv_max');
-    for (const ef of efsPVMax) {
-      if (char.pv_max_override) {
-        char.pv_max_override -= ef.valor || 0;
-        if (char.pv_max_override <= char.pv_max) delete char.pv_max_override;
-      }
-    }
+    removerBonusPvMax(char, char.efeitos_magicos);
     const pvMax = char.pv_max_override || char.pv_max;
     char.pv_atual = pvMax;
     char.pv_temporario = 0;

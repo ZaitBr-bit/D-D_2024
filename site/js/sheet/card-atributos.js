@@ -3,7 +3,7 @@
 // atributo e a salvaguarda; imunidades e selo de espécie no alto.
 // ============================================================
 import { ATRIBUTOS_KEYS, ATRIBUTOS_NOMES, CLASSES_INFO } from '../dados-classes.js';
-import { atributoDefinidoPorItem, atributoEfetivo, textosAtributoPorItem } from '../regras-atributos.js';
+import { atributoAcimaDoLimite, atributoDefinidoPorItem, atributoEfetivo, textosAtributoPorItem } from '../regras-atributos.js';
 import { bonusCancao, cancaoAtiva } from '../regras-lamina-cantante.js';
 import { classesDe } from '../regras-multiclasse.js';
 import { salvaguardaEmForma } from '../regras-numeros-forma.js';
@@ -105,7 +105,7 @@ function linhaSalvaguarda(key, nome, forma) {
     </div>`;
 }
 
-/** Valor, item que o define e selo "Fera" de um atributo, na forma ou fora dela. */
+/** Valor, item que o define, selo "Fera" e limite de um atributo, na forma ou fora dela. */
 export function dadosDoAtributo(key, forma = formaEmJogo()) {
   const p = forma?.p ?? char;
   const val = atributoEfetivo(p, key);
@@ -115,14 +115,23 @@ export function dadosDoAtributo(key, forma = formaEmJogo()) {
   const selo = substituido && !porItem
     ? seloFera(`${ATRIBUTOS_NOMES[key]} de ${forma.criatura.nome}: ${val}. A sua é ${atributoEfetivo(char, key)}.`)
     : '';
-  return { p, val, porItem, substituido, selo };
+  // O valor da Fera não é o da ficha: sem aviso de limite.
+  const acima = substituido ? null : atributoAcimaDoLimite(p, key);
+  return { p, val, porItem, substituido, selo, acima };
+}
+
+/** Aviso (botão que explica o limite) ou marca "acima de 30" da caixa; '' até 30. */
+function marcaLimite(key, acima) {
+  if (!acima) return '';
+  if (!acima.limitado) return '<div class="atributo-acima">acima de 30</div>';
+  return `<button type="button" class="atributo-limite no-print" data-limite-atributo="${key}">⚠ ${acima.real}, limitado a ${acima.emJogo}</button>`;
 }
 
 /** Caixa de um atributo: nome, modificador, valor, marcas e salvaguarda. */
 function caixaAtributo(key, forma) {
   const nome = ATRIBUTOS_NOMES[key];
   // Marca o valor-base quando um item sintonizado define o atributo.
-  const { p, val, porItem, substituido, selo } = dadosDoAtributo(key, forma);
+  const { p, val, porItem, substituido, selo, acima } = dadosDoAtributo(key, forma);
   const textosItem = porItem ? textosAtributoPorItem(porItem) : null;
   const marcaItem = porItem
     ? `<div class="atributo-por-item" data-atributo-item="${key}" title="${escHtml(textosItem.titulo)}" style="font-size:0.6rem;color:var(--text-muted)">${escHtml(textosItem.rotulo)}</div>`
@@ -138,6 +147,7 @@ function caixaAtributo(key, forma) {
       <div class="atributo-valor">${val}${selo ? ` ${selo}` : ''}</div>
       ${marcaItem}
       ${substituido ? '' : marcaAjusteManual(key)}
+      ${marcaLimite(key, acima)}
       ${isConjuracao ? '<div style="font-size:0.6rem;font-weight:700;color:var(--accent);margin-top:2px">🔮 Conjuração</div>' : ''}
       ${linhaSalvaguarda(key, nome, forma)}
     </div>`;

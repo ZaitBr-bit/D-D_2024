@@ -121,10 +121,7 @@ export function renderSecaoInventario() {
           Peso: <strong>${fmtPeso(_carga.pesoAtual)}</strong> / ${fmtPeso(_carga.capacidade)} kg
           ${_mostrarSobrecarga ? '<span style="font-weight:700;margin-left:4px">&#9888; Sobrecarregado</span>' : ''}
         </span>
-        <label class="no-print" style="display:flex;align-items:center;gap:4px;font-size:0.72rem;color:var(--text-muted);cursor:pointer" title="Se ligado, sobrecarga reduz o Deslocamento para 1,5 m">
-          <input type="checkbox" id="cfg-sobrecarga" ${char?.config?.sobrecarga_afeta_deslocamento ? 'checked' : ''}>
-          Sobrecarga afeta deslocamento
-        </label>
+        <button type="button" class="inv-regra-sobrecarga no-print" id="btn-regra-sobrecarga" title="Abrir Regras da casa">Sobrecarga: ${char?.config?.sobrecarga_afeta_deslocamento ? 'ligada' : 'desligada'}</button>
         <span id="sheet-sintonizados-valor">${htmlContadorSintonizados()}</span>
       </div>
       ${estadoFormaSelvagem(char) && equipamentoDaForma(char) === 'fundido'
@@ -742,17 +739,6 @@ function abrirFormularioContadorManual(item) {
 }
 
 export function setupEventosInventarioSheet() {
-  // Toggle de sobrecarga (fora do container da lista)
-  const cfgSobrecarga = document.getElementById('cfg-sobrecarga');
-  if (cfgSobrecarga) {
-    cfgSobrecarga.addEventListener('change', () => {
-      if (!char.config) char.config = {};
-      char.config.sobrecarga_afeta_deslocamento = cfgSobrecarga.checked;
-      salvar();
-      renderFichaCompleta();
-    });
-  }
-
   const invContainer = document.getElementById('sheet-inventario');
   if (!invContainer) return;
 

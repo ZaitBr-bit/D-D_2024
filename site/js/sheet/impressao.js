@@ -614,7 +614,10 @@ export async function gerarHtmlImpressao({ paraLeitura = false } = {}) {
       <div class="print-attr-grid">
         ${ATRIBUTOS_KEYS.map(key => {
           const nome = ATRIBUTOS_NOMES[key];
-          const { val, selo } = dadosDoAtributo(key, forma);
+          const { val, selo, acima } = dadosDoAtributo(key, forma);
+          // O limite aparece só na folha para leitura; papel e PDF mostram o valor em jogo.
+          const limite = paraLeitura && acima
+            ? `<div class="print-attr-limite" style="font-size:0.65rem">${acima.limitado ? `⚠ ${acima.real}, limitado a ${acima.emJogo}` : 'acima de 30'}</div>` : '';
           const mod = calcMod(val);
           const marca = selo
             ? marcaFera(`${nome} de ${forma.criatura.nome}: ${val}. A sua é ${atributoEfetivo(char, key)}.`) : '';
@@ -623,6 +626,7 @@ export async function gerarHtmlImpressao({ paraLeitura = false } = {}) {
               <div class="print-attr-name">${nome}</div>
               <div class="print-attr-mod">${fmtMod(mod)}</div>
               <div class="print-attr-val">${val}${marca}</div>
+              ${limite}
             </div>`;
         }).join('')}
       </div>

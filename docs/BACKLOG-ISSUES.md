@@ -1,6 +1,6 @@
 # Backlog de Issues — ZaitBr-bit/D-D_2024
 
-> Revalidado em 2026-12-30, a partir da API do GitHub (issues abertas, sem PRs).
+> Revalidado em 2026-12-31, a partir da API do GitHub (issues abertas, sem PRs).
 > Ordenado por **tipo** (Bug / Melhoria) e depois por **complexidade**. Ticket
 > aqui é a issue do GitHub — ver [`TRIAGEM-ISSUES.md`](TRIAGEM-ISSUES.md) para
 > o procedimento de investigar e corrigir.
@@ -182,8 +182,13 @@
 > na API, lista batendo uma a uma). Não há bug aberto. Última versão publicada:
 > 3.6.8. Ordem sugerida: **#164**; a **#168** é decisão do dono (P4).
 >
-> **Em 2026-12-31** (versão 3.6.9): fechada a **#164** pelo commit, com `Closes`.
-> **24 issues abertas**. Não há bug aberto. A **#168** é decisão do dono (P4).
+> **Em 2026-12-31** (commit `6777e43`, versão 3.6.9): fechada a **#164** pelo
+> commit, com `Closes`. **24 issues abertas** (contagem conferida na API, lista
+> batendo uma a uma). Não há bug aberto. Última versão publicada: 3.6.9. Ordem
+> sugerida: modo escuro (**#22** + **#136**); a **#168** é decisão do dono (P4).
+>
+> **Mais tarde em 2026-12-31** (versão 3.7.0): fechadas a **#153** e a **#154**
+> pelo commit, com `Closes`. **22 issues abertas**. Não há bug aberto.
 
 ---
 
@@ -208,6 +213,14 @@ _(nenhuma nesta faixa no momento — ver notas de manutenção)_
 - [ ] **#22** + **#136** — Modo escuro. **Consolidar as duas** (#136 é o mesmo pedido). Nenhum `prefers-color-scheme`/`data-theme` hoje; exige tokenizar cores em CSS custom properties. Ao fazer, revisar `COR_MOEDA` (`moedas.js`), calibrada contra fundo branco.
 - [ ] **#107** (2026-09-21, **P3**) — Aba de registro de campanha: missões realizadas, histórico de XP (comentário acrescenta criaturas encontradas). Investigado: hoje só existe `char.xp` numérico (editado em `sheet/edicao.js`), sem histórico. Seção nova de diário com entradas datadas; o log de XP pode alimentar `char.xp`.
 - [ ] **#126** — Passar magias e itens de uma ficha para outra (hoje é um a um). Os dois comentários pedem compartilhar magias/itens **personalizados** entre as fichas da conta.
+  **Anotação do dono (2026-12-31)**, ainda sem desenho:
+  - **Biblioteca da conta (base)**: magias e itens personalizados organizados em grupos e subgrupos, por exemplo por campanha (Campanha X: magias 1, 2 e 3; Campanha Y: magias 4, 5 e 6). Ao criar, escolher se fica disponível em todas as fichas da conta ou não.
+  - **Mesas (depois da base pronta)**: o dono da mesa disponibiliza complementos aos jogadores, tanto grupos inteiros quanto itens e magias individuais.
+  - **Entrada na mesa**: configuração do dono define se os complementos são obrigatórios ou não para entrar.
+  - **Notificação**: quem já está na mesa é avisado quando o dono adiciona ou atualiza itens e magias.
+  - **Tela de complementos**: na mesa, o dono e os jogadores têm uma tela com os complementos dela.
+  - **Regras da casa da mesa**: o mestre define as regras da casa que valem para as fichas da mesa (ex.: ignorar o limite padrão dos atributos, sobrecarga). A decidir no desenho: se são obrigatórias ou só sugeridas. Hoje cada jogador marca na própria ficha (`char.config`); o histórico da mesa mostra a mudança.
+  - A parte das mesas se apoia na #168 (`campanha.js`, `pages/campanhas.js`, `firestore.rules`).
 
 ### Alta
 
@@ -220,7 +233,7 @@ _(nenhuma nesta faixa no momento — ver notas de manutenção)_
 
 - [ ] **#40** — Classe e subclasse customizadas (núcleo do app: progressão, conjuração, dado de vida, características por nível). Comentário de 2026-10-14 apoia o pedido.
 - [ ] **#47** + **#32** + **#167** — Homebrew geral com alteração de bônus / homebrew de raças-classes-origens + compartilhar. **Guarda-chuva de #23/#38/#40/#41** — considerar fechar como duplicata se as específicas cobrirem o pedido. A #167 (NOVA, 2026-12-22) pede espécies, classes e subclasses homebrew: coberta por #23/#152 e #40.
-- [ ] **#168** (2026-12-23, **P4**) — Mesas online. **Entregue em parte.** 3.6.0: mesa com convite por código ou link, fichas ao vivo e só para leitura para o mestre, histórico, troca do código e retirada de jogador (`campanha.js`, `pages/campanhas.js`). 3.6.1: ficha avulsa compartilhada por link ou código, lida sem conta, com cópia (`compartilhar.js`, `pages/compartilhada.js`). Permissões em `firestore.rules`. Falta: mestre editar as fichas, convite e compartilhamento por e-mail, grupo em que todos veem as fichas e o jogador sair da mesa por conta própria. Relacionada à #126 (passar magias e itens entre fichas), que o compartilhamento não atende.
+- [ ] **#168** (2026-12-23, **P4**) — Mesas online. **Entregue em parte.** 3.6.0: mesa com convite por código ou link, fichas ao vivo e só para leitura para o mestre, histórico, troca do código e retirada de jogador (`campanha.js`, `pages/campanhas.js`). 3.6.1: ficha avulsa compartilhada por link ou código, lida sem conta, com cópia (`compartilhar.js`, `pages/compartilhada.js`). Permissões em `firestore.rules`. Falta: mestre editar as fichas, convite e compartilhamento por e-mail, grupo em que todos veem as fichas e o jogador sair da mesa por conta própria. Relacionada à #126 (passar magias e itens entre fichas), que o compartilhamento não atende. Os complementos da mesa (itens e magias do dono para os jogadores) estão anotados na #126.
 
 ### Conteúdo de outros livros (P4 — decisão do dono por livro)
 
@@ -268,11 +281,15 @@ Wanderer, Spirit Medium).
 
 ### Fora do escopo atual
 
-- [ ] **#149** + **#153** + **#154** (2026-11-05 a 11-29, **P4**) — Níveis 21 a 40 e atributo sem limite. **Consolidar as três**: a #153 e a #154 são do mesmo autor e pedem atributo acima de 30. A #154 veio como bug, mas é pedido de regra da casa. A edição manual aceita até 30 (`TETO_ATRIBUTO_MANUAL`, `site/js/ficha-edicao-validacoes.js:42`), o máximo do livro. Níveis 21 a 40 e aumento de atributo além do máximo (20). O livro termina no nível 20 e as tabelas de classe, espaços de magia e proficiência do app também; seria regra da casa em todas as classes (progressão, dado de vida, conjuração, bônus de proficiência), no peso da #40. Decisão do dono: recusar, ou aceitar como homebrew (#47).
+- [ ] **#149** (2026-11-05, **P4**) — Níveis 21 a 40. O livro termina no nível 20 e as tabelas de classe, espaços de magia e proficiência do app também; seria regra da casa em todas as classes (progressão, dado de vida, conjuração, bônus de proficiência), no peso da #40. Decisão do dono: recusar, ou aceitar como homebrew (#47).
 
 ---
 
 ## Notas de manutenção
+
+- **Fechadas em 2026-12-31** (#153, #154; versão 3.7.0): **atributo acima de 30**, como regra da casa. O atributo aceita até 999; a ficha usa 30 até o jogador marcar "Ignorar limite padrão dos atributos (30)" na aba Regras da casa (`char.config.ignora_limite_atributo`, `regras-casa.js`). O card avisa "limitado a 30" ou marca "acima de 30". O limite é aplicado na leitura (`atributoEfetivo`); o PV máximo gravado contém a Constituição limitada, salvo com a opção marcada (`pv_con_sem_limite`), e o temporário de magia acompanha a opção (`regras-pv-temporario.js`). A opção de sobrecarga foi do Inventário para a mesma aba. Testes: `limite-atributo.test.mjs` e `limite-atributo.spec.mjs`.
+
+- **Fechada em 2026-12-31** (#164; commit `6777e43`, versão 3.6.9): **Arma de Fogo Arcana** do Artilheiro. O botão "Arma de fogo" marca o objeto (`item.dados.arma_arcana`), e as magias de Artífice com dano mostram o selo "+1d8 arma arcana" com o objeto equipado; o dado é rolado na mesa. O livro dá o bônus a **uma** rolagem de dano, não a todas como o pedido dizia. A lista das magias com dano é fixa (`MAGIAS_ARTIFICE_COM_DANO`, `regras-arma-arcana.js`): magia de dano nova para o Artífice entra ali. Item é reconhecido pelo nome (Bastão, Cajado, Varinha, Cetro) ou pela categoria Marcial à Distância. Testes: `arma-arcana.test.mjs` e `artifice-arma-arcana.spec.mjs`.
 
 - **Fechadas em 2026-12-30** (#14, #65, #69; commit `fdd4a91`, versão 3.6.8): **voltar de nível**. Cada subida guarda uma foto da ficha em `char.historico_niveis`, e o botão "↩ Níveis" volta para qualquer nível com foto. Itens, dinheiro, XP, PV atual e textos são mantidos (`CAMPOS_QUE_FICAM`, `regras-historico-niveis.js`); o que foi ganho com o nível ou fora dele (magias copiadas, talentos dados pelo mestre) sai, com aviso antes. Subir de novo substitui as fotos acima. Níveis subidos antes da 3.6.8 não têm foto. Tela em `sheet/historico-niveis.js`. Ficam como estão: o Artífice que perde níveis mantém itens sintonizados acima do novo limite, e os elixires e itens do Funileiro duram até o próximo Descanso Longo. Testes: `historico-niveis.test.mjs` e `historico-niveis.spec.mjs`. Spec e plano em `docs/superpowers/` (não versionados).
 

@@ -33,6 +33,7 @@ const LISTAS_DE_OBJETOS = [
 const ROTULOS = {
   nivel: 'Nível', xp: 'XP', exaustao: 'Exaustão', pv_max: 'PV máximo', pv_atual: 'PV atual',
   pv_temporario: 'PV temporário', pv_max_override: 'PV máximo temporário',
+  pv_override_excedente: 'PV máximo temporário', pv_con_nao_contado: 'PV de Constituição',
   morte_sucessos: 'Sucessos contra a morte', dados_vida_total: 'Dados de vida',
   morte_falhas: 'Falhas contra a morte', dados_vida_usados: 'Dados de vida gastos',
   condicoes: 'Condições', resistencias: 'Resistências', vulnerabilidades: 'Vulnerabilidades',
@@ -306,6 +307,10 @@ export function sanearFicha(p) {
 
   // Override inválido é removido: sem ele o app usa `pv_max`.
   corrigirOpcional(p, 'pv_max_override', 'pv_max_override', corrigidos);
+  corrigirOpcional(p, 'pv_override_excedente', 'pv_override_excedente', corrigidos);
+  corrigirOpcional(p, 'pv_con_nao_contado', 'pv_con_nao_contado', corrigidos);
+  // O excedente é parte do temporário: sem ele, não vale nada.
+  if (!p.pv_max_override) delete p.pv_override_excedente;
 
   for (const grupo of ['atributos', 'atributos_base', 'bonus_antecedente']) {
     if (!ehObjeto(p[grupo])) continue;

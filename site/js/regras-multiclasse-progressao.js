@@ -6,6 +6,7 @@
 import { CLASSES_INFO, ATRIBUTO_NOME_PARA_KEY } from './dados-classes.js';
 import { classesDe, nivelNa, nivelTotal } from './regras-multiclasse.js';
 import { calcMod } from './utils.js';
+import { limitarAtributo } from './regras-atributos.js';
 
 /** Valor de um atributo pelo nome legivel; 0 quando ausente. */
 function valorDoAtributo(char, nome) {
@@ -77,7 +78,7 @@ export function podeEntrarEm(char, nomeClasse) {
 export function pvGanhoAoSubir(char, nomeClasse, opcoes = {}) {
   const faces = CLASSES_INFO[nomeClasse]?.dado_vida;
   if (!faces) return 0;
-  const modCon = calcMod(Number(char?.atributos?.constituicao) || 10);
+  const modCon = calcMod(limitarAtributo(char, Number(char?.atributos?.constituicao) || 10));
   if (nivelTotal(char) === 0) return Math.max(1, faces + modCon);
   if (opcoes.rolado !== undefined && opcoes.rolado !== null) {
     const rolado = Math.min(Math.max(Number(opcoes.rolado) || 0, 1), faces);
