@@ -9,7 +9,7 @@ globalThis.window = globalThis;
 const {
   registroVazio, normalizarRegistro, criarPasta, renomearPasta, excluirPasta,
   moverFicha, esquecerFicha, moverPastaPara, ordenarFichas, agrupar,
-  somarRegistros, juntarRegistros,
+  somarRegistros, juntarRegistros, filtrarFichas, CRITERIOS, MINIMO_PARA_BUSCA,
 } = await import('../../../site/js/regras-pastas.js');
 
 /** Registro com as pastas pedidas, na ordem. */
@@ -98,6 +98,49 @@ test('ficha sem nome, data, espécie ou classe não quebra a ordenação', () =>
   for (const criterio of ['nome', 'criacao', 'nivel', 'classe', 'especie', 'desconhecido']) {
     assert.equal(ordenarFichas(fichas, { criterio }).length, 2, criterio);
   }
+});
+
+test('ordem por alteração: mais nova primeiro, empate por nome e sem data sempre no fim', () => {
+  const fichas = [
+    { id: '1', nome: 'Sem data' },
+    { id: '2', nome: 'Zeca', atualizado_em: '2026-03-01T10:00:00.000Z' },
+    { id: '3', nome: 'Ana', atualizado_em: '2026-03-01T10:00:00.000Z' },
+    { id: '4', nome: 'Nova', atualizado_em: '2026-05-01T10:00:00.000Z' },
+    { id: '5', nome: 'Velha', atualizado_em: '2025-01-01T10:00:00.000Z' },
+  ];
+  const por = (invertida) => nomesDe(ordenarFichas(fichas, { criterio: 'alteracao', invertida }));
+  assert.deepEqual(por(false), ['Nova', 'Ana', 'Zeca', 'Velha', 'Sem data']);
+  assert.deepEqual(por(true), ['Velha', 'Ana', 'Zeca', 'Nova', 'Sem data']);
+});
+
+test('o registro aceita o critério alteracao e troca o desconhecido por nome', () => {
+  assert.equal(CRITERIOS.at(-1), 'alteracao');
+  const ler = (criterio) => normalizarRegistro({ versao: 1, pastas: [], ordem: { criterio } }).ordem.criterio;
+  assert.equal(ler('alteracao'), 'alteracao');
+  assert.equal(ler('tamanho'), 'nome');
+});
+
+test('filtrar fichas por nome, espécie, classe, subclasse e mesa, sem acento nem maiúscula', () => {
+  const fichas = [
+    { id: '1', nome: 'Elandra', especie: 'Elfo', classe: 'Clérigo', subclasse: '' },
+    {
+      id: '2', nome: 'Vorak', especie: 'Humano', campanha_id: 'm1',
+      classes: [{ classe: 'Mago', subclasse: 'Necromante', nivel: 7, ordem: 0 }, { classe: 'Bruxo', subclasse: '', nivel: 1, ordem: 1 }],
+    },
+    { id: '3', nome: 'Reste', especie: 'Anão', classe: 'Mago', subclasse: 'Evocação' },
+  ];
+  const mesa = (cid) => (cid === 'm1' ? 'Os Gatunos' : '');
+  const achar = (termo) => nomesDe(filtrarFichas(fichas, termo, mesa));
+  assert.deepEqual(achar('clerigo'), ['Elandra']);
+  assert.deepEqual(achar('ELAN'), ['Elandra']);
+  assert.deepEqual(achar('anao'), ['Reste']);
+  assert.deepEqual(achar('  mago   gatunos '), ['Vorak'], 'exige as duas palavras');
+  assert.deepEqual(achar('bruxo'), ['Vorak'], 'segunda classe');
+  assert.deepEqual(achar('necro'), ['Vorak'], 'subclasse');
+  assert.deepEqual(achar('evocacao'), ['Reste']);
+  assert.deepEqual(achar('inexistente'), []);
+  assert.deepEqual(achar('   '), ['Elandra', 'Vorak', 'Reste']);
+  assert.equal(MINIMO_PARA_BUSCA, 8);
 });
 
 test('juntar registros une pastas de mesmo nome e a conta vence no conflito', () => {

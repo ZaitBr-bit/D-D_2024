@@ -50,6 +50,8 @@ export const getDoc = async (ref) => {
   return ler(ref);
 };
 export const setDoc = async (ref, dados) => gravar(ref, dados);
+// Só com __fb.lerDoServidor: os demais specs contam com a leitura das mesas indisponível.
+export const getDocFromServer = window.__fb.lerDoServidor ? getDoc : undefined;
 export const getDocs = async (ref) => {
   conferir(ref.path);
   window.__fb.listagens = (window.__fb.listagens || 0) + 1;

@@ -136,7 +136,7 @@ test('mudar ordem ou pasta não relê as fichas da nuvem', async ({ context }) =
   await semearPersonagem(page, { nome: 'Xis', classe: 'Guerreiro' }, 'p-x');
   await page.goto(`${NOVO}#personagens`, { waitUntil: 'domcontentloaded' });
   await assentar(page);
-  await expect(page.locator('#btn-logout')).toBeVisible();
+  await expect(page.locator('#btn-sync-cloud')).toBeVisible();
 
   const leituras = () => page.evaluate(() => window.__fb.listagens);
   await page.waitForTimeout(500);

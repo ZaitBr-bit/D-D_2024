@@ -15,6 +15,12 @@ export {
 
 export const NOVO = 'http://127.0.0.1:8802/site/';
 
+/** Abre o menu ⋯ (`Locator`) e escolhe a ação pelo seletor dela no popup. */
+export async function escolherNoMenu(page, botao, seletorDaAcao) {
+  await botao.click();
+  await page.locator(`#modal-corpo ${seletorDaAcao}`).click();
+}
+
 // ---------- Navegação e sementes compartilhadas do level-up ----------
 //
 // Achado I1 (fix wave de 2026-08-06): talentos-repetivel.spec.mjs mantinha

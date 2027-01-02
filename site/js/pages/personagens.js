@@ -6,33 +6,53 @@ import { toast, abrirModal, escHtml, baixarArquivo } from '../utils.js';
 import { CLASSES_INFO } from '../dados-classes.js';
 import { classesDe } from '../regras-multiclasse.js';
 import { nomeGuardadoDaMesa, completarNomesDasMesas } from '../campanha.js';
-import { renderBarraConta, ligarBarraConta, iniciarConta, sincronizarConta } from '../conta.js';
+import { renderBarraConta, ligarBarraConta, iniciarConta, sincronizarConta, sairDaConta } from '../conta.js';
+import { abrirMenuAcoes } from '../menu-acoes.js';
 import { mostrarResultadoImportacao } from '../importacao-ui.js';
 import { ligarArrastar } from '../arrastar.js';
 import { lerPastas, alterarPastas, esquecerFichaExcluida } from '../pastas.js';
 import { iniciarAuth, getUsuario } from '../auth.js';
 import { codigoDaFicha } from '../compartilhar.js';
 import { abrirCompartilhar, abrirComCodigo } from '../compartilhar-ui.js';
-import { CRITERIOS, TAMANHO_MAX_NOME, agrupar, criarPasta, renomearPasta, excluirPasta, moverFicha, moverPastaPara } from '../regras-pastas.js';
+import { TAMANHO_MAX_NOME, MINIMO_PARA_BUSCA, agrupar, ordenarFichas, filtrarFichas, criarPasta, renomearPasta, excluirPasta, moverFicha, moverPastaPara } from '../regras-pastas.js';
 
 const CHAVE_ABERTAS = 'dnd_pastas_abertas';
-const ROTULOS_ORDEM = { nome: 'Nome', criacao: 'Data de criação', nivel: 'Nível', classe: 'Classe', especie: 'Espécie' };
+// A ordem das chaves é a das opções no seletor.
+const ROTULOS_ORDEM = { alteracao: 'Alterados por último', nome: 'Nome', criacao: 'Data de criação', nivel: 'Nível', classe: 'Classe', especie: 'Espécie' };
+const TEXTO_BUSCA = 'Buscar por nome, classe ou mesa...';
+
+/** Texto da busca; vale só enquanto a rota é a da lista. */
+let _busca = '';
+
+/** Conteúdo dos SVGs das ações dos menus. */
+const ICONES = {
+  pasta: '<path d="M3 7h6l2 2h10v10H3z"/>',
+  partilha: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/>',
+  baixa: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
+  sobe: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  copia: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H4v12"/>',
+  lixo: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  codigo: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
+  sai: '<path d="M10 4H4v16h6M14 8l4 4-4 4M18 12H9"/>',
+  lapis: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>',
+};
 
 /** Redesenha após mudança local: só na rota da lista e sem reler a nuvem. */
 function _redesenhar(container) {
   if (location.hash === '#personagens') renderPersonagens(container, { sincronizar: false });
 }
 
-/** Texto do selo da mesa; sem o nome guardado, diz só que a ficha está em uma. */
+/** Texto da linha da mesa; sem o nome guardado, diz só que a ficha está em uma. */
 function _textoMesa(cid) {
   const nome = nomeGuardadoDaMesa(cid);
   return nome ? `Mesa: ${nome}` : 'Em uma mesa';
 }
 
-/** Busca os nomes de mesa que faltam e os escreve nos selos já desenhados. */
+/** Busca os nomes de mesa que faltam e os escreve nos selos; com busca, refaz o filtro. */
 async function _completarSelos(container, personagens) {
   if (!await completarNomesDasMesas(personagens.map(p => p.campanha_id).filter(Boolean))) return;
-  container.querySelectorAll('.char-mesa').forEach(selo => { selo.textContent = _textoMesa(selo.dataset.mesa); });
+  if (_busca.trim()) _desenharLista(container);
+  else container.querySelectorAll('.char-mesa').forEach(selo => { selo.textContent = _textoMesa(selo.dataset.mesa); });
 }
 
 /** Põe ou tira a etiqueta "Compartilhada" dos cartões já desenhados. */
@@ -47,15 +67,22 @@ function _atualizarEtiquetas() {
 }
 
 window.addEventListener('compartilhamentos-mudaram', _atualizarEtiquetas);
+window.addEventListener('hashchange', () => { if (location.hash !== '#personagens') _busca = ''; });
 
 /** Desenha a lista de fichas com a barra de conta. */
 export function renderPersonagens(container, { sincronizar = true } = {}) {
   const personagens = listarPersonagens();
   const registro = lerPastas();
-  const contaHtml = renderBarraConta(getUsuario());
+  const vazio = personagens.length === 0 && registro.pastas.length === 0;
+  const comBusca = personagens.length >= MINIMO_PARA_BUSCA;
+  if (!comBusca) _busca = '';
+  // O redesenho troca o campo: o cursor é guardado para voltar ao novo.
+  const anterior = container.querySelector('#busca-personagens');
+  const cursor = anterior && anterior === document.activeElement ? [anterior.selectionStart, anterior.selectionEnd] : null;
+  const contaHtml = renderBarraConta(getUsuario(), { compacta: !vazio });
   iniciarConta();
 
-  if (personagens.length === 0 && registro.pastas.length === 0) {
+  if (vazio) {
     container.innerHTML = `
       ${contaHtml}
       <div class="empty-state">
@@ -76,7 +103,7 @@ export function renderPersonagens(container, { sincronizar = true } = {}) {
       </div>
     `;
     ligarBarraConta();
-    setupImportar(container);
+    document.getElementById('btn-importar').addEventListener('click', () => _importar(container));
     document.getElementById('btn-abrir-codigo').addEventListener('click', abrirComCodigo);
 
     // Sincronizar automaticamente ao renderizar a lista se logado
@@ -85,115 +112,39 @@ export function renderPersonagens(container, { sincronizar = true } = {}) {
   }
 
   container.innerHTML = `
-    ${contaHtml}
-    <div class="flex justify-between items-center mb-1" style="flex-wrap:wrap;gap:8px">
-      <div class="flex items-center" style="gap:10px;flex-wrap:wrap">
-        <h2 style="font-size:1.1rem;color:var(--text);white-space:nowrap">Meus Personagens</h2>
-        <button class="btn btn-sm btn-primary" id="btn-novo-personagem" onclick="navegar('criar')">+ Novo Personagem</button>
-        <button class="btn btn-sm btn-secondary" id="btn-nova-pasta">+ Pasta</button>
+    <div class="personagens">
+      ${contaHtml}
+      <div class="personagens-titulo">
+        <h2>Meus personagens <span class="total-fichas">${personagens.length}</span></h2>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-novo-personagem" onclick="navegar('criar')">+ Novo</button>
+        <button type="button" class="btn-mais com-borda" id="btn-mais-lista" aria-label="Mais ações">&#8943;</button>
       </div>
-      <div class="flex gap-1" style="flex-wrap:wrap">
-        <button class="btn btn-sm btn-secondary" id="btn-exportar" title="Exportar todos os personagens num único arquivo">Exportar Todos</button>
-        <button class="btn btn-sm btn-secondary" id="btn-importar" title="Importar arquivo com 1 ou vários personagens">Importar</button>
-        <button class="btn btn-sm btn-secondary" id="btn-abrir-codigo">Abrir com código</button>
+      ${comBusca ? `<div class="search-box"><input type="search" class="form-input" id="busca-personagens" placeholder="${TEXTO_BUSCA}" aria-label="${TEXTO_BUSCA}" autocomplete="off" value="${escHtml(_busca)}"></div>` : ''}
+      <div class="ordem-linha">
+        <select class="form-select" id="sel-ordem" aria-label="Ordenar por">
+          ${Object.entries(ROTULOS_ORDEM).map(([c, rotulo]) => `<option value="${c}"${c === registro.ordem.criterio ? ' selected' : ''}>${rotulo}</option>`).join('')}
+        </select>
+        <button class="btn btn-sm btn-secondary" id="btn-inverter-ordem" title="Inverter a ordem" aria-label="Inverter a ordem" aria-pressed="${registro.ordem.invertida}">&#x21C5;</button>
       </div>
+      <div id="lista-personagens" class="lista-personagens">${_htmlResultado(personagens, registro)}</div>
     </div>
-    <p style="font-size:0.72rem;color:var(--text-muted);margin:0 0 10px 0">
-      "Exportar Todos" salva a lista inteira num arquivo. Pra exportar um personagem só, use o botão &#x21E9; no card dele. "Importar" aceita arquivos com 1 ou vários personagens.
-    </p>
-    <div class="ordem-linha">
-      <label for="sel-ordem">Ordenar por:</label>
-      <select id="sel-ordem">
-        ${CRITERIOS.map(c => `<option value="${c}"${c === registro.ordem.criterio ? ' selected' : ''}>${ROTULOS_ORDEM[c]}</option>`).join('')}
-      </select>
-      <button class="btn btn-sm btn-secondary" id="btn-inverter-ordem" title="Inverter a ordem" aria-label="Inverter a ordem" aria-pressed="${registro.ordem.invertida}">&#x21C5;</button>
-    </div>
-    ${_htmlLista(personagens, registro)}
   `;
 
-  // Eventos de clique nos cards
-  container.querySelectorAll('.char-card').forEach(card => {
-    card.addEventListener('click', (e) => {
-      if (e.target.closest('.char-actions, [data-ficha-alca]')) return;
-      navegar(`ficha/${card.dataset.id}`);
-    });
+  const campo = document.getElementById('busca-personagens');
+  campo?.addEventListener('input', () => {
+    _busca = campo.value;
+    _desenharLista(container);
   });
-
-  // Botões de ação nos cards
-  container.querySelectorAll('[data-action="duplicar"]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const id = btn.closest('.char-card').dataset.id;
-      const copia = duplicarPersonagem(id);
-      const pasta = lerPastas().fichas[id];
-      if (copia && pasta) alterarPastas(r => moverFicha(r, copia.id, pasta));
-      toast('Personagem duplicado!', 'success');
-      _redesenhar(container);
-    });
-  });
-
-  container.querySelectorAll('[data-action="exportar-individual"]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const id = btn.closest('.char-card').dataset.id;
-      const p = personagens.find(x => x.id === id);
-      const json = exportarPersonagem(id);
-      if (!json) {
-        toast('Erro ao exportar personagem', 'error');
-        return;
-      }
-      const blob = new Blob([json], { type: 'application/json' });
-      baixarArquivo(blob, `dnd_personagem_${(p?.nome || 'sem_nome').replace(/[^\w\-]+/g, '_')}_${Date.now()}.json`);
-      toast(`${p?.nome || 'Personagem'} exportado!`, 'success');
-    });
-  });
-
-  container.querySelectorAll('[data-action="excluir"]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const id = btn.closest('.char-card').dataset.id;
-      const p = personagens.find(x => x.id === id);
-      abrirModal(
-        'Excluir Personagem',
-        `<p>Tem certeza que deseja excluir <strong>${escHtml(p?.nome) || 'este personagem'}</strong>?</p><p style="color:var(--danger);font-size:0.85rem;margin-top:8px;">Esta ação não pode ser desfeita.</p>`,
-        `<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
-         <button class="btn btn-danger" id="btn-confirmar-excluir">Excluir</button>`
-      );
-      document.getElementById('btn-confirmar-excluir').addEventListener('click', () => {
-        removerPersonagem(id);
-        esquecerFichaExcluida(id);
-        window.fecharModal();
-        toast('Personagem excluído', 'error');
-        _redesenhar(container);
-      });
-    });
-  });
-
-  container.querySelectorAll('[data-ficha-acao="compartilhar"]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const id = btn.closest('.char-card').dataset.id;
-      abrirCompartilhar(personagens.find(x => x.id === id));
-    });
-  });
-  document.getElementById('btn-abrir-codigo').addEventListener('click', abrirComCodigo);
-
-  // Exportar
-  const btnExportar = document.getElementById('btn-exportar');
-  if (btnExportar) {
-    btnExportar.addEventListener('click', () => {
-      const json = exportarTodos();
-      const blob = new Blob([json], { type: 'application/json' });
-      baixarArquivo(blob, `dnd_personagens_${Date.now()}.json`);
-      toast('Exportados com sucesso!', 'success');
-    });
+  if (campo && cursor) {
+    campo.focus({ preventScroll: true });
+    campo.setSelectionRange(...cursor);
   }
+  document.getElementById('btn-mais-lista').addEventListener('click', () => _menuDaLista(container));
 
-  _ligarPastas(container);
-  setupImportar(container);
+  _ligarOrdem(container);
+  _ligarLista(container);
   ligarBarraConta();
   _completarSelos(container, personagens);
-  _atualizarEtiquetas();
   // A sessão salva só é conhecida depois que o Firebase responde.
   iniciarAuth().then(_atualizarEtiquetas);
 
@@ -201,31 +152,153 @@ export function renderPersonagens(container, { sincronizar = true } = {}) {
   if (sincronizar) sincronizarConta();
 }
 
-/** Liga o botão Importar ao seletor de arquivo. */
-function setupImportar(container) {
-  const btnImportar = document.getElementById('btn-importar');
-  if (btnImportar) {
-    btnImportar.addEventListener('click', () => {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = '.json';
-      input.addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          const resultado = importarPersonagensDetalhado(ev.target.result);
-          if (resultado.importados.length) _redesenhar(container);
-          mostrarResultadoImportacao(resultado, file);
-        };
-        reader.onerror = () => {
-          mostrarResultadoImportacao({ importados: [], jaExistentes: [], ignorados: [], erro: `falha ao ler o arquivo: ${reader.error?.message || 'desconhecida'}` }, file);
-        };
-        reader.readAsText(file);
-      });
-      input.click();
+/** HTML abaixo dos controles: sem texto na busca, as pastas; com texto, uma lista só. */
+function _htmlResultado(personagens, registro) {
+  if (!_busca.trim()) return _htmlLista(personagens, registro);
+  const achadas = filtrarFichas(ordenarFichas(personagens, registro.ordem), _busca, nomeGuardadoDaMesa);
+  if (!achadas.length) return '<p class="pasta-vazia">Nenhuma ficha encontrada.</p>';
+  const pastas = new Map(registro.pastas.map(p => [p.id, p.nome]));
+  return `<div class="char-list">${achadas.map(p => renderCharCard(p, false, pastas.get(registro.fichas[p.id]))).join('')}</div>`;
+}
+
+/** Redesenha só a lista, sem tocar no campo de busca. */
+function _desenharLista(container) {
+  const alvo = container.querySelector('#lista-personagens');
+  if (!alvo) return;
+  alvo.innerHTML = _htmlResultado(listarPersonagens(), lerPastas());
+  _ligarLista(container);
+}
+
+/** Liga os cards e as pastas desenhados. */
+function _ligarLista(container) {
+  // O clique no card abre a ficha, menos na alça e no ⋯.
+  container.querySelectorAll('.char-card').forEach(card => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('[data-ficha-menu], [data-ficha-alca]')) return;
+      navegar(`ficha/${card.dataset.id}`);
     });
+  });
+  container.querySelectorAll('[data-ficha-menu]').forEach(btn => {
+    btn.addEventListener('click', () => _menuDaFicha(container, btn.closest('.char-card').dataset.id));
+  });
+  _ligarPastas(container);
+  _atualizarEtiquetas();
+}
+
+/** Ficha relida pelo id; se não existe mais, avisa, redesenha e devolve null. */
+function _fichaAtual(container, id) {
+  const ficha = listarPersonagens().find(p => p.id === id);
+  if (ficha) return ficha;
+  toast('Essa ficha não existe mais.', 'error');
+  _redesenhar(container);
+  return null;
+}
+
+/** Pasta relida pelo id; se não existe mais, avisa, redesenha e devolve null. */
+function _pastaAtual(container, id) {
+  const pasta = lerPastas().pastas.find(p => p.id === id);
+  if (pasta) return pasta;
+  toast('Essa pasta não existe mais.', 'error');
+  _redesenhar(container);
+  return null;
+}
+
+/** Menu ⋯ da lista; "Sair da conta" só com conta. */
+function _menuDaLista(container) {
+  const acoes = [
+    { atributo: 'id="btn-nova-pasta"', rotulo: 'Nova pasta', icone: ICONES.pasta, aoEscolher: () => _popupNovaPasta(container) },
+    { atributo: 'id="btn-importar"', rotulo: 'Importar', detalhe: 'Arquivo com uma ou várias fichas', icone: ICONES.sobe, aoEscolher: () => _importar(container) },
+    { atributo: 'id="btn-exportar"', rotulo: 'Exportar todos', detalhe: 'A lista inteira em um arquivo', icone: ICONES.baixa, aoEscolher: _exportarTodas },
+    { atributo: 'id="btn-abrir-codigo"', rotulo: 'Abrir com código', detalhe: 'Ver a ficha que alguém compartilhou', icone: ICONES.codigo, aoEscolher: abrirComCodigo },
+  ];
+  if (getUsuario()) acoes.push({ atributo: 'id="btn-logout"', rotulo: 'Sair da conta', icone: ICONES.sai, aoEscolher: sairDaConta });
+  abrirMenuAcoes('Mais ações', acoes);
+}
+
+/** Menu ⋯ de uma ficha; cada ação relê a ficha na hora de agir. */
+function _menuDaFicha(container, id) {
+  const ficha = _fichaAtual(container, id);
+  if (!ficha) return;
+  /** Chama `agir` com a ficha relida, se ela ainda existir. */
+  const comFicha = (agir) => () => {
+    const atual = _fichaAtual(container, id);
+    if (atual) agir(atual);
+  };
+  abrirMenuAcoes(ficha.nome || 'Sem nome', [
+    { atributo: 'data-ficha-acao="mover"', rotulo: 'Mover para pasta', icone: ICONES.pasta, aoEscolher: comFicha(() => _popupMover(container, id)) },
+    { atributo: 'data-ficha-acao="compartilhar"', rotulo: 'Compartilhar', detalhe: 'Link ou código para outra pessoa ver', icone: ICONES.partilha, aoEscolher: comFicha(abrirCompartilhar) },
+    { atributo: 'data-action="exportar-individual"', rotulo: 'Exportar', detalhe: 'Arquivo só com esta ficha', icone: ICONES.baixa, aoEscolher: comFicha(_exportarFicha) },
+    { atributo: 'data-action="duplicar"', rotulo: 'Duplicar', icone: ICONES.copia, aoEscolher: comFicha(() => _duplicar(container, id)) },
+    { atributo: 'data-action="excluir"', rotulo: 'Excluir', icone: ICONES.lixo, perigo: true, aoEscolher: comFicha((p) => _confirmarExclusao(container, p)) },
+  ]);
+}
+
+/** Duplica a ficha, mantendo a cópia na mesma pasta. */
+function _duplicar(container, id) {
+  const copia = duplicarPersonagem(id);
+  const pasta = lerPastas().fichas[id];
+  if (copia && pasta) alterarPastas(r => moverFicha(r, copia.id, pasta));
+  toast('Personagem duplicado!', 'success');
+  _redesenhar(container);
+}
+
+/** Baixa um arquivo só com a ficha. */
+function _exportarFicha(p) {
+  const json = exportarPersonagem(p.id);
+  if (!json) {
+    toast('Erro ao exportar personagem', 'error');
+    return;
   }
+  const blob = new Blob([json], { type: 'application/json' });
+  baixarArquivo(blob, `dnd_personagem_${(p.nome || 'sem_nome').replace(/[^\w\-]+/g, '_')}_${Date.now()}.json`);
+  toast(`${p.nome || 'Personagem'} exportado!`, 'success');
+}
+
+/** Baixa a lista inteira em um arquivo. */
+function _exportarTodas() {
+  const blob = new Blob([exportarTodos()], { type: 'application/json' });
+  baixarArquivo(blob, `dnd_personagens_${Date.now()}.json`);
+  toast('Exportados com sucesso!', 'success');
+}
+
+/** Popup de confirmação e exclusão da ficha. */
+function _confirmarExclusao(container, p) {
+  abrirModal(
+    'Excluir Personagem',
+    `<p>Tem certeza que deseja excluir <strong>${escHtml(p.nome) || 'este personagem'}</strong>?</p><p style="color:var(--danger);font-size:0.85rem;margin-top:8px;">Esta ação não pode ser desfeita.</p>`,
+    `<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
+     <button class="btn btn-danger" id="btn-confirmar-excluir">Excluir</button>`
+  );
+  document.getElementById('btn-confirmar-excluir').addEventListener('click', () => {
+    window.fecharModal();
+    if (!_fichaAtual(container, p.id)) return;
+    removerPersonagem(p.id);
+    esquecerFichaExcluida(p.id);
+    toast('Personagem excluído', 'error');
+    _redesenhar(container);
+  });
+}
+
+/** Abre o seletor de arquivo e importa as fichas escolhidas. */
+function _importar(container) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const resultado = importarPersonagensDetalhado(ev.target.result);
+      if (resultado.importados.length) _redesenhar(container);
+      mostrarResultadoImportacao(resultado, file);
+    };
+    reader.onerror = () => {
+      mostrarResultadoImportacao({ importados: [], jaExistentes: [], ignorados: [], erro: `falha ao ler o arquivo: ${reader.error?.message || 'desconhecida'}` }, file);
+    };
+    reader.readAsText(file);
+  });
+  input.click();
 }
 
 /**
@@ -282,6 +355,12 @@ function _lerAbertas() {
   }
 }
 
+/** Contagem de fichas exibida na pasta. */
+function _textoTotal(n) {
+  if (!n) return 'vazia';
+  return n === 1 ? '1 ficha' : `${n} fichas`;
+}
+
 /** HTML da lista: pastas recolhíveis e, por último, as fichas sem pasta. */
 function _htmlLista(personagens, registro) {
   const temPastas = registro.pastas.length > 0;
@@ -295,9 +374,8 @@ function _htmlLista(personagens, registro) {
       <summary>
         <span class="alca" data-pasta-alca aria-hidden="true">&#x2630;</span>
         <span class="pasta-nome">${escHtml(g.nome)}</span>
-        <span class="pasta-total">(${g.fichas.length})</span>
-        <button class="btn btn-sm btn-secondary" data-pasta-acao="renomear" title="Renomear pasta" aria-label="Renomear pasta">&#x270E;</button>
-        <button class="btn btn-sm btn-danger" data-pasta-acao="excluir" title="Excluir pasta" aria-label="Excluir pasta">&times;</button>
+        <span class="pasta-total">${_textoTotal(g.fichas.length)}</span>
+        <button type="button" class="btn-mais" data-pasta-menu aria-label="Ações da pasta ${escHtml(g.nome)}">&#8943;</button>
       </summary>
       ${g.fichas.length ? lista(g.fichas) : '<p class="pasta-vazia">Pasta vazia.</p>'}
     </details>`).join('');
@@ -336,9 +414,11 @@ function _popupNovaPasta(container, pid = null) {
     const id = `pasta-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
     const { erro } = criarPasta(lerPastas(), nome, id);
     if (erro) return erro;
+    // Ficha excluída com o popup aberto: a pasta é criada sem ela.
+    const ficha = pid ? _fichaAtual(container, pid) : null;
     alterarPastas(r => {
       const comPasta = criarPasta(r, nome, id).registro;
-      return pid ? moverFicha(comPasta, pid, id) : comPasta;
+      return ficha ? moverFicha(comPasta, pid, id) : comPasta;
     });
     _redesenhar(container);
     return null;
@@ -366,6 +446,7 @@ function _popupMover(container, pid) {
   corpo.querySelectorAll('[data-mover-acao="pasta"]').forEach(btn => btn.addEventListener('click', () => {
     const destino = btn.dataset.destino;
     window.fecharModal();
+    if (!_fichaAtual(container, pid)) return;
     // A pasta pode ter sido excluída por sincronização com o popup aberto.
     if (destino && !lerPastas().pastas.some(p => p.id === destino)) toast('Essa pasta não existe mais.', 'error');
     else alterarPastas(r => moverFicha(r, pid, destino));
@@ -377,10 +458,8 @@ function _popupMover(container, pid) {
   });
 }
 
-/** Liga os controles de pastas e de ordenação. */
-function _ligarPastas(container) {
-  document.getElementById('btn-nova-pasta').addEventListener('click', () => _popupNovaPasta(container));
-
+/** Liga os controles de ordenação. */
+function _ligarOrdem(container) {
   document.getElementById('sel-ordem').addEventListener('change', (e) => {
     alterarPastas(r => ({ ...r, ordem: { ...r.ordem, criterio: e.target.value } }));
     _redesenhar(container);
@@ -389,7 +468,10 @@ function _ligarPastas(container) {
     alterarPastas(r => ({ ...r, ordem: { ...r.ordem, invertida: !r.ordem.invertida } }));
     _redesenhar(container);
   });
+}
 
+/** Liga o abrir, o menu e o arrastar das pastas e fichas. */
+function _ligarPastas(container) {
   container.querySelectorAll('details.pasta').forEach(el => el.addEventListener('toggle', () => {
     const abertas = _lerAbertas();
     if (el.open) abertas.add(el.dataset.pastaId);
@@ -400,32 +482,10 @@ function _ligarPastas(container) {
   // A alça fica no summary: o clique nela não abre nem fecha a pasta.
   container.querySelectorAll('[data-pasta-alca]').forEach(el => el.addEventListener('click', (e) => e.preventDefault()));
 
-  container.querySelectorAll('[data-pasta-acao]').forEach(btn => btn.addEventListener('click', (e) => {
+  // O ⋯ fica no summary: o clique nele não abre nem fecha a pasta.
+  container.querySelectorAll('[data-pasta-menu]').forEach(btn => btn.addEventListener('click', (e) => {
     e.preventDefault();
-    const id = btn.closest('.pasta').dataset.pastaId;
-    const pasta = lerPastas().pastas.find(p => p.id === id);
-    if (!pasta) return;
-    if (btn.dataset.pastaAcao === 'renomear') {
-      _popupNome('Renomear pasta', pasta.nome, (nome) => {
-        const { erro } = renomearPasta(lerPastas(), id, nome);
-        if (erro) return erro;
-        alterarPastas(r => renomearPasta(r, id, nome).registro);
-        _redesenhar(container);
-        return null;
-      });
-      return;
-    }
-    abrirModal(
-      'Excluir pasta',
-      `<p>Excluir a pasta <strong>${escHtml(pasta.nome)}</strong>? As fichas dela voltam para "Sem pasta".</p>`,
-      `<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
-       <button class="btn btn-danger" id="btn-confirmar-excluir-pasta">Excluir</button>`
-    );
-    document.getElementById('btn-confirmar-excluir-pasta').addEventListener('click', () => {
-      alterarPastas(r => excluirPasta(r, id));
-      window.fecharModal();
-      _redesenhar(container);
-    });
+    _menuDaPasta(container, btn.closest('.pasta').dataset.pastaId);
   }));
 
   ligarArrastar({
@@ -452,15 +512,52 @@ function _ligarPastas(container) {
       _redesenhar(container);
     },
   });
-
-  container.querySelectorAll('[data-ficha-acao="mover"]').forEach(btn => btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    _popupMover(container, btn.closest('.char-card').dataset.id);
-  }));
 }
 
-/** HTML do cartão de uma ficha na lista; a alça só existe quando há pastas. */
-function renderCharCard(p, comAlca) {
+/** Menu ⋯ de uma pasta; cada ação relê a pasta na hora de agir. */
+function _menuDaPasta(container, id) {
+  const pasta = _pastaAtual(container, id);
+  if (!pasta) return;
+  abrirMenuAcoes(`Pasta ${pasta.nome}`, [
+    { atributo: 'data-pasta-acao="renomear"', rotulo: 'Renomear', icone: ICONES.lapis, aoEscolher: () => _popupRenomear(container, id) },
+    { atributo: 'data-pasta-acao="excluir"', rotulo: 'Excluir pasta', detalhe: 'As fichas voltam para "Sem pasta"', icone: ICONES.lixo, perigo: true, aoEscolher: () => _confirmarExclusaoPasta(container, id) },
+  ]);
+}
+
+/** Popup de novo nome da pasta. */
+function _popupRenomear(container, id) {
+  const pasta = _pastaAtual(container, id);
+  if (!pasta) return;
+  _popupNome('Renomear pasta', pasta.nome, (nome) => {
+    if (!_pastaAtual(container, id)) return null;
+    const { erro } = renomearPasta(lerPastas(), id, nome);
+    if (erro) return erro;
+    alterarPastas(r => renomearPasta(r, id, nome).registro);
+    _redesenhar(container);
+    return null;
+  });
+}
+
+/** Popup de confirmação e exclusão da pasta. */
+function _confirmarExclusaoPasta(container, id) {
+  const pasta = _pastaAtual(container, id);
+  if (!pasta) return;
+  abrirModal(
+    'Excluir pasta',
+    `<p>Excluir a pasta <strong>${escHtml(pasta.nome)}</strong>? As fichas dela voltam para "Sem pasta".</p>`,
+    `<button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
+     <button class="btn btn-danger" id="btn-confirmar-excluir-pasta">Excluir</button>`
+  );
+  document.getElementById('btn-confirmar-excluir-pasta').addEventListener('click', () => {
+    window.fecharModal();
+    if (!_pastaAtual(container, id)) return;
+    alterarPastas(r => excluirPasta(r, id));
+    _redesenhar(container);
+  });
+}
+
+/** HTML do cartão de uma ficha; `comAlca` liga o arrastar e `pasta` é o nome escrito na busca. */
+function renderCharCard(p, comAlca, pasta = '') {
   const inicial = (p.nome || p.classe || '?')[0].toUpperCase();
   const textoClasses = montarTextoClassesCartao(p);
   const dadoVida = montarDadosVidaCartao(p);
@@ -470,21 +567,18 @@ function renderCharCard(p, comAlca) {
       ${comAlca ? '<span class="alca" data-ficha-alca aria-hidden="true">&#x2630;</span>' : ''}
       <div class="char-avatar">${p.imagem ? `<img src="${escHtml(p.imagem)}" alt="">` : escHtml(inicial)}</div>
       <div class="char-info">
-        <div class="char-nome">${escHtml(p.nome) || 'Sem nome'}</div>
+        <div class="char-linha">
+          <div class="char-nome">${escHtml(p.nome) || 'Sem nome'}</div>
+          <span class="char-nivel">Nv. ${escHtml(p.nivel ?? 1)}</span>
+        </div>
         <div class="char-detalhe">
           ${escHtml(p.especie || '')} ${textoClasses}
           ${dadoVida ? `&middot; ${dadoVida}` : ''}
         </div>
-        ${p.campanha_id ? `<span class="badge badge-secondary char-mesa" data-mesa="${escHtml(p.campanha_id)}">${escHtml(_textoMesa(p.campanha_id))}</span>` : ''}
+        ${pasta ? `<div class="char-detalhe char-pasta">Pasta: ${escHtml(pasta)}</div>` : ''}
+        ${p.campanha_id ? `<div class="char-mesa" data-mesa="${escHtml(p.campanha_id)}">${escHtml(_textoMesa(p.campanha_id))}</div>` : ''}
       </div>
-      <div class="char-nivel">Nv. ${escHtml(p.nivel ?? 1)}</div>
-      <div class="char-actions">
-        <button class="btn btn-sm btn-secondary" data-ficha-acao="mover" title="Mover para pasta" aria-label="Mover para pasta">&#x1F4C1;</button>
-        <button class="btn btn-sm btn-secondary" data-ficha-acao="compartilhar" title="Compartilhar" aria-label="Compartilhar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="vertical-align:-2px"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></button>
-        <button class="btn btn-sm btn-secondary" data-action="exportar-individual" title="Exportar este personagem (arquivo só com ele)">&#x21E9;</button>
-        <button class="btn btn-sm btn-secondary" data-action="duplicar" title="Duplicar">&#x2398;</button>
-        <button class="btn btn-sm btn-danger" data-action="excluir" title="Excluir">&times;</button>
-      </div>
+      <button type="button" class="btn-mais" data-ficha-menu aria-label="Ações de ${escHtml(p.nome) || 'Sem nome'}">&#8943;</button>
     </div>
   `;
 }

@@ -1,7 +1,7 @@
 // Pastas e ordenação na tela Personagens (#137).
 import { test, expect } from '@playwright/test';
 import { NOVO, semearPersonagem } from '../helpers.mjs';
-import { abrirSite, assentar, clicarBotaoFicha } from './helpers-regras.mjs';
+import { abrirSite, assentar, clicarBotaoFicha, escolherNoMenu } from './helpers-regras.mjs';
 
 const FICHAS = [
   { id: 'p-ana', nome: 'Ana', classe: 'Mago', nivel: 1, especie: 'Humano', criado_em: '2026-01-01T00:00:00.000Z' },
@@ -18,9 +18,18 @@ async function abrirLista(context) {
   return lado;
 }
 
+/** Escolhe uma ação do menu ⋯ da lista. */
+const daLista = (page, acao) => escolherNoMenu(page, page.locator('#btn-mais-lista'), acao);
+
+/** Escolhe uma ação do menu ⋯ da ficha do cartão. */
+const daFicha = (page, cartao, acao) => escolherNoMenu(page, cartao.locator('[data-ficha-menu]'), acao);
+
+/** Escolhe uma ação do menu ⋯ da pasta. */
+const daPasta = (page, nome, acao) => escolherNoMenu(page, pasta(page, nome).locator('[data-pasta-menu]'), acao);
+
 /** Cria uma pasta pelo popup. */
 async function criar(page, nome) {
-  await page.locator('#btn-nova-pasta').click();
+  await daLista(page, '#btn-nova-pasta');
   await page.locator('#pasta-nome').fill(nome);
   await page.locator('#btn-salvar-pasta').click();
   await expect(page.locator('#pasta-nome')).toBeHidden();
@@ -28,7 +37,7 @@ async function criar(page, nome) {
 
 /** Move a ficha pelo popup, escolhendo o card do destino. */
 async function mover(page, nomeFicha, destino) {
-  await page.locator('.char-card', { hasText: nomeFicha }).locator('[data-ficha-acao="mover"]').click();
+  await daFicha(page, page.locator('.char-card', { hasText: nomeFicha }), '[data-ficha-acao="mover"]');
   await page.locator('#modal-corpo .opcao-card', { hasText: destino }).click();
 }
 
@@ -49,19 +58,19 @@ test('criar, renomear e excluir pasta; nome repetido é recusado', async ({ cont
   await expect(pasta(page, 'Mesa de terça')).not.toHaveAttribute('open', '');
   await expect(soltas(page)).toHaveCount(3);
 
-  await page.locator('#btn-nova-pasta').click();
+  await daLista(page, '#btn-nova-pasta');
   await page.locator('#pasta-nome').fill('MESA DE TERCA');
   await page.locator('#btn-salvar-pasta').click();
   await expect(page.locator('#pasta-erro')).toHaveText('Já existe uma pasta com esse nome.');
   await page.locator('#modal-acoes button', { hasText: 'Cancelar' }).click();
 
   await mover(page, 'Ana', 'Mesa de terça');
-  await pasta(page, 'Mesa de terça').locator('[data-pasta-acao="renomear"]').click();
+  await daPasta(page, 'Mesa de terça', '[data-pasta-acao="renomear"]');
   await page.locator('#pasta-nome').fill('Antigas');
   await page.locator('#btn-salvar-pasta').click();
-  await expect(pasta(page, 'Antigas').locator('.pasta-total')).toHaveText('(1)');
+  await expect(pasta(page, 'Antigas').locator('.pasta-total')).toHaveText('1 ficha');
 
-  await pasta(page, 'Antigas').locator('[data-pasta-acao="excluir"]').click();
+  await daPasta(page, 'Antigas', '[data-pasta-acao="excluir"]');
   await page.locator('#btn-confirmar-excluir-pasta').click();
   await expect(page.locator('details.pasta')).toHaveCount(0);
   await expect(page.locator('.char-card')).toHaveCount(3);
@@ -75,11 +84,11 @@ test('mover cria pasta pelo popup, volta para "Sem pasta" e não toca na ficha',
     [localStorage.getItem('dnd_personagens'), localStorage.getItem('dnd_sync_queue')]);
   const antes = await estado();
 
-  await page.locator('.char-card', { hasText: 'Bia' }).locator('[data-ficha-acao="mover"]').click();
+  await daFicha(page, page.locator('.char-card', { hasText: 'Bia' }), '[data-ficha-acao="mover"]');
   await page.locator('[data-mover-acao="nova"]').click();
   await page.locator('#pasta-nome').fill('Nova');
   await page.locator('#btn-salvar-pasta').click();
-  await expect(pasta(page, 'Nova').locator('.pasta-total')).toHaveText('(1)');
+  await expect(pasta(page, 'Nova').locator('.pasta-total')).toHaveText('1 ficha');
 
   await pasta(page, 'Nova').locator('summary').click();
   await mover(page, 'Bia', 'Sem pasta');
@@ -133,15 +142,15 @@ test('duplicada fica na pasta; excluída sai da contagem; importada entra sem pa
   await mover(page, 'Ana', 'Mesa');
   await pasta(page, 'Mesa').locator('summary .pasta-nome').click();
 
-  await pasta(page, 'Mesa').locator('[data-action="duplicar"]').click();
-  await expect(pasta(page, 'Mesa').locator('.pasta-total')).toHaveText('(2)');
+  await daFicha(page, pasta(page, 'Mesa').locator('.char-card'), '[data-action="duplicar"]');
+  await expect(pasta(page, 'Mesa').locator('.pasta-total')).toHaveText('2 fichas');
 
-  await pasta(page, 'Mesa').locator('.char-card').first().locator('[data-action="excluir"]').click();
+  await daFicha(page, pasta(page, 'Mesa').locator('.char-card').first(), '[data-action="excluir"]');
   await page.locator('#btn-confirmar-excluir').click();
-  await expect(pasta(page, 'Mesa').locator('.pasta-total')).toHaveText('(1)');
+  await expect(pasta(page, 'Mesa').locator('.pasta-total')).toHaveText('1 ficha');
 
   const escolha = page.waitForEvent('filechooser');
-  await page.locator('#btn-importar').click();
+  await daLista(page, '#btn-importar');
   await (await escolha).setFiles({
     name: 'ficha.json',
     mimeType: 'application/json',
@@ -166,10 +175,10 @@ test('390px: nome hostil não vira HTML e nome longo sem espaço não estoura', 
   /** Largura que sobra para fora do corpo do popup ou dos cards dele. */
   const estouro = () => page.locator('#modal-corpo').evaluate((corpo) =>
     Math.max(...[corpo, ...corpo.querySelectorAll('.opcao-card')].map((el) => el.scrollWidth - el.clientWidth)));
-  await page.locator('.char-card', { hasText: 'Ana' }).locator('[data-ficha-acao="mover"]').click();
+  await daFicha(page, page.locator('.char-card', { hasText: 'Ana' }), '[data-ficha-acao="mover"]');
   expect(await estouro(), 'popup Mover para pasta').toBeLessThanOrEqual(1);
   await page.locator('#modal-acoes button', { hasText: 'Cancelar' }).click();
-  await pasta(page, 'WWWW').locator('[data-pasta-acao="excluir"]').click();
+  await daPasta(page, 'WWWW', '[data-pasta-acao="excluir"]');
   expect(await estouro(), 'popup Excluir pasta').toBeLessThanOrEqual(1);
   expect(erros, erros.join('; ')).toEqual([]);
 });
@@ -180,7 +189,7 @@ test('voltar do navegador com popup aberto: salvar não desenha a lista sobre a 
   await semearPersonagem(page, { nome: 'Ana', classe: 'Mago' }, 'p-ana');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await assentar(page);
-  await page.locator('#btn-nova-pasta').click();
+  await daLista(page, '#btn-nova-pasta');
   await page.locator('#pasta-nome').fill('Mesa');
   await page.goBack();
   await expect(page.locator('#btn-area-personagens')).toBeVisible();
@@ -196,7 +205,7 @@ test('destino que sumiu com o popup "Mover" aberto não tira a ficha da pasta', 
   await criar(page, 'Destino');
   await mover(page, 'Ana', 'Atual');
   await pasta(page, 'Atual').locator('summary .pasta-nome').click();
-  await pasta(page, 'Atual').locator('[data-ficha-acao="mover"]').click();
+  await daFicha(page, pasta(page, 'Atual').locator('.char-card'), '[data-ficha-acao="mover"]');
   await page.evaluate(() => {
     const reg = JSON.parse(localStorage.getItem('dnd_pastas'));
     reg.pastas = reg.pastas.filter((p) => p.nome !== 'Destino');
@@ -205,7 +214,7 @@ test('destino que sumiu com o popup "Mover" aberto não tira a ficha da pasta', 
   await page.locator('#modal-corpo .opcao-card', { hasText: 'Destino' }).click();
 
   await expect(page.getByText('Essa pasta não existe mais.')).toBeVisible();
-  await expect(pasta(page, 'Atual').locator('.pasta-total')).toHaveText('(1)');
+  await expect(pasta(page, 'Atual').locator('.pasta-total')).toHaveText('1 ficha');
 });
 
 test('excluir pela ficha tira o vínculo da pasta', async ({ context }) => {

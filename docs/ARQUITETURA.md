@@ -40,13 +40,14 @@ build: o navegador carrega os módulos como estão no repositório.
 |---|---|
 | `app.js` | Router SPA (hash), init, registro do Service Worker, botão de reportar bug |
 | `pages/home.js` | Tela inicial: cartões Personagens, Mesas e HomeBrew (os dois últimos desativados) |
-| `pages/personagens.js` | Lista de fichas: pastas, ordenação, import/export |
+| `pages/personagens.js` | Lista de fichas: pastas, ordenação, busca (a partir de 8 fichas), import/export; duas colunas a partir de 1.100 px |
 | `pages/campanhas.js` | Mesas: lista, tela da mesa, entrada por convite e ficha do jogador só para leitura |
 | `pages/compartilhada.js` | Tela `#compartilhada/{codigo}`: ficha de outra pessoa só para leitura, com opção de salvar uma cópia |
 | `conta.js` | Barra da conta Google e sincronização, usadas pelas duas telas acima |
 | `compartilhar-ui.js` | Popups de compartilhar uma ficha e de abrir uma ficha por código, usados pela lista |
 | `pastas.js` | Registro das pastas no aparelho e na conta; não grava em ficha nem usa a fila |
 | `arrastar.js` | Arrastar e soltar pela alça ☰ (mouse e toque) |
+| `menu-acoes.js` | Menu ⋯ de ações sobre o popup global (`abrirMenuAcoes`), usado pela lista, pela ficha e pela pasta |
 | `pages/creator.js` | Entrada da rota do criador: monta o estado inicial, pergunta se o jogador continua o rascunho e chama o wizard |
 | `pages/sheet.js` | Entrada da rota da ficha: carrega o personagem, roda as migrações e chama o render |
 | `creator/*.js` | Assistente de criação, um arquivo por passo — ver tabela abaixo |
@@ -360,6 +361,7 @@ atribuir direto. `scripts/verificar_extracao.py` checa isso a cada execução.
 ```
 app.js  → pages/{home,personagens,creator,sheet}.js
 pages/{home,personagens}.js → conta.js → pastas.js → regras-pastas.js, auth.js
+pages/personagens.js → menu-acoes.js → utils.js
 pages/sheet.js   → sheet/{estado,migracoes,ficha}.js → sheet/**
 pages/creator.js → creator/wizard.js → creator/passo-*.js
 sheet/**, creator/** → db.js (dados), store.js (persistência),
@@ -553,6 +555,9 @@ Regras que valem para qualquer mudança neste repositório.
   `restaurarEstadoDetails` (`sheet/ficha.js`) guardam o estado escolhido pelo
   jogador entre re-renders. Specs que precisam do conteúdo abrem o bloco no
   teste (`abrirBlocosRecursos`, em `testes/e2e/regras/helpers-regras.mjs`).
+- **Ação secundária vai para `abrirMenuAcoes`** (`menu-acoes.js`), com nome e,
+  quando o nome não basta, uma linha de explicação. O item da lista mostra só o
+  botão ⋯; ação destrutiva (`perigo`) fica no fim, separada.
 - **Celular primeiro.** Teste em largura de 390 px.
 - **Cada recurso aparece onde é usado.** Botão de usar uma característica fica no
   card em que o jogador a usa (conjuração no card Magias), não num painel

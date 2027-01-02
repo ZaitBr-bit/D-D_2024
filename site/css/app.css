@@ -1199,11 +1199,11 @@ button.chip-magia-ativa { cursor: pointer; }
 .area-card-desativada .area-icone { color: #9a9a9a; }
 
 /* --- Pastas e ordenação da lista --- */
-.ordem-linha { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.8rem; }
-.ordem-linha select { width: auto; flex: 0 1 200px; }
+.ordem-linha { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.ordem-linha .form-select { width: auto; flex: 1; min-width: 0; }
 .pasta { margin-bottom: 12px; }
 .pasta > summary {
-  display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; padding: 1px 2px 1px 12px; cursor: pointer;
   background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius);
 }
 .pasta > summary::before { content: '▸'; }
@@ -1213,8 +1213,7 @@ button.chip-magia-ativa { cursor: pointer; }
 .pasta-nome { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .pasta-total, .pasta-vazia { color: var(--text-muted); font-size: 0.8rem; }
 .pasta-solta h3 { font-size: 0.9rem; margin-bottom: 8px; color: var(--text-muted); }
-.alca { cursor: grab; color: var(--text-muted); padding: 4px; touch-action: none; user-select: none; }
-.char-actions { display: flex; gap: 4px; margin-left: 8px; }
+.alca { cursor: grab; color: var(--text-muted); padding: 4px; touch-action: none; user-select: none; display: flex; align-items: center; min-height: 44px; }
 .arrastar-clone { position: fixed; z-index: 9999; margin: 0; opacity: 0.85; pointer-events: none; box-shadow: var(--shadow-lg); }
 .arrastar-origem { opacity: 0.4; }
 .arrastar-alvo { outline: 2px dashed var(--primary); outline-offset: 2px; border-radius: var(--radius); }
@@ -1227,18 +1226,16 @@ button.chip-magia-ativa { cursor: pointer; }
 /* A posição da lista tocada é ajustada em creator/seletor-proficiencias.js, sem a ancoragem do navegador. */
 .modal-container:has(.escolha-proficiencia) { overflow-anchor: none; }
 #pasta-erro { color: var(--danger); font-size: 0.85rem; margin-top: 8px; }
-@media (max-width: 480px) {
-  .char-card { flex-wrap: wrap; }
-  .char-actions { flex-basis: 100%; justify-content: flex-end; margin-left: 0; }
-}
 
 /* --- Personagens: lista de fichas --- */
 .char-list { display: flex; flex-direction: column; gap: 10px; }
 .char-card {
-  display: flex; align-items: center; gap: 12px;
-  padding: 14px; cursor: pointer;
+  display: flex; align-items: center; gap: 10px;
+  cursor: pointer;
   transition: box-shadow 0.2s;
 }
+/* Vence o padding de .card no celular, inclusive no clone do arrasto; o espaço vem do gap da lista. */
+.card.char-card { padding: 8px 2px 8px 10px; margin-bottom: 0; }
 .char-card:hover { box-shadow: var(--shadow-lg); }
 .char-avatar {
   width: 48px; height: 48px; border-radius: 50%;
@@ -1255,10 +1252,71 @@ button.chip-magia-ativa { cursor: pointer; }
 }
 .char-info { flex: 1; min-width: 0; }
 .char-mesa, .char-compartilhada { margin-top: 4px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.char-mesa + .char-compartilhada { margin-left: 4px; }
+.char-card .char-mesa { font-size: 0.75rem; font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
 .char-nome { font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
 .char-detalhe { font-size: 0.8rem; color: var(--text-muted); }
-.char-nivel { font-size: 0.85rem; font-weight: 700; color: var(--primary); }
+/* Só a lista de personagens: Mesas usa .char-avatar, .char-nome e .char-detalhe. */
+.char-card .char-avatar { width: 44px; height: 44px; }
+.char-card .char-detalhe { overflow-wrap: anywhere; }
+.char-linha { display: flex; align-items: baseline; gap: 8px; }
+.char-linha .char-nome { flex: 1; min-width: 0; }
+.char-nivel { font-size: 0.85rem; font-weight: 700; color: var(--primary); white-space: nowrap; }
+
+/* Botão ⋯ e o de sincronizar: 44 × 44 px. */
+.btn-mais {
+  width: 44px; height: 44px; flex-shrink: 0; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; border: 0; border-radius: 50%;
+  color: var(--text); font: inherit; font-size: 1.3rem; cursor: pointer;
+}
+.btn-mais:hover, .btn-mais:focus-visible { background: var(--border-light); }
+.btn-mais.com-borda { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); }
+
+/* Tela Personagens: topo compacto. */
+#app-content:has(.personagens) { padding-top: 10px; }
+.conta-linha { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 4px; }
+.conta-linha img, .conta-inicial { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; }
+.conta-inicial { display: flex; align-items: center; justify-content: center; background: var(--accent); color: #fff; font-size: 0.9rem; font-weight: 700; }
+.conta-texto { flex: 1; min-width: 0; line-height: 1.3; }
+.conta-texto b { display: block; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conta-texto small { font-size: 0.75rem; color: var(--text-muted); }
+.personagens-titulo { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.personagens-titulo h2 { flex: 1; min-width: 0; font-size: 1.1rem; }
+.total-fichas { color: var(--text-muted); font-weight: 400; font-size: 0.9rem; margin-left: 4px; }
+#btn-novo-personagem { min-height: 44px; }
+.personagens .search-box { margin-bottom: 8px; }
+#busca-personagens { display: block; min-height: 44px; }
+.personagens .ordem-linha { margin-bottom: 8px; }
+.personagens .ordem-linha .form-select { min-height: 44px; padding-block: 6px; font-size: 0.9rem; }
+#btn-inverter-ordem { width: 44px; height: 44px; padding: 0; }
+/* Alça com 44 px de toque; a margem negativa ocupa o respiro vizinho sem deslocar o texto. */
+.personagens .alca { width: 44px; flex-shrink: 0; justify-content: center; margin: 0 -11px; }
+/* Na pasta, a margem esquerda menor não cobre o marcador de abrir. */
+.personagens .pasta > summary .alca { margin-left: -8px; }
+.personagens .pasta { margin-bottom: 8px; }
+.personagens .pasta-solta h3 { margin-bottom: 6px; }
+
+/* Menu de ações (menu-acoes.js). */
+.menu-acoes { display: flex; flex-direction: column; }
+.menu-acao {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 8px 6px;
+  background: none; border: 0; border-bottom: 1px solid var(--border-light);
+  color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.menu-acao:last-child { border-bottom: 0; }
+.menu-acao svg { width: 22px; height: 22px; flex-shrink: 0; color: var(--text-muted); }
+.menu-acao-texto { min-width: 0; overflow-wrap: anywhere; }
+.menu-acao small { display: block; color: var(--text-muted); font-size: 0.75rem; }
+.menu-acao.perigo, .menu-acao.perigo svg { color: var(--danger); }
+.menu-acao.perigo:not(:first-child) { margin-top: 10px; border-top: 1px solid var(--border); }
+
+/* Personagens no computador: 1.160 px e fichas em duas colunas. */
+@media screen and (min-width: 1100px) {
+  #app-content:has(.lista-personagens),
+  #app-content:has(.lista-personagens) ~ #rodape-atribuicao { max-width: 1160px; }
+  .personagens .ordem-linha .form-select { flex: 0 0 240px; }
+  .lista-personagens .char-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
 
 /* --- Vazia state --- */
 .empty-state {
@@ -2454,8 +2512,9 @@ button.chip-magia-ativa { cursor: pointer; }
 .mesa-jogador:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 .mesa-perigo { min-width: 44px; min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 0.8rem; color: var(--danger); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .mesa-perigo:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-/* O título do popup é o nome de outra conta, que pode não ter espaços. */
-.modal-container:has([data-mesa-popup], [data-compartilhar-popup]) .modal-header h2 { min-width: 0; overflow-wrap: anywhere; }
+/* O título do popup é um nome digitado (ficha, pasta ou outra conta), que pode não ter espaços. */
+.modal-container:has([data-mesa-popup], [data-compartilhar-popup], .menu-acoes) .modal-header h2 { min-width: 0; overflow-wrap: anywhere; }
+.modal-container:has(.menu-acoes) .modal-fechar { flex-shrink: 0; }
 .mesa-popup-fichas { padding-left: 18px; overflow-wrap: anywhere; }
 .mesa-popup-texto { overflow-wrap: anywhere; }
 .mesa-popup-texto p { margin-bottom: 8px; }

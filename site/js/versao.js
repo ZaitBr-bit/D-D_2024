@@ -13,13 +13,64 @@
 // ============================================================
 
 /** Versão exibida no header e marcada como atual na lista de notas. */
-export const VERSAO_ATUAL = '3.7.0';
+export const VERSAO_ATUAL = '3.8.0';
 
 // Cada entrada é uma versão. `melhorias` e `correcoes` são listas de
 // grupos, e cada grupo tem um título curto e seus itens. O emoji do
 // grupo entra no próprio título -- é o que separa visualmente melhoria
 // de correção sem depender de cor.
 export const NOTAS_VERSAO = [
+  {
+    versao: '3.8.0',
+    data: '2027-01-02',
+    rotulo: 'Criação e lista',
+    resumo: 'A criação de personagem foi refeita para o celular e para o computador, e a lista de personagens ficou mais limpa.',
+    melhorias: [
+      {
+        grupo: '🧭 Criação sem perder escolhas',
+        itens: [
+          'Voltar a um passo não apaga mais nada. Ao trocar de classe, espécie ou antecedente, um aviso mostra '
+            + 'o que continua, o que você escolhe de novo e o que sai.',
+          'Uma linha acima dos botões diz o que falta no passo. Tocar nela leva ao ponto.',
+          'A criação fica salva no aparelho: ao voltar, dá para continuar de onde parou. Sair da conta apaga '
+            + 'esse rascunho.',
+        ],
+      },
+      {
+        grupo: '📱 Telas novas da criação',
+        itens: [
+          'Classe, espécie e antecedente escolhidos ficam no topo, com os detalhes e o botão de trocar.',
+          'Perícias, ferramentas e talentos são escolhidos em cards, com a explicação do livro ao tocar no nome.',
+          'Os antecedentes que aumentam o atributo principal da classe aparecem com "Bom para" a classe.',
+          'Atributos mostram a conta inteira: o valor com o bônus do antecedente e, embaixo, o Modificador.',
+          'Equipamento mostra "O que você leva", com o botão Equipar e um aviso se a armadura ficou na mochila.',
+          'Magias tem uma aba para cada escolha, com contador.',
+          'Detalhes mostra primeiro o obrigatório e tem "Confira seu personagem", com um resumo de cada passo.',
+          'No computador, a criação usa a largura da tela, em duas colunas.',
+        ],
+      },
+      {
+        grupo: '👥 Lista de personagens',
+        itens: [
+          'As ações de cada ficha, de cada pasta e da lista ficam no botão ⋯, com o nome de cada uma. '
+            + 'Sair da conta também está lá.',
+          'Fichas mais compactas, em duas colunas no computador.',
+          'Ordem nova: "Alterados por último".',
+          'Com 8 fichas ou mais aparece a busca por nome, espécie, classe ou mesa.',
+        ],
+      },
+    ],
+    correcoes: [
+      {
+        grupo: '🔧 Criação',
+        itens: [
+          'Trocar de classe não descarta mais a escolha feita na classe nova, como a Ordem Divina do Clérigo.',
+          'A mesma perícia não pode mais ser escolhida duas vezes, nem repetir uma que o antecedente já dá.',
+          'Trocar o pacote de equipamento retira o dinheiro do pacote antigo, mesmo que parte já tenha sido gasta.',
+        ],
+      },
+    ],
+  },
   {
     versao: '3.7.0',
     data: '2026-12-31',

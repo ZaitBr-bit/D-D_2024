@@ -1,6 +1,6 @@
 // ============================================================
-// Home com personagens: o botão "+ Novo Personagem" fica no cabeçalho, ao lado
-// do título "Meus Personagens", pequeno, e não mais embaixo da lista.
+// Lista com personagens: o botão "+ Novo" fica no cabeçalho, ao lado
+// do título "Meus personagens", pequeno, e não mais embaixo da lista.
 // ============================================================
 import { test, expect } from '@playwright/test';
 import { ATRIBUTOS_REGRAS, NOVO, abrirFicha, assentar } from './helpers-regras.mjs';
@@ -22,15 +22,16 @@ for (const largura of [1138, 390]) {
 
     const botao = page.locator('#btn-novo-personagem');
     await expect(botao).toBeVisible();
-    await expect(botao).toContainText('Novo Personagem');
+    await expect(botao).toContainText('Novo');
 
     // Mesmo cabeçalho do título, acima do primeiro card e sem ocupar a linha inteira.
-    const titulo = await page.getByRole('heading', { name: 'Meus Personagens' }).boundingBox();
+    const titulo = await page.getByRole('heading', { name: 'Meus personagens' }).boundingBox();
     const caixa = await botao.boundingBox();
     const card = await page.locator('.char-card').first().boundingBox();
     expect(caixa.y + caixa.height).toBeLessThan(card.y);
     expect(caixa.y).toBeLessThan(titulo.y + titulo.height + 60);
-    expect(caixa.height).toBeLessThanOrEqual(40);
+    // 44 px é o alvo de toque mínimo.
+    expect(caixa.height).toBeLessThanOrEqual(48);
     expect(caixa.width).toBeLessThan(largura * 0.6);
 
     // O botão grande de baixo não existe mais.

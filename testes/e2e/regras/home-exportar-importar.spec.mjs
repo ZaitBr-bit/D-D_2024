@@ -16,7 +16,7 @@
 // ============================================================
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { ATRIBUTOS_REGRAS, NOVO, abrirSite, assentar } from './helpers-regras.mjs';
+import { ATRIBUTOS_REGRAS, NOVO, abrirSite, assentar, escolherNoMenu } from './helpers-regras.mjs';
 import { semearPersonagem } from '../helpers.mjs';
 
 const ID = 'regras-exp-imp';
@@ -65,7 +65,7 @@ test('home: exportar e importar de volta preserva o personagem inteiro', async (
 
   // ---------- IDA: exportar ----------
   const baixando = page.waitForEvent('download');
-  await page.locator('#btn-exportar').click();
+  await escolherNoMenu(page, page.locator('#btn-mais-lista'), '#btn-exportar');
   const arquivo = await baixando;
   expect(arquivo.suggestedFilename(),
     'o arquivo exportado deveria ser um .json').toMatch(/^dnd_personagens_\d+\.json$/);

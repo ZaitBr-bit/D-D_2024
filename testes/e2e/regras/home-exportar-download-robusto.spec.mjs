@@ -56,13 +56,14 @@ async function abrirHome(context) {
 }
 
 /**
- * Toca no botão, espera o download e 1,5 s a mais, e devolve o registro.
+ * Abre o menu ⋯, toca na ação, espera o download e 1,5 s a mais, e devolve o registro.
  * O intervalo é o que separa "revogou junto com o clique" de "revogou
  * depois que o navegador já leu o blob".
  */
-async function registroDoDownload(page, seletor) {
+async function registroDoDownload(page, menu, seletor) {
+  await page.locator(menu).first().tap();
   const baixando = page.waitForEvent('download');
-  await page.locator(seletor).first().tap();
+  await page.locator(`#modal-corpo ${seletor}`).tap();
   await baixando;
   await page.waitForTimeout(1500);
   return page.evaluate(() => window.__downloads);
@@ -81,10 +82,10 @@ function afirmarDownloadRobusto(registro) {
 
 test('#114: Exportar Todos mantém a âncora no documento e não revoga o blob junto do clique', async ({ context }) => {
   const page = await abrirHome(context);
-  afirmarDownloadRobusto(await registroDoDownload(page, '#btn-exportar'));
+  afirmarDownloadRobusto(await registroDoDownload(page, '#btn-mais-lista', '#btn-exportar'));
 });
 
 test('#114: exportar individual mantém a âncora no documento e não revoga o blob junto do clique', async ({ context }) => {
   const page = await abrirHome(context);
-  afirmarDownloadRobusto(await registroDoDownload(page, '[data-action="exportar-individual"]'));
+  afirmarDownloadRobusto(await registroDoDownload(page, '[data-ficha-menu]', '[data-action="exportar-individual"]'));
 });

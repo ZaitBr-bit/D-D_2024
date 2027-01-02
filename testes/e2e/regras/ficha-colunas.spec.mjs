@@ -207,7 +207,7 @@ function contarOuvintes() {
   window.__contagem = () => ({ resize: ouvintes.size, observadores: observadores.size });
 }
 
-test('sair da ficha devolve a página aos 800 px e desliga observador e ouvintes', async ({ context }) => {
+test('sair da ficha tira o layout dela e desliga observador e ouvintes', async ({ context }) => {
   await context.addInitScript(contarOuvintes);
   const { page, erros } = await ficha(context, GUERREIRO, 'colunas-saida');
   const contagem = () => page.evaluate(() => window.__contagem());
@@ -222,7 +222,8 @@ test('sair da ficha devolve a página aos 800 px e desliga observador e ouvintes
 
   await page.locator('#btn-voltar').click();
   await expect(page.locator('#header-titulo')).toContainText('Personagens');
-  expect(Math.round((await caixa(page, '#app-content')).width)).toBe(800);
+  // A lista tem largura própria de 1.160 px; a classe é o que marca o layout da ficha.
+  await expect(page.locator('html')).not.toHaveClass(/ficha-aberta/);
   const saida = await contagem();
   // Página recarregada fora da ficha: a contagem de quem nunca a abriu.
   await page.reload();

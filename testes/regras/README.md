@@ -380,6 +380,17 @@ As regras puras dessas telas (`regras-criacao-apresentacao.js`) e os exemplos de
 em `unidade/criacao-apresentacao.test.mjs`; as pendências, com o campo `aba`, em
 `unidade/criacao-pendencias.test.mjs`.
 
+## Specs da tela Personagens
+
+| Spec | O que confronta |
+|---|---|
+| `personagens-menus.spec.mjs` | Menus ⋯ da lista, da ficha e da pasta, alvos de 44 px, medidas em 390 px, nome longo sem sobrepor o ⋯, toque duplo e ficha excluída com o menu aberto |
+| `personagens-busca.spec.mjs` | Busca a partir de 8 fichas, lista única com a pasta escrita, texto e cursor mantidos no redesenho e a ordem "Alterados por último" |
+| `personagens-computador.spec.mjs` | A partir de 1.100 px: 1.160 px, duas colunas também nas pastas, arrastar da segunda coluna e as demais telas com a largura de antes |
+
+A ordenação e a busca (`regras-pastas.js`) ficam em `unidade/pastas.test.mjs`; o arrastar, em
+`pastas-arrastar.spec.mjs`.
+
 ## Por que os specs Playwright vivem em `testes/e2e/regras/`
 
 `testes/regras/` guarda catálogo e motores de `node:test` — zero dependência

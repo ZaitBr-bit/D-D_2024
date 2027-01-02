@@ -1,7 +1,7 @@
 // Compartilhamento de ficha (compartilhar.js): documento público, atualização, encerramento e registro local.
 import { test, expect } from '@playwright/test';
 import { semearPersonagem } from '../helpers.mjs';
-import { ATRIBUTOS_REGRAS, clicarBotaoFicha } from './helpers-regras.mjs';
+import { ATRIBUTOS_REGRAS, clicarBotaoFicha, escolherNoMenu } from './helpers-regras.mjs';
 import { SITE, abrirComo, abrirSemConta, chamarAuth, prepararContexto } from './campanha-helpers.mjs';
 
 const DOCUMENTOS = 'http://127.0.0.1:8080/v1/projects/demo-dnd/databases/(default)/documents';
@@ -564,12 +564,13 @@ const cartao = (page, pid) => page.locator(`.char-card[data-id="${pid}"]`);
 /** Vai para a lista de personagens. */
 async function irParaLista(page) {
   await page.evaluate(() => { location.hash = '#personagens'; });
-  await expect(page.locator('#btn-importar')).toBeVisible();
+  // Lista vazia mostra os botões na tela; com fichas eles ficam no ⋯.
+  await expect(page.locator('#app-content :is(#btn-importar, #btn-mais-lista)').first()).toBeVisible();
 }
 
 /** Abre o popup de compartilhar pelo botão do cartão. */
 async function abrirPopupCompartilhar(page, pid) {
-  await cartao(page, pid).locator('[data-ficha-acao="compartilhar"]').click();
+  await escolherNoMenu(page, cartao(page, pid).locator('[data-ficha-menu]'), '[data-ficha-acao="compartilhar"]');
   await expect(page.locator('#modal-overlay')).toBeVisible();
 }
 
@@ -600,7 +601,9 @@ async function criarLink(page, pid) {
 
 /** Digita a entrada em "Abrir com código" e confirma pelo botão ou por Enter. */
 async function abrirPorCodigo(page, entrada, { enter = false } = {}) {
-  await page.locator('#btn-abrir-codigo').click();
+  const mais = page.locator('#btn-mais-lista');
+  if (await mais.count()) await escolherNoMenu(page, mais, '#btn-abrir-codigo');
+  else await page.locator('#app-content #btn-abrir-codigo').click();
   const campo = page.locator('#campo-codigo-ficha');
   await campo.fill(entrada);
   if (enter) await campo.press('Enter');
@@ -737,16 +740,25 @@ test('lista: a 390 px, com nome longo e pasta, os botões ficam dentro do cartã
   const page = await abrirSemConta(browser);
   await semearPersonagem(page, { ...SEMENTE, nome: 'N'.repeat(60) }, 'longo');
   await irParaLista(page);
-  await page.locator('#btn-nova-pasta').click();
+  await escolherNoMenu(page, page.locator('#btn-mais-lista'), '#btn-nova-pasta');
   await page.locator('#pasta-nome').fill('Campanha');
   await page.locator('#btn-salvar-pasta').click();
-  const botoes = cartao(page, 'longo').locator('.char-actions button');
-  await expect(botoes).toHaveCount(5);
+  const botoes = cartao(page, 'longo').locator('button');
+  await expect(botoes).toHaveCount(1);
   const borda = await cartao(page, 'longo').boundingBox();
   for (const botao of await botoes.all()) {
     const caixa = await botao.boundingBox();
     expect(caixa.x).toBeGreaterThanOrEqual(borda.x);
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(borda.x + borda.width);
+  }
+  // As cinco ações ficam no menu do ⋯, dentro da largura da tela.
+  await botoes.click();
+  const acoes = page.locator('#modal-corpo .menu-acao');
+  await expect(acoes).toHaveCount(5);
+  for (const acao of await acoes.all()) {
+    const caixa = await acao.boundingBox();
+    expect(caixa.x).toBeGreaterThanOrEqual(0);
+    expect(caixa.x + caixa.width).toBeLessThanOrEqual(390);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await fechar(page);

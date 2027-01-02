@@ -22,6 +22,7 @@ const STATIC_ASSETS = [
   './js/pages/home.js',
   './js/pages/personagens.js',
   './js/conta.js',
+  './js/menu-acoes.js',
   './js/regras-pastas.js',
   './js/pastas.js',
   './js/arrastar.js',

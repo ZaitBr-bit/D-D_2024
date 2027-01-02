@@ -7,7 +7,9 @@ import { moverEspacoPara } from './espacos-inventario.js';
 import { semAcento } from './utils.js';
 
 export const TAMANHO_MAX_NOME = 40;
-export const CRITERIOS = ['nome', 'criacao', 'nivel', 'classe', 'especie'];
+export const CRITERIOS = ['nome', 'criacao', 'nivel', 'classe', 'especie', 'alteracao'];
+/** Total de fichas a partir do qual a lista mostra a busca. */
+export const MINIMO_PARA_BUSCA = 8;
 
 /** Registro sem pastas, na ordem padrão. */
 export function registroVazio() {
@@ -114,13 +116,30 @@ const COMPARADORES = {
   nivel: (a, b) => _nivelTotal(b) - _nivelTotal(a),
   classe: (a, b) => _texto(_classeInicial(a), _classeInicial(b)),
   especie: (a, b) => _texto(a.especie, b.especie),
+  alteracao: (a, b) => _texto(b.atualizado_em, a.atualizado_em),
 };
 
 /** Cópia ordenada das fichas. `invertida` inverte o critério, não o desempate por nome. */
 export function ordenarFichas(fichas, ordem) {
   const comparar = COMPARADORES[ordem?.criterio] || COMPARADORES.nome;
   const sinal = ordem?.invertida ? -1 : 1;
-  return [...fichas].sort((a, b) => sinal * comparar(a, b) || _texto(a.nome, b.nome));
+  // Na ordem por alteração, ficha sem data fica no fim também com a ordem invertida.
+  const semData = (p) => ordem?.criterio === 'alteracao' && !p.atualizado_em;
+  return [...fichas].sort((a, b) => semData(a) - semData(b) || sinal * comparar(a, b) || _texto(a.nome, b.nome));
+}
+
+/**
+ * Fichas em que cada palavra do termo aparece no nome, espécie, classes, subclasses ou mesa,
+ * sem diferenciar acento nem maiúscula. `nomeDaMesa(campanha_id)` devolve o nome ou ''.
+ */
+export function filtrarFichas(fichas, termo, nomeDaMesa) {
+  const palavras = _chaveNome(termo).split(/\s+/).filter(Boolean);
+  return fichas.filter((p) => {
+    const classes = classesDe(p).flatMap((c) => [c.classe, c.subclasse]);
+    const mesa = p.campanha_id ? nomeDaMesa(p.campanha_id) : '';
+    const alvo = _chaveNome([p.nome, p.especie, ...classes, mesa].join(' '));
+    return palavras.every((palavra) => alvo.includes(palavra));
+  });
 }
 
 /** Distribui as fichas pelas pastas, na ordem das pastas e com as fichas ordenadas. */

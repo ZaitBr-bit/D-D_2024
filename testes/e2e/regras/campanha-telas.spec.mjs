@@ -133,6 +133,9 @@ test('convite, entrada por código e por link, fichas na mesa, saída e exclusã
   const alheio = outro.locator('.mesa-perfil[data-pid="tela-mago"]');
   await expect(alheio).toContainText('Elora');
   await expect(alheio).toContainText('Mago 3');
+  // O avatar de Mesas não acompanha o da lista de personagens (44 px).
+  await expect(alheio.locator('.char-avatar')).toHaveCSS('width', '48px');
+  await expect(alheio.locator('.char-avatar')).toHaveCSS('height', '48px');
   await expect(outro.locator('#app-content')).not.toContainText(/PV|CA \d|Caído|Teia|segredo/);
   await expect(outro.locator('.mesa-perfil[data-pid="tela-xss"]')).toContainText(XSS);
   await expect(outro.locator('[data-ficha-mesa-acao]')).toHaveCount(0);
