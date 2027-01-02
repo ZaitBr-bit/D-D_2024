@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test';
 import {
   abrirCard,
   confirmarPopup, estado, irPara, passoClasse, passoEspecie, preencherAte, marcarBonus, marcarOpcoes, opcoesOferecidas,
+  abrirComprar, escolherInstrumento, removerDoInventario,
 } from './criador-helpers.mjs';
 import { abrirSite, assentar, lerToastErro, passoAtual, personagemEmCriacao, personagemSalvo } from './helpers-regras.mjs';
 
@@ -173,10 +174,12 @@ test('trocar o instrumento do Bardo muda só o item, não a carteira', async ({ 
   await expect(page.locator('[data-equip-tipo="classe"][data-equip-letra="A"]')).toHaveClass(/selecionada/);
   const carteira = await ouro(page);
   expect(carteira).toBe(19);
-  await page.locator('.inv-item', { hasText: 'Adaga' }).locator('[data-equip-idx]').check();
+  const equipar = page.locator('.inv-item', { hasText: 'Adaga' }).locator('[data-equip-idx]');
+  await equipar.click();
+  await expect(equipar).toHaveAttribute('aria-pressed', 'true');
 
   for (const instrumento of ['Lira', 'Tambor', 'Violino']) {
-    await page.selectOption('#select-instrumento-classe', instrumento);
+    await escolherInstrumento(page, instrumento);
     await expect(page.locator('#lista-inventario')).toContainText(instrumento);
     expect(await ouro(page), `carteira depois de ${instrumento}`).toBe(carteira);
   }
@@ -190,8 +193,7 @@ test('trocar o instrumento do Bardo muda só o item, não a carteira', async ({ 
 test('trocar o jogo do antecedente atualiza o item do pacote sem mexer no dinheiro', async ({ context }) => {
   const { page, erros } = await abrirSite(context, '#criar');
   await preencherAte(page, GUERREIRO, 4);
-  await page.locator('.inv-item', { hasText: 'Perfume' }).locator('[data-remover-idx]').click();
-  await page.locator('#btn-confirmar-rem-inv').click();
+  await removerDoInventario(page, 'Perfume');
   const carteira = await ouro(page);
   await irPara(page, 2);
 
@@ -305,6 +307,7 @@ test('trocar de espécie tira o que a antiga deu; cancelar não muda nada', asyn
 test('ir ao primeiro passo e voltar ao último não altera o personagem', async ({ context }) => {
   const { page, erros } = await abrirSite(context, '#criar');
   await preencherAte(page, { ...MAGO, bonus: null }, 6);
+  await page.locator('details[data-details-id="criador-historia"] > summary').click();
   await page.locator('#det-historia').fill('Nasceu na torre.');
   await page.locator('#btn-prev').click();
   await expect.poll(() => passoAtual(page)).toBe(5);
@@ -339,6 +342,7 @@ test('trocar o pacote com o dinheiro já gasto zera a carteira antes de somar o 
   await preencherAte(page, GUERREIRO, 4);
   await page.locator('[data-equip-tipo="antecedente"][data-equip-letra="B"]').click();
   await expect(page.locator('[data-equip-tipo="antecedente"][data-equip-letra="B"]')).toHaveClass(/selecionada/);
+  await abrirComprar(page);
   await page.locator('#input-moeda-po').fill('5');
   await page.locator('[data-equip-tipo="antecedente"][data-equip-letra="A"]').click();
   await expect(page.locator('[data-equip-tipo="antecedente"][data-equip-letra="A"]')).toHaveClass(/selecionada/);

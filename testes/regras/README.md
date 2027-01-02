@@ -359,20 +359,26 @@ humana, no momento em que a entrada foi escrita. Se a curadoria errou (leu mal
 o livro ou mal o código), o teste passa dos dois lados e o erro não é pego
 aqui.
 
-## Specs das telas do criador (passos 1 a 4)
+## Specs das telas do criador
 
-Rodam em 390 × 844 e preenchem os passos pelos auxiliares de `../e2e/regras/criador-helpers.mjs`:
-`abrirCard` (abre "Trocar" antes de clicar na grade), `marcarOpcoes` e `opcoesOferecidas` (listas em
-cards dos popups) e `marcarBonus` (botões do bônus do antecedente).
+Os dos passos rodam em 390 × 844 (o de computador, a partir de 1.100 px) e preenchem os passos pelos auxiliares de
+`../e2e/regras/criador-helpers.mjs`: `abrirCard` (abre "Trocar" antes de clicar na grade), `marcarOpcoes` e
+`opcoesOferecidas` (listas em cards), `marcarBonus` (botões do bônus do antecedente), `abrirComprar` e
+`removerDoInventario` (passo Equipamento) e `abrirAba` (passo Magias).
 
 | Spec | O que confronta |
 |---|---|
 | `criador-escolhas.spec.mjs` | Perícia, ferramenta e talento em cards nos popups de espécie e de antecedente: popup sem marcar, busca, contador, opção de outra fonte fora da lista e cancelar |
 | `criador-escolha-topo.spec.mjs` | Escolha no topo nos passos Classe, Espécie e Antecedente, cards de informação, "Trocar", "a escolher", "Bom para {classe}" e os botões de bônus |
 | `criador-atributos.spec.mjs` | Passo Atributos: conta visível nas caixas, barra de métodos, perícias em cards, altura das perícias e 360/390 px sem rolagem lateral |
+| `criador-equipamento.spec.mjs` | Passo Equipamento: opções em linhas, "O que você leva", Equipar e o popup do item, aviso de armadura, instrumento em cards e o bloco "Comprar ou adicionar itens", que continua aberto depois de redesenhar |
+| `criador-magias.spec.mjs` | Passo Magias: abas com contador, preparadas a partir do grimório, busca, duas instâncias do Iniciado em Magia, pendência que abre a aba e altura da lista |
+| `criador-detalhes.spec.mjs` | Passo Detalhes: ordem da tela, idiomas, tamanho, blocos recolhidos, linha com o PV, "Confira seu personagem" e rascunho gravado antes desta versão |
+| `criador-computador.spec.mjs` | A partir de 1.100 px: 1.160 px, duas colunas nos sete passos, "Escolhidas" fixa, cards sem corte, altura sem blocos abertos e redimensionar sem perder escolhas |
 
 As regras puras dessas telas (`regras-criacao-apresentacao.js`) e os exemplos de uso das perícias ficam
-em `unidade/criacao-apresentacao.test.mjs`.
+em `unidade/criacao-apresentacao.test.mjs`; as pendências, com o campo `aba`, em
+`unidade/criacao-pendencias.test.mjs`.
 
 ## Por que os specs Playwright vivem em `testes/e2e/regras/`
 

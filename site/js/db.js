@@ -118,6 +118,20 @@ export async function getExemplosPericias() {
   ]));
 }
 
+// --- Alinhamentos ---
+
+/**
+ * Nome e texto dos 9 alinhamentos, dos parágrafos "**Ordeiro e Bom (OB).** ..." do capítulo 2.
+ * Falha de rede devolve {} e fica fora do cache.
+ * @returns {Promise<Object<string, {nome: string, texto: string}>>}
+ */
+export async function getAlinhamentos() {
+  const criacao = await fetchJSON('capitulo2_criacao.json');
+  const paragrafos = (criacao?.texto_completo || '')
+    .matchAll(/^\*\*(.+?) \((OB|NB|CB|ON|N|CN|OM|NM|CM)\)\.\*\*\s*(.+?)\s*$/gm);
+  return Object.fromEntries([...paragrafos].map(([, nome, sigla, texto]) => [sigla, { nome, texto }]));
+}
+
 // --- Origens ---
 
 /** Carrega todos os antecedentes */

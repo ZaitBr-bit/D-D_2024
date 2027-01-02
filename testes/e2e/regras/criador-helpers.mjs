@@ -106,6 +106,25 @@ export async function passoAtributos(page, c) {
   }
 }
 
+/** Marca o instrumento da classe nos cards; o já marcado fica como está. */
+export async function escolherInstrumento(page, nome) {
+  await marcarOpcoes(page, 'escolha-instrumento-classe', [nome]);
+}
+
+/** Abre o bloco "Comprar ou adicionar itens" do passo Equipamento, se estiver fechado. */
+export async function abrirComprar(page) {
+  const fechado = page.locator('details[data-details-id="criador-comprar"]:not([open]) > summary');
+  if (await fechado.count()) await fechado.click();
+}
+
+/** Remove o item da linha pelo popup dele, com a confirmação. */
+export async function removerDoInventario(page, nome) {
+  await page.locator('#lista-inventario .inv-item', { hasText: nome }).locator('[data-info-inv]').click();
+  await page.locator('#modal-corpo [data-remover-idx]').click();
+  await page.locator('#btn-confirmar-rem-inv').click();
+  await expect(page.locator('#modal-overlay')).toBeHidden();
+}
+
 /** Passo Equipamento: pacote da classe, instrumento (se houver) e pacote do antecedente. */
 export async function passoEquipamento(page, c) {
   const marcar = async (tipo, letra) => {
@@ -113,7 +132,7 @@ export async function passoEquipamento(page, c) {
     await card.click();
     await expect(card).toHaveClass(/selecionada/);
   };
-  if (c.instrumento) await page.selectOption('#select-instrumento-classe', c.instrumento);
+  if (c.instrumento) await escolherInstrumento(page, c.instrumento);
   await marcar('classe', c.equip[0]);
   await marcar('antecedente', c.equip[1]);
 }
@@ -127,20 +146,32 @@ export async function marcarPrimeiros(page, cards, alvo, qtd) {
   }
 }
 
+/** Abre a aba do passo Magias, se ela não é a atual. */
+export async function abrirAba(page, id) {
+  const botao = page.locator(`#tabs-magias [data-aba="${id}"]`);
+  await botao.click();
+  await expect(botao).toHaveAttribute('aria-selected', 'true');
+}
+
 /** Passo Magias: truques, magias da classe, preparadas do Mago e Iniciado em Magia. */
 export async function passoMagias(page, c) {
   if (c.truques !== undefined) {
-    await marcarPrimeiros(page, '#magias-lista [data-magia-nome]', '[data-creator-check]', c.truques);
-    await page.locator('[data-tab-circ="1"]').click();
+    if (c.truques) {
+      await abrirAba(page, 'truques');
+      await marcarPrimeiros(page, '#magias-lista [data-magia-nome]', '[data-creator-check]', c.truques);
+    }
+    await abrirAba(page, c.preparadasMago ? 'grimorio' : 'magias');
     await marcarPrimeiros(page, '#magias-lista [data-magia-nome]', '[data-creator-check]', c.magias);
-    if (c.preparadasMago) await marcarPrimeiros(page, '[data-mago-preparada]', null, c.preparadasMago);
+    if (c.preparadasMago) {
+      await abrirAba(page, 'preparadas');
+      await marcarPrimeiros(page, '#magias-lista [data-mago-preparada]', '[data-creator-check]', c.preparadasMago);
+    }
   }
-  // Cada clique acima redesenha o bloco do talento de forma assíncrona.
-  await assentar(page);
   for (const [i, im] of (c.iniciado || []).entries()) {
-    if (im.lista) await page.selectOption(`#im-lista-${i}`, im.lista);
+    await abrirAba(page, `talento-${i}`);
+    if (im.lista) await page.locator(`#im-lista-${i} input[value="${im.lista}"]`).check();
     await page.locator(`#im-lista-magias-${i} [data-im-magia]`).first().waitFor();
-    await page.selectOption(`#im-atributo-${i}`, im.atributo);
+    await page.locator(`#im-atributo-${i} input[value="${im.atributo}"]`).check();
     await marcarPrimeiros(page, `#im-lista-magias-${i} [data-im-magia]`, '[data-im-check]', 2);
     await page.locator(`#tabs-im-${i} [data-im-tab="c1"]`).click();
     await marcarPrimeiros(page, `#im-lista-magias-${i} [data-im-magia]`, '[data-im-check]', 1);

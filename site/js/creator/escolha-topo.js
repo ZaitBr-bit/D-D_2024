@@ -66,31 +66,37 @@ export function escolhaTopoHtml({
   if (!nome) return cabecalho + gradeHtml;
   return `
     ${cabecalho}
-    <div class="selecao-resumo">
-      <div class="resumo-info">
-        <div class="resumo-titulo">${escHtml(nome)}${seloHtml}</div>
-        <div class="resumo-detalhe">${escHtml(resumo)}</div>
+    <div class="criador-colunas">
+      <div class="criador-principal">
+        <div class="selecao-resumo">
+          <div class="resumo-info">
+            <div class="resumo-titulo">${escHtml(nome)}${seloHtml}</div>
+            <div class="resumo-detalhe">${escHtml(resumo)}</div>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" ${ID_DETALHES[tipo]}>Detalhes</button>
+        </div>
+        ${antes}
       </div>
-      <button type="button" class="btn btn-outline btn-sm" ${ID_DETALHES[tipo]}>Detalhes</button>
-    </div>
-    ${antes}
-    <dl class="escolha-dados">
-      ${dados.map(([rotulo, valor, falta]) => `
-        <div class="escolha-linha">
-          <dt>${escHtml(rotulo)}</dt>
-          ${valorHtml(valor, falta)}
-        </div>`).join('')}
-    </dl>
-    ${cards.filter((grupo) => grupo.itens.length).map((grupo) => `
-      <div class="section-divider"><span>${escHtml(grupo.titulo)}</span></div>
-      ${cardsInfoHtml(grupo.itens)}`).join('')}
-    <details class="card-recolhivel escolha-trocar" data-details-id="criador-trocar-${tipo}" data-escolha="${escHtml(nome)}">
-      <summary class="card-recolhivel-titulo">
-        <span>${rotuloTrocar}</span>
-        <span class="escolha-total">${totalOpcoes} opções <span class="card-recolhivel-chevron">&#9660;</span></span>
-      </summary>
-      ${gradeHtml}
-    </details>`;
+      <div class="criador-lateral">
+        <dl class="escolha-dados">
+          ${dados.map(([rotulo, valor, falta]) => `
+            <div class="escolha-linha">
+              <dt>${escHtml(rotulo)}</dt>
+              ${valorHtml(valor, falta)}
+            </div>`).join('')}
+        </dl>
+        ${cards.filter((grupo) => grupo.itens.length).map((grupo) => `
+          <div class="section-divider"><span>${escHtml(grupo.titulo)}</span></div>
+          ${cardsInfoHtml(grupo.itens)}`).join('')}
+      </div>
+      <details class="card-recolhivel escolha-trocar criador-trocar" data-details-id="criador-trocar-${tipo}" data-escolha="${escHtml(nome)}">
+        <summary class="card-recolhivel-titulo">
+          <span>${rotuloTrocar}</span>
+          <span class="escolha-total">${totalOpcoes} opções <span class="card-recolhivel-chevron">&#9660;</span></span>
+        </summary>
+        ${gradeHtml}
+      </details>
+    </div>`;
 }
 
 /** Troca o conteúdo do passo: "Trocar" segue aberto se a escolha é a mesma; se mudou, a tela volta ao topo. */

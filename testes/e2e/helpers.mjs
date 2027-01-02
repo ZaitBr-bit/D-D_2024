@@ -560,7 +560,7 @@ export async function satisfazerPasso(page, { maxVoltas = 80 } = {}) {
       // nao por id do container, para continuar valendo em qualquer passo
       // que venha a montar o seletor (Magias, Equipamento, e os que ainda
       // vierem na migracao para `.opcao-card`).
-      for (const inp of raiz.querySelectorAll('input[type="text"]:not(.opcao-busca)')) {
+      for (const inp of raiz.querySelectorAll('input[type="text"]:not(.opcao-busca):not(#busca-magia)')) {
         if (!inp.value.trim()) {
           inp.value = 'Heroi de Teste';
           inp.dispatchEvent(new Event('input', { bubbles: true }));
@@ -593,8 +593,9 @@ export async function satisfazerPasso(page, { maxVoltas = 80 } = {}) {
         [...raiz.querySelectorAll('input[type="radio"]')].map((r) => r.name));
       for (const g of grupos) {
         const opcoes = [...raiz.querySelectorAll(`input[type="radio"][name="${g}"]`)];
-        if (opcoes.length && !opcoes.some((o) => o.checked)) {
-          opcoes[0].click();
+        const livre = opcoes.find((o) => !o.disabled);
+        if (livre && !opcoes.some((o) => o.checked)) {
+          livre.click();
           return true;
         }
       }
@@ -647,124 +648,40 @@ export async function satisfazerPasso(page, { maxVoltas = 80 } = {}) {
       const periciaLivre = raiz.querySelector('#pericias-content [data-pericia]:not(.selecionada):not([data-cheio])');
       if (periciaLivre) { periciaLivre.querySelector('.opcao-check').click(); return true; }
 
-      // Talento INICIADO EM MAGIA: secao com abas PROPRIAS (`[data-im-tab]`,
-      // truques e 1o circulo) e cards proprios (`[data-im-magia]`, com o
-      // handler no filho `[data-im-check]`).
-      //
-      // Busca direta na raiz, sem tentar delimitar container: a barra de abas
-      // e a lista de cards sao elementos IRMAOS, entao subir pelo `closest`
-      // a partir das abas nao alcanca os cards -- foi o que fez a primeira
-      // versao deste bloco nao surtir efeito nenhum.
-      const cardsIM = [...raiz.querySelectorAll('[data-im-magia]')];
-      if (cardsIM.length) {
-        const contarIM = () =>
-          raiz.querySelectorAll('[data-im-magia].selecionada').length;
-        const livreIM = cardsIM.find((c) => !c.classList.contains('selecionada')
-          && !c.classList.contains('bloqueada'));
-        if (livreIM) {
-          const check = livreIM.querySelector('[data-im-check]');
-          if (check) {
-            const antesIM = contarIM();
-            check.click();
-            if (contarIM() > antesIM) return true;
-          }
-        }
-        // Marcadores de aba vivem na RAIZ, nao nas abas.
-        //
-        // Trocar a aba de circulo do grimorio RE-RENDERIZA a secao do Iniciado
-        // em Magia, e um `dataset` gravado na propria aba desaparece junto. Com
-        // isso o IM nunca "esgotava", devolvia true para sempre e matava de
-        // fome os blocos abaixo -- os truques principais ficavam em 1.
-        const abasIM = [...raiz.querySelectorAll('[data-im-tab]')];
-        const vistasIM = new Set((raiz.dataset.testeAbasIm || '').split(',').filter(Boolean));
-        const ativaIM = abasIM.find((a) => a.classList.contains('active'));
-        if (ativaIM) vistasIM.add(ativaIM.dataset.imTab);
-        raiz.dataset.testeAbasIm = [...vistasIM].join(',');
-        const proximaIM = abasIM.find((a) => !vistasIM.has(a.dataset.imTab));
-        if (proximaIM) { proximaIM.click(); return true; }
-      }
+      // Magias: so a aba aberta esta no DOM. Marca uma por volta, pelo circulo do card (o resto abre
+      // o detalhe); quando o clique nao seleciona mais nada, passa para a proxima aba.
+      const marcarLivre = (cards, check) => {
+        const contar = () => raiz.querySelectorAll(`${cards}.selecionada`).length;
+        const livre = raiz.querySelector(`${cards}:not(.selecionada):not(.bloqueada) ${check}`);
+        if (!livre) return false;
+        const antes = contar();
+        livre.click();
+        return contar() > antes;
+      };
+      if (marcarLivre('[data-magia-nome]', '[data-creator-check]')) return true;
+      if (marcarLivre('[data-mago-preparada]', '[data-creator-check]')) return true;
 
-      // Cards de magia do criador: migraram para o vocabulario unificado
-      // `.opcao-card` na Task 9 (antes `.magia-card`), com estado
-      // `selecionada` e bloqueadas marcadas com `.bloqueada` (antes
-      // `.magia-card-bloqueada`).
-      //
-      // Aqui NAO ha limite de um por grupo: o passo pede "3 truques". Escolher
-      // UMA por vez e deixar o laco de fora tentar avancar e o que faz a conta
-      // fechar -- o app recusa com "(N selecionados)" ate chegar no numero, e
-      // o driver nao precisa saber qual e esse numero.
-      // Cards de magia do criador, com troca de ABA.
-      //
-      // Truques e cada circulo ficam em abas separadas (`[data-tab-circ]`), e
-      // so a aba ativa esta no DOM. Sem trocar de aba, o driver enchia os 3
-      // truques, batia em "Maximo de 3 truques" e nunca preparava magia
-      // nenhuma -- o wizard travava no passo 5.
-      //
-      // Estrategia: escolher na aba visivel; quando ela satura (o clique nao
-      // seleciona, ou nao ha mais card livre), marcar a aba como visitada e
-      // passar para a proxima. O driver nao precisa saber quantas magias cada
-      // aba pede nem quantas abas existem.
-      // `:not([data-mago-preparada])` e essencial: os cards da secao de
-      // preparo do Mago TAMBEM sao `.opcao-card`. Sem excluir, este bloco os
-      // consumia e enchia "preparadas" em vez do grimorio -- o grimorio parava
-      // em 4 e o passo nunca era satisfeito.
-      // Exclui os cards que pertencem a OUTRAS secoes: a de preparo do Mago
-      // (`[data-mago-preparada]`) e a do talento Iniciado em Magia
-      // (`[data-im-magia]`). As tres usam a mesma classe `.opcao-card`, mas
-      // tem containers, abas e limites proprios -- sem separar, este bloco as
-      // consumia e nenhuma das tres fechava a conta.
-      const cardsMagia = [...raiz.querySelectorAll(
-        '.opcao-card:not([data-mago-preparada]):not([data-im-magia])')];
-      if (cardsMagia.length) {
-        // Conta SO os cards desta lista. Contar `.opcao-card.selecionada`
-        // global incluia as secoes de preparo e do Iniciado em Magia, que
-        // re-renderizam junto -- se uma delas perdia uma selecao no mesmo
-        // instante, o total nao subia e o driver concluia que o clique fora
-        // recusado, trocando de aba com 1 truque escolhido de 3.
-        const contarSel = () => raiz.querySelectorAll(
-          '.opcao-card:not([data-mago-preparada]):not([data-im-magia]).selecionada').length;
-        const livre = cardsMagia.find((c) => !c.classList.contains('selecionada')
-          && !c.classList.contains('bloqueada'));
-        if (livre) {
-          // O handler NAO esta no card: esta num filho `[data-creator-check]`,
-          // que ainda faz `stopPropagation()`.
-          const check = livre.querySelector('[data-creator-check]');
-          if (check) {
-            const antesSel = contarSel();
-            check.click();
-            // O app RE-RENDERIZA a lista no clique, entao o elemento que
-            // tinhamos em maos fica orfao e nunca recebe a classe
-            // `selecionada` -- verificar nele daria sempre falso e o driver
-            // trocaria de aba a cada escolha. Recontar no DOM e o certo.
-            if (contarSel() > antesSel) return true;
-            // Nao aumentou: esta aba atingiu o limite.
-          }
-        }
-        // Mesmo motivo do IM: marcador na raiz, que sobrevive ao re-render.
-        const abas = [...raiz.querySelectorAll('[data-tab-circ]')];
-        const vistas = new Set((raiz.dataset.testeAbasCirc || '').split(',').filter(Boolean));
-        const ativa = abas.find((a) => a.classList.contains('active'));
-        if (ativa) vistas.add(ativa.dataset.tabCirc);
-        raiz.dataset.testeAbasCirc = [...vistas].join(',');
-        const proxima = abas.find((a) => !vistas.has(a.dataset.tabCirc));
-        if (proxima) { proxima.click(); return true; }
-      }
+      // Iniciado em Magia tem sub-abas (`[data-im-tab]`). As abas vistas ficam anotadas na raiz,
+      // que sobrevive ao redesenho.
+      if (marcarLivre('[data-im-magia]', '[data-im-check]')) return true;
+      const subAbas = [...raiz.querySelectorAll('[data-im-tab]')];
+      const vistasIM = new Set((raiz.dataset.testeAbasIm || '').split(',').filter(Boolean));
+      const ativaIM = subAbas.find((a) => a.classList.contains('active'));
+      if (ativaIM) vistasIM.add(ativaIM.dataset.imTab);
+      raiz.dataset.testeAbasIm = [...vistasIM].join(',');
+      const proximaIM = subAbas.find((a) => !vistasIM.has(a.dataset.imTab));
+      if (proximaIM) { proximaIM.click(); return true; }
 
-      // Magias PREPARADAS do Mago de nivel 1: secao propria
-      // (`#mago-preparadas-iniciais`), fora das abas de circulo, e com o
-      // handler NO PROPRIO CARD -- nao no filho `[data-creator-check]` como o
-      // resto. Vem DEPOIS do fluxo de abas de proposito: a secao so oferece o
-      // que ja esta no grimorio, entao o grimorio precisa encher antes.
-      const preparadas = [...raiz.querySelectorAll('[data-mago-preparada]')]
-        .filter((c) => !c.classList.contains('selecionada'));
-      if (preparadas.length) {
-        const contarPrep = () =>
-          raiz.querySelectorAll('[data-mago-preparada].selecionada').length;
-        const antesPrep = contarPrep();
-        preparadas[0].click();
-        // A secao tambem re-renderiza, entao a contagem vale mais que a
-        // referencia guardada.
-        if (contarPrep() > antesPrep) return true;
+      const abas = [...raiz.querySelectorAll('#tabs-magias [data-aba]')];
+      const vistas = new Set((raiz.dataset.testeAbasMagia || '').split(',').filter(Boolean));
+      const atual = abas.find((a) => a.getAttribute('aria-selected') === 'true');
+      if (atual) vistas.add(atual.dataset.aba);
+      raiz.dataset.testeAbasMagia = [...vistas].join(',');
+      const proxima = abas.find((a) => !vistas.has(a.dataset.aba));
+      if (proxima) {
+        delete raiz.dataset.testeAbasIm;
+        proxima.click();
+        return true;
       }
 
       return false;

@@ -89,7 +89,7 @@ async function preencherLista(page, id) {
  * reconhece Habilidoso/Artifista/Músico (site/js/creator/comum.js:196-198).
  * Suas escolhas reais (lista, atributo de conjuração, 2 truques, 1 magia de
  * 1º círculo) vivem no passo "Magias" do wizard
- * (site/js/creator/passo-magias.js:290-548), então é lá que este helper as
+ * (site/js/creator/magias-talento.js), então é lá que este helper as
  * verifica -- a ausência da lista no popup do antecedente NÃO é lacuna, é
  * o desenho do app (confirmado empiricamente abaixo: o passo de Magias
  * oferece, valida e persiste a escolha).
@@ -98,8 +98,8 @@ async function testarIniciadoEmMagia(page) {
   // Acólito já foi selecionado/confirmado pelo chamador. Avança (driver
   // genérico) até o passo de Magias -- a seção de Iniciado em Magia
   // aparece mesmo para uma classe não-conjuradora como o Guerreiro usado
-  // aqui (passo-magias.js:21-30: `if (!info?.conjurador) { if
-  // (temIniciadoEmMagia) { ...renderiza só a seção do talento... } }`).
+  // aqui (passo-magias.js, `renderStepMagias`: sem classe conjuradora,
+  // o passo mostra só as abas do talento).
   let chegou = false;
   for (let i = 0; i < 10; i++) {
     if (await page.locator('#im-lista-0').count()) { chegou = true; break; }
@@ -109,15 +109,16 @@ async function testarIniciadoEmMagia(page) {
   expect(chegou, 'não chegou ao passo de Magias com a seção de Iniciado em Magia').toBe(true);
 
   // 1. Os três controles da escolha aparecem: lista FIXA (concedida pelo
-  // antecedente Acólito -> Clérigo, passo-magias.js:329-337), atributo de
+  // antecedente Acólito -> Clérigo, magias-talento.js), atributo de
   // conjuração e cards de truque/magia de 1º círculo.
-  expect(await page.locator('#im-lista-0').inputValue(),
+  await expect(page.locator('#im-lista-0'),
     'lista de Iniciado em Magia deveria vir fixa em "Clérigo" (concedida pelo Acólito)')
-    .toBe('Clérigo');
+    .toHaveText('Lista do Clérigo, dada pelo antecedente');
   expect(await page.locator('#im-atributo-0').count(),
-    'select de atributo de conjuração do talento não apareceu').toBeGreaterThan(0);
-  expect(await page.locator('[data-im-magia]').count(),
-    'nenhum truque/magia oferecido para Iniciado em Magia').toBeGreaterThan(0);
+    'opções de atributo de conjuração do talento não apareceram').toBeGreaterThan(0);
+  // Os cards chegam depois da carga da lista.
+  await expect.poll(() => page.locator('[data-im-magia]').count(),
+    { message: 'nenhum truque/magia oferecido para Iniciado em Magia' }).toBeGreaterThan(0);
 
   // 2. Avançar sem preencher atributo/truques/magia é recusado: a linha
   // "Falta" cita o talento, e Próximo leva ao primeiro ponto que falta.
@@ -127,7 +128,7 @@ async function testarIniciadoEmMagia(page) {
     .toHaveText('Falta: atributo do talento, 2 truques do talento, 1 magia do talento');
 
   // 3. Preenche (driver genérico -- já sabe lidar com os cards e abas de
-  // Iniciado em Magia, ver ../helpers.mjs:544-579) e avança ao próximo passo.
+  // Iniciado em Magia, ver satisfazerPasso em ../helpers.mjs) e avança ao próximo passo.
   let avancou = false;
   for (let i = 0; i < 20; i++) {
     if (!await satisfazerPasso(page)) break;

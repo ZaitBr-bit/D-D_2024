@@ -149,30 +149,39 @@ test('320 px: propriedades longas da arma aparecem inteiras na linha', async ({ 
   expect(total).toBeLessThanOrEqual(visivel);
 });
 
-test('criador em 390 px: "Eq." abaixo da quantidade e botões de 28 px', async ({ context }) => {
+test('criador em 390 px: linha compacta, Equipar só em quem veste ou empunha e quantidade no popup', async ({ context }) => {
   const { page } = await abrirSite(context, '#criar');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await irAtePassoEquipamento(page, 'Guardião'), 'não chegou ao passo de equipamento').toBe(true);
   await clicarBotaoFicha(page, 'btn-add-item', { esperar: '#lista-inv-cat' });
-  await page.selectOption('#sel-inv-cat', 'equipamento');
-  await page.locator('#busca-inv-cat').fill('corda');
-  await page.locator('#lista-inv-cat [data-add-cat]', { hasText: 'Corda' }).first().click();
-  await page.locator('#btn-confirmar-add-item').click();
+  for (const [categoria, nome] of [['equipamento', 'Corda'], ['armas', 'Adaga']]) {
+    await page.selectOption('#sel-inv-cat', categoria);
+    await page.locator('#busca-inv-cat').fill(nome);
+    await page.locator('#lista-inv-cat [data-add-cat]', { hasText: nome }).first().click();
+    await page.locator('#btn-confirmar-add-item').click();
+  }
   // O seletor continua aberto depois de adicionar.
   await page.locator('#modal-overlay .modal-fechar').first().click();
   await expect(page.locator('.modal-overlay:visible')).toHaveCount(0);
+
   const corda = linha(page, 'Corda');
-  await expect(corda).toHaveCSS('padding', '8px 6px');
-  const eq = await corda.locator('.inv-equip-label').boundingBox();
-  const qtd = await corda.locator('.inv-qty-control').boundingBox();
-  const remover = await corda.locator('[data-remover-idx]').boundingBox();
-  // A ordem vem do `order` das regras de até 480 px: remover, quantidade, "Eq.".
-  expect(remover.y + remover.height).toBeLessThanOrEqual(qtd.y);
-  expect(qtd.y + qtd.height).toBeLessThanOrEqual(eq.y);
-  for (const sel of ['[data-qty-minus-inv]', '[data-qty-plus-inv]']) {
-    const b = await corda.locator(sel).boundingBox();
-    expect([b.width, b.height]).toEqual([28, 28]);
+  await expect(corda).toHaveCSS('padding', '2px 4px');
+  expect((await corda.boundingBox()).height).toBeLessThanOrEqual(48);
+  await expect(corda.locator('[data-equip-idx]')).toHaveCount(0);
+  await expect(page.locator('#lista-inventario').locator('[data-qty-minus-inv], [data-qty-plus-inv], [data-remover-idx]'))
+    .toHaveCount(0);
+  const equipar = linha(page, 'Adaga').locator('[data-equip-idx]');
+  await expect(equipar).toHaveText('Equipar');
+  for (const alvo of [equipar, corda.locator('[data-info-inv]')]) {
+    expect((await alvo.boundingBox()).height).toBeGreaterThanOrEqual(28);
   }
+
+  await corda.locator('[data-info-inv]').click();
+  for (const sel of ['[data-qty-minus-inv]', '[data-qty-plus-inv]']) {
+    const b = await page.locator(`#modal-corpo ${sel}`).boundingBox();
+    expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(28);
+  }
+  await expect(page.locator('#modal-corpo [data-remover-idx]')).toHaveText('Remover item');
 });
 
 test('detalhes de item na Loja não têm Remover nem "Mover para"', async ({ context }) => {

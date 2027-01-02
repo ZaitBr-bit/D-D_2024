@@ -59,7 +59,7 @@ function ligarClique(el, handler) {
  * Antes, "ver detalhes" expandia o texto DENTRO do card, empurrando o resto
  * da lista para baixo -- justamente quando o jogador está comparando opções.
  * O popup reusa `abrirModal`, que empilha um sub-modal quando já há um modal
- * aberto: é o mesmo padrão que `mostrarDetalheMagia` (creator/passo-magias.js)
+ * aberto: é o mesmo padrão que `mostrarDetalheMagia` (creator/magias-cartao.js)
  * já usava para a descrição de magia, e que o dono do produto apontou.
  *
  * `detalhe` entra sem escHtml de propósito -- é HTML por contrato, a única
@@ -74,7 +74,7 @@ export async function abrirDetalheOpcao(opcao) {
   // `dados/classes/magias_<classe>.json`, que só tem nome, escola e
   // `especial` -- a descrição mora em `dados/magias/circulo_N.json` e não
   // vale carregar as 391 magias só para desenhar os cards. Carregar no
-  // clique é o mesmo que `mostrarDetalheMagia` (creator/passo-magias.js)
+  // clique é o mesmo que `mostrarDetalheMagia` (creator/magias-cartao.js)
   // já fazia.
   if (typeof opcao.detalhe !== 'function') {
     abrirModal(opcao.nome, opcao.detalhe);

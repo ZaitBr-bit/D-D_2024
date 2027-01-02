@@ -229,7 +229,7 @@ test('equipamento: pacote da classe, instrumento e pacote do antecedente', () =>
   assert.deepEqual(lista('equipamento', nada), [
     { texto: 'equipamento da classe', alvo: '[data-equip-tipo="classe"]',
       mensagem: 'Selecione o equipamento inicial da classe' },
-    { texto: 'instrumento', alvo: '#select-instrumento-classe',
+    { texto: 'instrumento', alvo: '#escolha-instrumento-classe',
       mensagem: 'Escolha um Instrumento Musical para o equipamento da classe' },
     { texto: 'equipamento do antecedente', alvo: '[data-equip-tipo="antecedente"]',
       mensagem: 'Selecione o equipamento do antecedente' },
@@ -332,9 +332,9 @@ test('magias: duas instâncias do talento dizem qual está incompleta e não rep
   const com = (mudar) => lista('magias', estadoCom('Guerreiro', 'Humano', 'Acólito', (p) => mudar(p.iniciado_em_magia_instancias
     .find((im) => im.origem === 'versatil'))));
   assert.deepEqual(com(() => {}), []);
-  assert.deepEqual(com((im) => { im.atributo = ''; }), [{ texto: 'atributo do talento (2)', alvo: '#im-atributo-1',
+  assert.deepEqual(com((im) => { im.atributo = ''; }), [{ texto: 'atributo do talento (2)', alvo: '#im-atributo-1', aba: 'talento-1',
     mensagem: 'Iniciado em Magia (2): selecione o atributo de conjuração' }]);
-  assert.deepEqual(com((im) => { im.lista = 'Clérigo'; }), [{ texto: 'outra lista no talento (2)', alvo: '#im-lista-1',
+  assert.deepEqual(com((im) => { im.lista = 'Clérigo'; }), [{ texto: 'outra lista no talento (2)', alvo: '#im-lista-1', aba: 'talento-1',
     mensagem: 'Iniciado em Magia: cada instância deve usar uma lista de magias diferente' }]);
 });
 
@@ -408,4 +408,26 @@ test('a regra não altera o estado recebido', () => {
   for (const { id } of PASSOS) lista(id, estado);
   passosDaCriacao(estado, catalogoDe('Mago'));
   assert.deepEqual(estado, copia);
+});
+
+test('magias: cada pendência diz a aba e, nas da classe, o alvo é a própria aba', () => {
+  const pontos = (classe, antecedente) => lista('magias', estadoCom(classe, 'Anão', antecedente, semMagias))
+    .map((p) => [p.aba, p.alvo]);
+  const aba = (id) => [id, `#tabs-magias [data-aba="${id}"]`];
+  assert.deepEqual(pontos('Mago', 'Sábio'), [
+    aba('truques'), aba('grimorio'), aba('preparadas'),
+    ['talento-0', '#im-atributo-0'], ['talento-0', '#tabs-im-0 [data-im-tab="truques"]'],
+    ['talento-0', '#tabs-im-0 [data-im-tab="c1"]'],
+  ]);
+  assert.deepEqual(pontos('Paladino', 'Soldado'), [aba('magias')]);
+  const demais = lista('magias', estadoCom('Mago', 'Anão', 'Soldado', (p) => {
+    p.grimorio.push({ nome: 'Extra', circulo: 1 });
+    p.magias_preparadas.push({ nome: p.grimorio[4].nome, circulo: 1 });
+  }));
+  assert.deepEqual(demais.map((p) => p.aba), ['grimorio', 'preparadas']);
+});
+
+test('linha de pendências: sem nada faltando mostra o texto pedido', () => {
+  assert.equal(linhaDePendencias([], 'Anão Guerreiro, Soldado. PV 13'), 'Anão Guerreiro, Soldado. PV 13');
+  assert.equal(linhaDePendencias([{ texto: 'nome' }], 'Anão Guerreiro'), 'Falta: nome');
 });

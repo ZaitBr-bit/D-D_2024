@@ -54,7 +54,8 @@ async function recarregarEContinuar(page) {
 
 /** Espera o passo terminar de carregar. */
 async function esperarPasso(page) {
-  await expect(page.locator('#criador-falta')).toHaveText(/^(Falta|Tudo certo)/);
+  // Em Detalhes sem pendência a linha é a do personagem, que termina no PV.
+  await expect(page.locator('#criador-falta')).toHaveText(/^(Falta|Tudo certo)|\. PV \d+$/);
   await assentar(page);
 }
 
@@ -107,7 +108,7 @@ test('recarregar em cada passo e continuar devolve o mesmo passo e o mesmo perso
     expect(JSON.parse(await estado(page)), `estado no passo ${passo}`).toEqual(antes);
     await expect(page.locator('.wizard-step:enabled')).toHaveCount(visitados);
   }
-  await expect(page.locator('#criador-falta')).toHaveText('Tudo certo neste passo');
+  await expect(page.locator('#criador-falta')).toHaveText('Anão Mago, Sábio. PV 9');
   expect(erros).toEqual([]);
 });
 
@@ -472,7 +473,7 @@ test('depois de a ficha não caber, a trilha, a linha e o rascunho continuam aco
   await expect(page.locator('#criador-falta')).toHaveText('Falta: nome');
   await expect(page.locator('.wizard-step.active')).toHaveAccessibleName('Detalhes, falta preencher');
   await page.locator('#det-nome').fill('Irmã Vela');
-  await expect(page.locator('#criador-falta')).toHaveText('Tudo certo neste passo');
+  await expect(page.locator('#criador-falta')).toHaveText('Anão Clérigo, Criminoso. PV 11');
   await expect.poll(async () => JSON.parse(await textoGravado(page))?.estado.personagem.nome).toBe('Irmã Vela');
 });
 

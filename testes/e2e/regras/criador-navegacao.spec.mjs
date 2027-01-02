@@ -75,7 +75,7 @@ test('ir ao primeiro passo e voltar não muda o personagem, pela trilha e pelo A
   const { page, erros } = await abrirSite(context, '#criar');
   await preencherAte(page, MAGO, 6);
   await page.locator('#det-nome').fill('Elandra');
-  await expect(page.locator('#criador-falta')).toHaveText('Tudo certo neste passo');
+  await expect(page.locator('#criador-falta')).toHaveText('Anão Mago, Sábio. PV 9');
   const antes = await estado(page);
   expect(JSON.parse(antes).personagem.nome).toBe('Elandra');
 
@@ -242,7 +242,7 @@ test('o modo do bônus e o método dos atributos continuam ao sair e voltar', as
 test('apagar o nome mostra "Falta: nome", e Criar Personagem leva ao campo', async ({ context }) => {
   const { page, erros } = await abrirSite(context, '#criar');
   await preencherAte(page, GUERREIRO, 6);
-  await expect(page.locator('#criador-falta')).toHaveText('Tudo certo neste passo');
+  await expect(page.locator('#criador-falta')).toHaveText('Anão Guerreiro, Soldado. PV 13');
   await page.locator('#det-nome').fill('');
   await expect(page.locator('#criador-falta')).toHaveText('Falta: nome');
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -312,7 +312,7 @@ test('o alvo que aparece depois de uma carga lenta é esperado; o que não apare
     await rota.continue();
   });
   await page.locator('#btn-next').click();
-  await page.selectOption('#im-atributo-0', 'sabedoria');
+  await page.locator('#im-atributo-0 input[value="sabedoria"]').check();
   await expect(page.locator('#tabs-im-0'), 'controle: as abas ainda não carregaram').toHaveCount(0);
   await page.locator('#btn-next').click();
   await esperarAlvo(page, '#tabs-im-0 [data-im-tab="truques"]');

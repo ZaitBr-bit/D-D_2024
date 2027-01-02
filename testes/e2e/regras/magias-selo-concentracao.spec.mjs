@@ -35,7 +35,7 @@ const SEM_CONCENTRACAO = 'Curar Ferimentos';
 
 /**
  * Leva o criador até o passo de Magias com um Bardo e abre a aba do 1º
- * Círculo -- o passo nasce na aba "Truques" (passo-magias.js:132), e as duas
+ * Círculo -- o passo nasce na aba "Truques" (passo-magias.js), e as duas
  * magias do par são de 1º círculo. Usa `satisfazerPasso` -- o helper que os
  * outros specs do criador usam -- em vez de navegação artesanal, que já causou
  * flake real neste repositório.
@@ -45,10 +45,11 @@ async function irAtePassoMagias(page) {
   await page.click('[data-classe="Bardo"]');
   await confirmarModal(page, 'popup-confirmar-classe').catch(() => {});
   for (let i = 0; i < 12; i++) {
-    if (await page.locator('[data-tab-circ="1"]').count()) {
+    const aba = page.locator('#tabs-magias [data-aba="magias"]');
+    if (await aba.count()) {
       // O clique na aba é parte do que este spec prova: o selo é montado em
-      // `renderMagiasCirculo`, que só roda quando a aba do círculo é aberta.
-      await page.click('[data-tab-circ="1"]');
+      // `desenharLista`, que só desenha as magias quando a aba delas é aberta.
+      await aba.click();
       await assentar(page).catch(() => {});
       return (await page.locator(`[data-magia-nome="${COM_CONCENTRACAO}"]`).count()) > 0;
     }

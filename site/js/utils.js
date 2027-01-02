@@ -827,10 +827,8 @@ export function getTruquesConhecidos(tabelaCaracteristicas, nivel) {
  * contra a tabela do livro pelo motor de testes de classes/níveis e precisa
  * continuar refletindo só a tabela, sem bônus nenhum somado.
  *
- * Único lugar que decide o bônus, para os dois fluxos que precisam do total
- * (criador em creator/passo-magias.js e creator/wizard.js; ficha em
- * sheet/grimorio.js e sheet/magias.js; subida de nível em levelup-flow.js)
- * chamarem em vez de repetir a checagem `classe === 'Clérigo' && ordem_divina
+ * Único lugar que decide o bônus para a ficha (sheet/grimorio.js e sheet/magias.js)
+ * e a subida de nível (levelup-flow.js), em vez de repetir a checagem `classe === 'Clérigo' && ordem_divina
  * === 'Taumaturgo'` em cada arquivo -- foi exatamente essa cópia manual,
  * faltando em 3 dos 5 fluxos, que deixava a ficha de um Taumaturgo/Xamã
  * recém-criado exibir "Truques: 4/3" (ver GUIA-PROXIMOS-DOMINIOS.md, "A
@@ -847,10 +845,9 @@ export function getTruquesConhecidos(tabelaCaracteristicas, nivel) {
  * `personagem.classe` -- um Ladino 5/Clérigo 1 Taumaturgo não ganha o bônus
  * se a checagem só souber perguntar pela classe INICIAL. Sem argumento,
  * cai em `personagem?.classe` -- o mesmo comportamento de antes, exatamente
- * o que os dois chamadores do criador (creator/passo-magias.js,
- * creator/wizard.js, personagem de UMA classe só) e o de levelup-flow.js
+ * o que o chamador de levelup-flow.js
  * (documentadamente um no-op ali, ordem_divina/ordem_primal não muda dentro
- * de uma mesma subida) continuam recebendo.
+ * de uma mesma subida) continua recebendo.
  */
 export function getBonusTruquesOrdem(personagem, nomeClasse = personagem?.classe) {
   if (!personagem) return 0;

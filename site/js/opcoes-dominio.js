@@ -19,7 +19,7 @@ import { comQuadrados, textoComQuadrados } from './regras-distancia.js';
  * trazem só nome, escola e `especial` -- a descrição vive em
  * dados/magias/circulo_N.json. Carregar tudo só para desenhar a lista seria
  * caro e desnecessário, então o card recebe uma FUNÇÃO e o popup a executa no
- * clique. É o mesmo caminho de `mostrarDetalheMagia` (creator/passo-magias.js),
+ * clique. É o mesmo caminho de `mostrarDetalheMagia` (creator/magias-cartao.js),
  * que já fazia isso para a descrição de magia no criador.
  *
  * Devolve null quando não há círculo conhecido -- sem ele não há arquivo onde

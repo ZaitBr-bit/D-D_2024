@@ -65,7 +65,7 @@ function bonusProficienciaIndependente(nivel) {
   return entrada.bonusProficiencia;
 }
 
-const { utils, criador, efeitos } = await modulosApp();
+const { utils, criador, efeitos, store, criacaoCatalogo } = await modulosApp();
 const CLASSES_DADOS = lerClassesDados();
 
 // Módulos importados DIRETO (fora de harness.mjs/modulosApp), só para esta
@@ -82,6 +82,7 @@ const { getEstadoRecursosPaladino } = await import('../../../site/js/sheet/class
 const { getEstadoRecursosGuardiao } = await import('../../../site/js/sheet/classes/guardiao.js');
 const { renderSecaoMagias } = await import('../../../site/js/sheet/magias.js');
 const { mostrarBuscaMagia } = await import('../../../site/js/sheet/grimorio.js');
+const { abasDeMagias } = await import('../../../site/js/regras-criacao-apresentacao.js');
 
 const SITE_JS_DIR = resolve(RAIZ, 'site/js');
 
@@ -1050,12 +1051,24 @@ function aplicaBonusTruqueTaumaturgo(caminho) {
   return /getBonusTruquesOrdem\s*\(/.test(semComentarios);
 }
 
-// O limite cobrado pelo criador (regras-criacao-pendencias.js) é medido em criacao-pendencias.test.mjs.
-test('sanity: o criador (passo-magias.js) aplica o bônus de truque do Taumaturgo/Xamã', () => {
-  assert.ok(aplicaBonusTruqueTaumaturgo(PASSO_MAGIAS_PATH),
-    `${PASSO_MAGIAS_PATH} deveria chamar getBonusTruquesOrdem -- se isto falhar, o CRIADOR parou de ` +
-    `aplicar o bônus certo, e a asserção de divergência abaixo (que assume o criador como referência ` +
-    `correta) perde o sentido.`);
+// O criador não chama getBonusTruquesOrdem: o bônus chega pelo efeito da Ordem em `extras_classe`,
+// somado no total da aba, que é o contador e o bloqueio da tela.
+test('o criador (abasDeMagias) soma o truque do Taumaturgo/Xamã, e a tela bloqueia por esse total', () => {
+  for (const [classe, campo, comTruque] of [['Clérigo', 'ordem_divina', 'Taumaturgo'], ['Druida', 'ordem_primal', 'Xamã']]) {
+    const catalogo = criacaoCatalogo.montarCatalogo({ classeData: CLASSES_DADOS.get(classe) });
+    /** Total da aba de truques de quem escolheu a ordem. */
+    const total = (ordem) => {
+      const { efeito } = criador.CLASSES_ESCOLHAS[classe][campo].opcoes.find((o) => o.nome === ordem);
+      const personagem = {
+        ...store.criarPersonagemVazio(), classe, nivel: 1, [campo]: ordem, extras_classe: { ordem, ...efeito },
+      };
+      return abasDeMagias({ personagem }, catalogo).find((a) => a.id === 'truques').total;
+    };
+    assert.equal(total(comTruque), total('Protetor') + 1, `${classe} ${comTruque}`);
+  }
+  const fonte = removerComentarios(readFileSync(PASSO_MAGIAS_PATH, 'utf-8'));
+  assert.match(fonte, /return abas\(\)\.find\(\(a\) => a\.id === id\)\?\.total/);
+  assert.match(fonte, /const limite = totalDa\(aberta\);/);
 });
 
 // Achado I1 da revisão final: `aplicaBonusTruqueTaumaturgo` (acima) é uma
@@ -1219,7 +1232,7 @@ for (const { caminho, rotulo, linha } of ARQUIVOS_TRUQUE_SEM_BONUS) {
     assert.ok(aplica,
       `${rotulo}:${linha} chama getTruquesConhecidos() para calcular um limite de truques mostrado/` +
       `validado ao jogador, mas não aplica o bônus de +1 truque do Clérigo Taumaturgo/Druida Xamã ` +
-      `que o criador aplica (creator/passo-magias.js:54-62, creator/wizard.js:330-337; livro: ` +
+      `que o criador aplica (regras-criacao-apresentacao.js, abasDeMagias; livro: ` +
       `Classes.md:1568/2060) -- um personagem criado com o bônus (4 truques conhecidos) é medido ` +
       `aqui contra um limite calculado SEM o bônus (3), produzindo "Truques: 4/3" ` +
       `(sheet/grimorio.js:83) e bloqueando qualquer troca de truque com "Limite de 3 truques ` +

@@ -142,11 +142,15 @@ export function renderStepAtributos(el) {
   el.innerHTML = `
     <div class="criador-atributos">
       <h3>Atributos e perícias</h3>
-      <div class="segmentado" role="radiogroup" aria-label="Método de distribuição">
-        ${metodos.map(([valor, rotulo]) => `<label><input type="radio" name="attr-mode" value="${valor}" ${valor === atual ? 'checked' : ''}><span>${rotulo}</span></label>`).join('')}
+      <div class="criador-colunas">
+        <div class="criador-principal">
+          <div class="segmentado" role="radiogroup" aria-label="Método de distribuição">
+            ${metodos.map(([valor, rotulo]) => `<label><input type="radio" name="attr-mode" value="${valor}" ${valor === atual ? 'checked' : ''}><span>${rotulo}</span></label>`).join('')}
+          </div>
+          <div id="attr-content"></div>
+        </div>
+        <div id="pericias-content" class="criador-lateral"></div>
       </div>
-      <div id="attr-content"></div>
-      <div id="pericias-content"></div>
     </div>
   `;
 

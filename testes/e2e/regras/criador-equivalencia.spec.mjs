@@ -16,7 +16,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import {
-  PASSOS, irPara, passoAntecedente, passoClasse, passoEspecie, preencherAte,
+  abrirAba, PASSOS, irPara, passoAntecedente, passoClasse, passoEspecie, preencherAte,
 } from './criador-helpers.mjs';
 import { abrirSite, assentar, passoAtual, personagemEmCriacao, personagemSalvo } from './helpers-regras.mjs';
 
@@ -204,15 +204,20 @@ async function completarMagias(page, c) {
     }
   };
   if (c.truques) {
+    await abrirAba(page, 'truques');
     await daClasse(c.truques);
-    await page.locator('[data-tab-circ="1"]').click();
+    await abrirAba(page, 'grimorio');
     await daClasse(c.grimorio);
-    for (const nome of c.preparadas) await marcar(page.locator(`[data-mago-preparada="${nome}"]`));
+    await abrirAba(page, 'preparadas');
+    for (const nome of c.preparadas) {
+      await marcar(page.locator(`[data-mago-preparada="${nome}"]`), { alvo: '[data-creator-check]' });
+    }
   }
   for (const [i, im] of c.iniciado.entries()) {
     const magia = (nome) => page.locator(`#im-lista-magias-${i} [data-im-magia="${nome}"]`);
-    if (im.lista) await page.selectOption(`#im-lista-${i}`, im.lista);
-    await page.selectOption(`#im-atributo-${i}`, im.atributo);
+    await abrirAba(page, `talento-${i}`);
+    if (im.lista) await page.locator(`#im-lista-${i} input[value="${im.lista}"]`).check();
+    await page.locator(`#im-atributo-${i} input[value="${im.atributo}"]`).check();
     for (const nome of im.truques) await marcar(magia(nome), { alvo: '[data-im-check]' });
     await page.locator(`#tabs-im-${i} [data-im-tab="c1"]`).click();
     await marcar(magia(im.magia), { alvo: '[data-im-check]' });

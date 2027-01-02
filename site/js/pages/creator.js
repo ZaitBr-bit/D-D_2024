@@ -13,6 +13,7 @@ import {
   guardarAoSair,
 } from '../creator/wizard.js';
 import { dadosCache, renderWizard } from '../creator/wizard.js';
+import { esquecerBlocos } from '../creator/blocos.js';
 import { montarCatalogo } from '../creator/catalogo.js';
 import { guardarEspecies } from '../creator/comum.js';
 import { apagarRascunho, lerRascunho, soNumeros, textoDoRascunho } from '../creator/rascunho.js';
@@ -83,6 +84,7 @@ function comecarVazio(container) {
   definirPersonagem(criarPersonagemVazio());
   definirDadosCache({});
   definirStep(0);
+  esquecerBlocos();
 }
 
 /** Abre a criação vazia quando a estrutura do rascunho não serve às regras. Ele só é substituído ao escolher a classe. */

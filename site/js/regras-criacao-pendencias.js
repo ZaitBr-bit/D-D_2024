@@ -29,9 +29,14 @@ const ALVO_ANTECEDENTE = '#btn-alterar-antecedente, #btn-recarregar-antecedentes
 const TEM_OPCOES = /Escolha\s+[A-Z]/i;
 const PEDE_INSTRUMENTO = /instrumento musical à sua escolha/i;
 
-/** Monta uma pendência: texto curto da linha, seletor do ponto e mensagem completa. */
-function pendencia(texto, alvo, mensagem) {
-  return { texto, alvo, mensagem };
+/** Monta uma pendência: texto curto da linha, seletor do ponto, mensagem completa e a aba do passo, se houver. */
+function pendencia(texto, alvo, mensagem, aba) {
+  return { texto, alvo, mensagem, ...(aba ? { aba } : {}) };
+}
+
+/** Pendência de uma aba de magias da classe: o alvo é a própria aba. */
+function naAba(texto, aba, mensagem) {
+  return pendencia(texto, `#tabs-magias [data-aba="${aba}"]`, mensagem, aba);
 }
 
 /** Quantidade com a palavra no singular ou no plural: "1 truque", "3 truques". */
@@ -203,7 +208,7 @@ function pendenciasEquipamento({ personagem: p }, catalogo) {
       'Selecione o equipamento inicial da classe'));
   }
   if (PEDE_INSTRUMENTO.test(daClasse) && !p.instrumento_classe_escolhido) {
-    lista.push(pendencia('instrumento', '#select-instrumento-classe',
+    lista.push(pendencia('instrumento', '#escolha-instrumento-classe',
       'Escolha um Instrumento Musical para o equipamento da classe'));
   }
   if (TEM_OPCOES.test(doAntecedente) && !p.escolha_equip_antecedente) {
@@ -220,19 +225,17 @@ function pendenciasGrimorio(p, total, preparadas) {
   const lista = [];
   const validas = grimorio.filter((m) => Number(m?.circulo) === 1).length;
   const mensagem = `Selecione ${total} magias de 1º círculo para o grimório (${grimorio.length} selecionadas)`;
-  const alvo = '#tabs-magias [data-tab-circ="1"]';
-  if (validas < total) lista.push(pendencia(`${total - validas} do grimório`, alvo, mensagem));
-  else if (grimorio.length > total) lista.push(pendencia(`tirar ${grimorio.length - total} do grimório`, alvo, mensagem));
+  if (validas < total) lista.push(naAba(`${total - validas} do grimório`, 'grimorio', mensagem));
+  else if (grimorio.length > total) lista.push(naAba(`tirar ${grimorio.length - total} do grimório`, 'grimorio', mensagem));
 
   const noGrimorio = escolhidas.filter((m) => m?.nome && grimorio.some((g) => g?.nome === m.nome)).length;
-  const alvoPreparadas = '#mago-preparadas-iniciais';
   const mensagemPreparadas = escolhidas.length < preparadas
     ? `Selecione ${preparadas} magias (${escolhidas.length} selecionadas)`
     : `Selecione ${preparadas} magias preparadas que também estejam no grimório`;
   if (noGrimorio < preparadas) {
-    lista.push(pendencia(contar(preparadas - noGrimorio, 'preparada'), alvoPreparadas, mensagemPreparadas));
+    lista.push(naAba(contar(preparadas - noGrimorio, 'preparada'), 'preparadas', mensagemPreparadas));
   } else if (escolhidas.length > preparadas) {
-    lista.push(pendencia(`tirar ${contar(escolhidas.length - preparadas, 'preparada')}`, alvoPreparadas, mensagemPreparadas));
+    lista.push(naAba(`tirar ${contar(escolhidas.length - preparadas, 'preparada')}`, 'preparadas', mensagemPreparadas));
   }
   return lista;
 }
@@ -245,7 +248,7 @@ function pendenciasMagiasDaClasse(p, catalogo) {
   const lista = [];
   const truquesFeitos = (p.magias_conhecidas || []).filter((m) => m.circulo === 0).length;
   if (truquesFeitos < truques) {
-    lista.push(pendencia(contar(truques - truquesFeitos, 'truque'), '#tabs-magias [data-tab-circ="0"]',
+    lista.push(naAba(contar(truques - truquesFeitos, 'truque'), 'truques',
       `Selecione ${truques} truques (${truquesFeitos} selecionados)`));
   }
   const grimorio = nivel === 1 ? catalogo.grimorioInicial[classeDe(p)] : 0;
@@ -253,20 +256,27 @@ function pendenciasMagiasDaClasse(p, catalogo) {
 
   const feitas = (p.magias_preparadas || []).length;
   if (feitas < preparadas) {
-    lista.push(pendencia(contar(preparadas - feitas, 'magia'), '#tabs-magias [data-tab-circ="1"]',
+    lista.push(naAba(contar(preparadas - feitas, 'magia'), 'magias',
       `Selecione ${preparadas} magias (${feitas} selecionadas)`));
   }
   return lista;
 }
 
-/** Escolhas de cada Iniciado em Magia; com dois, o texto diz de qual se fala. */
-function pendenciasIniciado(p, catalogo) {
+/**
+ * Uma instância por Iniciado em Magia, sem alterar o personagem. Lista fixa do antecedente:
+ * a tela troca a gravada por ela e descarta as magias da outra lista.
+ */
+export function instanciasDoIniciado(p) {
   const origens = origensIniciadoEmMagia(p);
-  // Lista fixa do antecedente: a tela troca a gravada por ela e descarta as magias da outra lista.
-  const instancias = casarInstancias(p.iniciado_em_magia_instancias, origens).map((im, i) => {
+  return casarInstancias(p.iniciado_em_magia_instancias, origens).map((im, i) => {
     const { listaFixa } = origens[i];
     return listaFixa && im?.lista !== listaFixa ? { atributo: im?.atributo, lista: listaFixa } : im || {};
   });
+}
+
+/** Escolhas de cada Iniciado em Magia; com dois, o texto diz de qual se fala. */
+function pendenciasIniciado(p, catalogo) {
+  const instancias = instanciasDoIniciado(p);
 
   return instancias.flatMap((im, i) => {
     const numero = instancias.length > 1 ? ` (${i + 1})` : '';
@@ -275,26 +285,28 @@ function pendenciasIniciado(p, catalogo) {
     // As abas só existem depois de escolhida a lista.
     const aba = (nome) => (im.lista ? `#tabs-im-${i} [data-im-tab="${nome}"]` : `#im-magias-area-${i}`);
     const lista = [];
+    /** Pendência da aba deste talento. */
+    const doTalento = (texto, alvo, mensagem) => pendencia(texto, alvo, mensagem, `talento-${i}`);
     if (!im.lista) {
-      lista.push(pendencia(`lista do talento${numero}`, `#im-lista-${i}`, `${rotulo}: selecione a lista de magias`));
+      lista.push(doTalento(`lista do talento${numero}`, `#im-lista-${i}`, `${rotulo}: selecione a lista de magias`));
     } else if (instancias.slice(0, i).some((outra) => outra.lista === im.lista)) {
-      lista.push(pendencia(`outra lista no talento${numero}`, `#im-lista-${i}`,
+      lista.push(doTalento(`outra lista no talento${numero}`, `#im-lista-${i}`,
         `${INICIADO}: cada instância deve usar uma lista de magias diferente`));
     }
     if (!im.atributo) {
-      lista.push(pendencia(`atributo do talento${numero}`, `#im-atributo-${i}`,
+      lista.push(doTalento(`atributo do talento${numero}`, `#im-atributo-${i}`,
         `${rotulo}: selecione o atributo de conjuração`));
     }
     if (truques < 2) {
-      lista.push(pendencia(`${contar(2 - truques, 'truque')} do talento${numero}`, aba('truques'),
+      lista.push(doTalento(`${contar(2 - truques, 'truque')} do talento${numero}`, aba('truques'),
         `${rotulo}: selecione 2 truques`));
     }
     if (!im.magia) {
-      lista.push(pendencia(`1 magia do talento${numero}`, aba('c1'), `${rotulo}: selecione 1 magia de 1o círculo`));
+      lista.push(doTalento(`1 magia do talento${numero}`, aba('c1'), `${rotulo}: selecione 1 magia de 1o círculo`));
     }
     if (lista.length) return lista;
     const { valido, erro } = catalogo.validarTalento({}, INICIADO, { iniciado_em_magia: im });
-    return valido ? [] : [pendencia(`rever o talento${numero}`, `#im-lista-${i}`, `${rotulo}: ${erro}`)];
+    return valido ? [] : [doTalento(`rever o talento${numero}`, `#im-lista-${i}`, `${rotulo}: ${erro}`)];
   });
 }
 
@@ -337,13 +349,14 @@ const REGRAS = {
  * @param {string} id Id do passo em PASSOS.
  * @param {{personagem: object, escolhas: object}} estado Não é alterado.
  * @param {object} catalogo Tabelas e dados do livro (creator/catalogo.js).
- * @returns {{texto: string, alvo: string, mensagem: string}[]} `alvo` é o seletor CSS do ponto que falta.
+ * @returns {{texto: string, alvo: string, mensagem: string, aba?: string}[]} `alvo` é o seletor CSS do
+ *   ponto que falta; `aba`, a aba do passo Magias que o contém.
  */
 export function pendenciasDoPasso(id, estado, catalogo) {
   return REGRAS[id](estado, catalogo);
 }
 
-/** Linha acima dos botões: "Falta: a, b" ou "Tudo certo neste passo". */
-export function linhaDePendencias(lista) {
-  return lista.length ? `Falta: ${lista.map((p) => p.texto).join(', ')}` : 'Tudo certo neste passo';
+/** Linha acima dos botões: "Falta: a, b" ou, sem pendência, o texto `completo`. */
+export function linhaDePendencias(lista, completo = 'Tudo certo neste passo') {
+  return lista.length ? `Falta: ${lista.map((p) => p.texto).join(', ')}` : completo;
 }

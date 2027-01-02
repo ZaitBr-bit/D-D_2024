@@ -162,13 +162,16 @@ montagem do HTML. Ver a seção 5.3 da spec da quebra dos monólitos
 | `escolha-topo.js` | Passos Classe, Espécie e Antecedente: escolha no topo com "Detalhes", dados, cards que abrem popup e a grade recolhida em "Trocar" |
 | `seletor-proficiencias.js` | Cards de perícia, ferramenta e instrumento dos popups de espécie e de antecedente (`montarEscolhasProficiencia`) |
 | `rascunho.js` | Grava, lê e apaga o rascunho da criação no `localStorage` (`dnd_rascunho_criacao`) |
+| `blocos.js` | Blocos recolhíveis dos passos: `desenharMantendoBlocos` e `esquecerBlocos` |
 | `passo-classe.js` | Passo 1 |
 | `passo-especie.js` | Passo 2 |
 | `passo-antecedente.js` | Passo 3 |
 | `passo-atributos.js` | Passo 4: rolagem, matriz padrão, compra por pontos, manual |
-| `passo-equipamento.js` | Passo 5 |
-| `passo-magias.js` | Passo 6, só para quem tem magia da classe ou Iniciado em Magia |
-| `passo-detalhes.js` | Passo 7 (6 sem o passo Magias) |
+| `passo-equipamento.js` | Passo 5: opções da classe e do antecedente, "O que você leva" (com o aviso de armadura guardada) e o bloco recolhido "Comprar ou adicionar itens" |
+| `passo-magias.js` | Passo 6, só para quem tem magia da classe ou Iniciado em Magia: uma aba por escolha, busca na aba aberta e a coluna "Escolhidas" |
+| `magias-cartao.js` | Card de magia e o popup de detalhe, usados pelas abas da classe e do talento |
+| `magias-talento.js` | Aba do Iniciado em Magia: lista e atributo em botões, 2 truques e 1 magia de 1º círculo por instância |
+| `passo-detalhes.js` | Passo 7 (6 sem o passo Magias): nome, foto, idiomas, tamanho, blocos recolhidos e "Confira seu personagem" |
 
 **Navegação.** Anterior e a trilha só mudam o passo; nada é apagado. A trilha leva a qualquer passo já visitado
 e ao seguinte quando o atual está completo. `data-step` é o índice fixo em `PASSOS` (0 a 6); o número visível
@@ -194,6 +197,23 @@ trilha, o Próximo e o Criar Personagem. Cada pendência traz o seletor do ponto
 rola. Escolha obrigatória nova entra ali, não no passo. `aoMudarCriacao` (`wizard.js`) redesenha trilha e linha e
 grava o rascunho depois de cada mudança.
 
+**Abas de magia.** `abasDeMagias` (`regras-criacao-apresentacao.js`) diz quais abas o personagem tem (`truques`,
+`grimorio` e `preparadas` ou `magias`, e `talento-N`), com o total e os nomes escolhidos; os contadores, a coluna
+"Escolhidas" e o resumo saem dela. A pendência de magia traz o campo `aba` com o mesmo identificador: o passo abre
+a primeira aba pendente, e o Próximo e a linha "Falta" abrem a aba antes de procurar o alvo.
+
+**Blocos recolhíveis.** Passo que se redesenha inteiro troca o conteúdo por `desenharMantendoBlocos` (`blocos.js`),
+que mantém os `details[data-details-id]` abertos, a rolagem e o foco no elemento de mesmo `id`. Os blocos nascem
+fechados; `esquecerBlocos` zera o estado ao abrir a criação.
+
+**PV do nível 1.** `pvInicial` (`regras-criacao-apresentacao.js`) é a única conta: dado de vida, Constituição, Anão e
+Vigoroso. A gravação final, a linha de Detalhes e o resumo usam o mesmo resultado.
+
+**Duas colunas.** A partir de 1.100 px (só em tela) o conteúdo, a trilha e o rodapé vão a 1.160 px, e
+`.criador-colunas` põe `.criador-principal` e `.criador-trocar` à esquerda e `.criador-lateral` à direita. No passo
+Magias a direita tem 320 px, a lista usa 4 cards por linha e "Escolhidas" acompanha a rolagem. Os contêineres seguem
+a ordem do celular: abaixo de 1.100 px são blocos comuns. Passo novo usa as mesmas classes e só o CSS reposiciona.
+
 **Rascunho.** Um por aparelho, a partir da escolha da classe, fora da nuvem e da exportação. Guarda o personagem, as
 escolhas de `dadosCache`, o passo e os visitados; escolha de popup ainda aberto fica de fora. A aba só grava o que
 mudou nela. Ao continuar, `aplicarTroca` confere o rascunho, e opção que o livro não tem mais vira pendência. É
@@ -213,7 +233,7 @@ sem navegador. A tela chama essas funções e só desenha o resultado.
 | Atributos e proficiências | `regras-atributos.js` (atributo efetivo, o valor que vale em jogo, e o limite de 30), `regras-casa.js` (regras da casa em `char.config`: a opção `ignora_limite_atributo`, que aceita atributos até 999, e o PV que muda com ela), `regras-pv-temporario.js` (PV máximo temporário e a parte dele que vem da Constituição acima de 30), `regras-aumento-atributo.js`, `regras-salvaguardas.js`, `regras-ordem-classe.js` (Ordem Divina e Primal), `regras-subclasse-escolhas.js`, `regras-resistencias-especie.js` |
 | Combate | `regras-ataque.js` (atributo do modificador, dano versátil, mãos), `regras-condicoes.js` |
 | Itens mágicos | `regras-itens-magicos.js`, `regras-passivos-itens.js`, `regras-magias-itens.js`, `regras-espacos-itens.js`, `regras-recursos-itens.js` (cargas e usos), `regras-itens-temporarios.js`, `regras-sintonizacao.js`, `regras-sintonizacao-restrita.js`, `regras-pergaminho.js` |
-| Criação de personagem | `regras-criacao-troca.js` (o que continua, se refaz ou sai ao trocar classe, espécie, antecedente ou uma escolha deles), `regras-criacao-pendencias.js` (passos que existem para o personagem e o que falta em cada um), `regras-criacao-apresentacao.js` (antecedente "Bom para" a classe e as frases de origem das perícias) |
+| Criação de personagem | `regras-criacao-troca.js` (o que continua, se refaz ou sai ao trocar classe, espécie, antecedente ou uma escolha deles), `regras-criacao-pendencias.js` (passos que existem para o personagem e o que falta em cada um), `regras-criacao-apresentacao.js` (antecedente "Bom para" a classe, frases de origem das perícias, abas de magia, PV do nível 1, aviso de armadura, dinheiro por extenso e o resumo do personagem) |
 | Artífice (Tasha's) | `regras-artifice.js`, `regras-subclasses-artifice.js`, `regras-planos-artifice.js` (Replicar Item Mágico), `regras-criaturas-artifice.js` |
 | Familiar | `regras-familiar.js` (formas elegíveis, PV, um só familiar, desaparecer a 0 PV, descartar e reaparecer) |
 | Necromante (Arcana Unleashed) | `regras-necromante.js` (Vitalidade e Fortitude Morta-Viva, Golpe Debilitante, Colher, Fortalecer, Extinguir, registro de Mortos-Vivos em `recursos.mago.subclasses.necromante`) |

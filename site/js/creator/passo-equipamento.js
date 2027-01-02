@@ -1,16 +1,20 @@
 // ============================================================
 // Passo 5: equipamento inicial e inventario
-// Extraido de site/js/pages/creator.js sem alteracao de comportamento.
+// Pacotes da classe e do antecedente, o que o personagem leva, item em popup
+// e o bloco de compra, moedas e peso.
 // ============================================================
-import { CLASSES_INFO } from '../dados-classes.js';
 import { getClasse } from '../db.js';
 import { DENOMINACOES, ICONE_MOEDA, adicionarMoeda, criarCarteiraVazia, removerQuantidadeMoeda } from '../moedas.js';
-import { abrirModal, escHtml, fmtPeso, getCapacidadeCarga, getPesoTotalInventario, mdParaHtml, semAcento, toast } from '../utils.js';
+import { abrirModal, escHtml, fecharModalTodos, fmtPeso, getCapacidadeCarga, getPesoTotalInventario, mdParaHtml, semAcento, toast } from '../utils.js';
 import { tamanhoParaCarga } from '../regras-carga.js';
 import { ANTECEDENTES_ESCOLHAS, KITS_EXPANSAO } from './comum.js';
-import { aoMudarCriacao, containerRef, dadosCache, personagem } from './wizard.js';
+import { aoMudarCriacao, dadosCache, personagem } from './wizard.js';
 import { temProficienciaArma, temProficienciaArmadura } from '../regras-equipamento.js';
 import { abrirSeletorItens, carregarDadosEquipSheet } from '../itens-seletor.js';
+import { avisoArmadura, textoDasMoedas } from '../regras-criacao-apresentacao.js';
+import { montarSeletor } from '../ui-opcoes.js';
+import { desenharMantendoBlocos } from './blocos.js';
+import { cardsInfoHtml, ligarCardsInfo } from './escolha-topo.js';
 
 // Preferencia do toggle "Comprar" DENTRO do criador. Deliberadamente uma
 // variavel de modulo, e nao localStorage: guardar no localStorage faria o
@@ -468,402 +472,256 @@ export function trocarItemDaFerramenta(p, escolhasAntes, acervo) {
   trocarItensAlterados(p, montar({ ...p, escolhas_antecedente: escolhasAntes }), montar(p));
 }
 
+/** Carrega os dados do passo Equipamento e desenha a tela. */
 export async function renderStepEquipamento(el) {
-  const info = CLASSES_INFO[personagem.classe];
   const classeData = dadosCache.classeData || await getClasse(personagem.classe);
 
-  // Equipamento inicial da classe (chave "Equipamento Inicial" em tracos_basicos)
-  let equipClasse = classeData?.tracos_basicos?.['Equipamento Inicial'] || '';
-
-  // Equipamento do antecedente
+  // Equipamento inicial da classe (chave "Equipamento Inicial" em tracos_basicos) e do antecedente.
+  const equipClasse = classeData?.tracos_basicos?.['Equipamento Inicial'] || '';
   const antecedente = dadosCache.antecedentes?.find(a => a.nome === personagem.antecedente);
   const equipAntecedente = antecedente?.equipamento?.replace(/\*/g, '') || '';
 
-  // Carregador compartilhado com a ficha (itens-seletor.js). Antes de
-  // 2026-08-13 este passo montava o cache a mao e descartava a chave
-  // `municao` do JSON -- por isso municao era inalcancavel pelo botao
-  // "+ Item" do criador (nao dava para comprar/adicionar municao na
-  // criacao). Disponibilizar dadosCache.municao aqui tambem foi o que
-  // permitiu `trocarItensDoPacote` (acima) passar a consultar
-  // essa lista -- as "20 Flechas" do pacote da classe (Guardiao, Ladino)
-  // agora resolvem com peso e custo em vez de cair no ramo generico.
+  // Carregador compartilhado com a ficha (itens-seletor.js). Sem `municao`, `ferramentas` e `focos`
+  // no cache, os itens do pacote entram sem peso (issue #43).
   const dadosEquip = await carregarDadosEquipSheet();
   dadosCache.armas = dadosEquip.armas;
   dadosCache.armaduras = dadosEquip.armaduras;
   dadosCache.equipAvent = dadosEquip.equipAvent;
   dadosCache.municao = dadosEquip.municao;
-  // Ferramentas: a unica lista com o peso de "Ferramentas de Ladrao",
-  // "Kit de Herbalismo" e afins (issue #43). Sem ela na cache, esses itens
-  // do pacote inicial entram no inventario sem peso nenhum.
   dadosCache.ferramentas = dadosEquip.ferramentas;
-  // Variantes de foco: sem elas na cache, "Foco Arcano (Cajado)" do pacote
-  // do Mago casa com a entrada generica e volta a pesar "Varia" (0 kg).
   dadosCache.focos = dadosEquip.focos;
-  // propriedadesArmas continua sendo cacheada aqui (fora do bloco do brief):
-  // mostrarDetalheItem (abaixo) le dadosCache.propriedadesArmas de forma
-  // sincrona para mostrar a descricao das propriedades da arma no popup de
-  // detalhes; sem isso o popup perderia essa secao silenciosamente.
+  // O popup do item lê as propriedades das armas de forma síncrona.
   dadosCache.propriedadesArmas = dadosEquip.propriedadesArmas;
 
-  // Parsear opções de equipamento
-  const opcoesClasse = parseEquipamentoOpcoes(equipClasse);
-  const opcoesAntecedente = parseEquipamentoOpcoes(equipAntecedente);
+  desenharEquipamento(el, {
+    classe: { texto: equipClasse, opcoes: parseEquipamentoOpcoes(equipClasse), nome: personagem.classe },
+    antecedente: {
+      texto: equipAntecedente, opcoes: parseEquipamentoOpcoes(equipAntecedente), nome: personagem.antecedente,
+    },
+  });
+}
 
-  // Inicializar escolhas se necessário
-  if (!personagem.escolha_equip_classe && opcoesClasse) personagem.escolha_equip_classe = null;
-  if (!personagem.escolha_equip_antecedente && opcoesAntecedente) personagem.escolha_equip_antecedente = null;
-
-  // Função para renderizar card de seleção de equipamento
-  const renderCardEquip = (titulo, texto, opcoes, tipoOrigem, nomeOrigem, escolhaAtual) => {
-    if (!opcoes) {
-      return `
-        <div class="card mb-2" style="border-left:3px solid ${tipoOrigem === 'classe' ? 'var(--primary)' : 'var(--accent)'}">
-          <div class="card-header"><h3>${titulo}</h3></div>
-          <div style="font-size:0.85rem;padding:8px 0">${texto.replace(/\*/g, '')}</div>
-        </div>`;
-    }
-
-    return `
-      <div class="card mb-2" style="border-left:3px solid ${tipoOrigem === 'classe' ? 'var(--primary)' : 'var(--accent)'}">
-        <div class="card-header"><h3>${titulo}</h3></div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">
-          ${opcoes.map(op => `
-            <div class="opcao-card ${escolhaAtual === op.letra ? 'selecionada' : ''}"
-                 data-equip-tipo="${tipoOrigem}" data-equip-letra="${op.letra}"
-                 style="flex:1;min-width:200px;cursor:pointer">
-              <div class="opcao-nome" style="font-size:0.9rem;font-weight:600">Opção ${op.letra}</div>
-              <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">
-                ${op.apenasOuro ? `<strong>${op.moedaQtd} ${op.moedaTipo.toUpperCase()}</strong> (apenas dinheiro)` : op.conteudo}
-              </div>
-            </div>
-          `).join('')}
-        </div>
-        ${!escolhaAtual ? '<div class="info-box warning" style="font-size:0.8rem">Selecione uma opção acima para adicionar ao inventário</div>' : ''}
-      </div>`;
-  };
-
-  // Verificar se o equipamento da classe requer escolha de instrumento musical
-  const classeTemInstrumento = /instrumento musical à sua escolha/i.test(equipClasse);
-
-  el.innerHTML = `
-    <h3 style="margin-bottom:12px">Equipamento</h3>
-
-    ${equipClasse ? renderCardEquip(
-      `Equipamento Inicial da Classe (${personagem.classe})`,
-      equipClasse,
-      opcoesClasse,
-      'classe',
-      personagem.classe,
-      personagem.escolha_equip_classe
-    ) : ''}
-
-    ${classeTemInstrumento ? `
-    <div class="card mb-2" style="border-left:3px solid var(--primary)">
-      <div class="card-header"><h3>Instrumento Musical (Classe)</h3></div>
-      <div style="padding:4px 0">
-        <select class="form-input" id="select-instrumento-classe" style="max-width:280px">
-          <option value="">-- Escolha um instrumento --</option>
-          ${INSTRUMENTOS_PASSO_CLASSE.map(i => `<option value="${i}" ${personagem.instrumento_classe_escolhido === i ? 'selected' : ''}>${i}</option>`).join('')}
-        </select>
+/** Opções do pacote em uma linha cada; texto do livro sem opções vira parágrafo. */
+function pacoteHtml(titulo, tipo, { texto, opcoes, nome }, escolha) {
+  if (!texto) return '';
+  const corpo = !opcoes
+    ? `<p class="equip-texto">${escHtml(texto.replace(/\*/g, ''))}</p>`
+    : `<div class="equip-opcoes">
+        ${opcoes.map(op => `
+          <button type="button" id="equip-${tipo}-${op.letra}" class="opcao-card equip-opcao ${escolha === op.letra ? 'selecionada' : ''}"
+                  data-equip-tipo="${tipo}" data-equip-letra="${op.letra}" aria-pressed="${escolha === op.letra}">
+            <span class="equip-letra">${op.letra}</span>
+            <span>${op.apenasOuro
+              ? `<strong>${op.moedaQtd} ${op.moedaTipo.toUpperCase()}</strong> (apenas dinheiro)`
+              : escHtml(op.conteudo.replace(/\*/g, ''))}</span>
+          </button>`).join('')}
       </div>
-    </div>` : ''}
+      ${escolha ? '' : '<p class="equip-falta">Selecione uma opção acima para adicionar ao inventário</p>'}`;
+  return `<h4 class="equip-titulo">${titulo}: ${escHtml(nome)}</h4>${corpo}`;
+}
 
-    ${equipAntecedente ? renderCardEquip(
-      `Equipamento do Antecedente (${personagem.antecedente})`,
-      equipAntecedente,
-      opcoesAntecedente,
-      'antecedente',
-      personagem.antecedente,
-      personagem.escolha_equip_antecedente
-    ) : ''}
-
-    <div class="card mb-2" style="border-left:3px solid var(--primary)">
-      <label class="form-check" style="display:flex;align-items:center;gap:6px;cursor:pointer">
+/** Bloco recolhido com a Loja, o item customizado, a carteira, o peso e a regra de sobrecarga. */
+function comprarHtml() {
+  const peso = getPesoTotalInventario(personagem.inventario || []);
+  const capacidade = getCapacidadeCarga(personagem.atributos?.forca || 0,
+    tamanhoParaCarga(personagem.tamanho, personagem.especie).tamanho);
+  return `
+    <details class="card card-recolhivel equip-comprar" data-details-id="criador-comprar">
+      <summary class="card-recolhivel-titulo">
+        <span>Comprar ou adicionar itens</span>
+        <span class="equip-opcional">opcional <span class="card-recolhivel-chevron">&#9660;</span></span>
+      </summary>
+      <div class="equip-comprar-botoes">
+        <button type="button" class="btn btn-sm btn-accent" id="btn-add-item">Loja</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="btn-add-custom">+ Custom</button>
+      </div>
+      <h4 class="equip-titulo">Carteira</h4>
+      <div class="equip-carteira">
+        ${DENOMINACOES.map(tipo => `
+          <div class="form-group">
+            <label class="form-label" for="input-moeda-${tipo}">${ICONE_MOEDA[tipo]} ${tipo.toUpperCase()}</label>
+            <input type="number" class="form-input" id="input-moeda-${tipo}" value="${escHtml(personagem.moedas[tipo] || 0)}" min="0">
+          </div>`).join('')}
+      </div>
+      <div class="equip-peso" id="equip-peso">Peso: <strong>${fmtPeso(peso)}</strong> / ${fmtPeso(capacidade)} kg</div>
+      <label class="form-check equip-sobrecarga">
         <input type="checkbox" id="cfg-sobrecarga-creator" ${personagem.config?.sobrecarga_afeta_deslocamento ? 'checked' : ''}>
         <span>Sobrecarga de peso reduz o Deslocamento</span>
       </label>
-      <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px">
-        Opcional. Se ligado, carregar peso acima da capacidade máxima limita o Deslocamento a 1,5 m.
-        Pode ser alterado depois no setor Inventário da ficha.
-      </div>
-    </div>
+      <p class="equip-ajuda">Opcional. Se ligado, carregar peso acima da capacidade máxima limita o Deslocamento a 1,5 m.
+        Pode ser alterado depois no setor Inventário da ficha.</p>
+    </details>`;
+}
 
-    <div class="card mb-2">
-      <div class="card-header"><h3>Inventário</h3>
-        <div style="display:flex;gap:4px">
-          <button class="btn btn-sm btn-accent" id="btn-add-item">Loja</button>
-          <button class="btn btn-sm btn-secondary" id="btn-add-custom">+ Custom</button>
+/** Desenha o passo com os pacotes já lidos e liga os eventos; serve também para redesenhar. */
+function desenharEquipamento(el, pacotes) {
+  /** Redesenha o passo depois de uma mudança. */
+  const redesenhar = () => {
+    if (el.isConnected) desenharEquipamento(el, pacotes);
+  };
+  const { classe, antecedente } = pacotes;
+  const pedeInstrumento = /instrumento musical à sua escolha/i.test(classe.texto);
+  const aviso = avisoArmadura(personagem.inventario);
+
+  desenharMantendoBlocos(el, `
+    <div class="criador-equipamento">
+      <h3 class="escolha-titulo">Equipamento</h3>
+      <div class="criador-colunas">
+        <div class="criador-principal">
+          ${pacoteHtml('Da classe', 'classe', classe, personagem.escolha_equip_classe)}
+          ${pedeInstrumento ? `
+            <h4 class="equip-titulo">Instrumento musical da classe</h4>
+            <div id="escolha-instrumento-classe" class="equip-instrumento"></div>` : ''}
+          ${pacoteHtml('Do antecedente', 'antecedente', antecedente, personagem.escolha_equip_antecedente)}
+        </div>
+        <div class="criador-lateral">
+          <div class="card equip-leva">
+            <div class="card-header"><h3>O que você leva</h3><strong id="equip-dinheiro">${escHtml(textoDasMoedas(personagem.moedas))}</strong></div>
+            ${aviso ? `<p class="equip-aviso">${escHtml(aviso)}</p>` : ''}
+            <div id="lista-inventario">${renderListaInventario()}</div>
+          </div>
+          ${comprarHtml()}
         </div>
       </div>
-      <div id="lista-inventario">
-        ${renderListaInventario()}
-      </div>
-    </div>
+    </div>`);
 
-    <div class="card mb-2">
-      <div class="card-header"><h3>Carteira</h3></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;padding:4px 0">
-        ${DENOMINACOES.map(tipo => `
-          <div class="form-group" style="margin-bottom:0">
-            <label class="form-label">${ICONE_MOEDA[tipo]} ${tipo.toUpperCase()}</label>
-            <input type="number" class="form-input" id="input-moeda-${tipo}" value="${escHtml(personagem.moedas[tipo] || 0)}" min="0" style="max-width:90px">
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `;
+  if (pedeInstrumento) montarInstrumento(el.querySelector('#escolha-instrumento-classe'), classe, redesenhar);
 
-  // Toggle de sobrecarga de peso
-  const _cfgSobrecarga = document.getElementById('cfg-sobrecarga-creator');
-  if (_cfgSobrecarga) {
-    _cfgSobrecarga.addEventListener('change', () => {
-      if (!personagem.config) personagem.config = {};
-      personagem.config.sobrecarga_afeta_deslocamento = _cfgSobrecarga.checked;
-    });
-  }
+  el.querySelector('#cfg-sobrecarga-creator').addEventListener('change', (e) => {
+    if (!personagem.config) personagem.config = {};
+    personagem.config.sobrecarga_afeta_deslocamento = e.target.checked;
+  });
 
-  // Eventos de seleção de equipamento
+  // Seleção da opção do pacote.
   el.querySelectorAll('[data-equip-tipo]').forEach(card => {
     card.addEventListener('click', () => {
       const tipo = card.dataset.equipTipo;
       const letra = card.dataset.equipLetra;
-      const opcoes = tipo === 'classe' ? opcoesClasse : opcoesAntecedente;
+      const { opcoes, nome } = pacotes[tipo];
       const opcao = opcoes?.find(o => o.letra === letra);
-      const nomeOrigem = tipo === 'classe' ? personagem.classe : personagem.antecedente;
-
-      if (opcao) {
-        const letraAnterior = tipo === 'classe' ? personagem.escolha_equip_classe : personagem.escolha_equip_antecedente;
-        // Reescolher a mesma opção só repõe os itens: o dinheiro dela já está na carteira.
-        if (letraAnterior !== letra) trocarDinheiroDoPacote(opcoes.find(o => o.letra === letraAnterior), opcao);
-        if (tipo === 'classe') personagem.escolha_equip_classe = letra;
-        else personagem.escolha_equip_antecedente = letra;
-        trocarItensDoPacote(opcao, tipo, nomeOrigem);
-
-        // Re-renderizar
-        renderStepEquipamento(el);
-      }
+      if (!opcao) return;
+      const letraAnterior = tipo === 'classe' ? personagem.escolha_equip_classe : personagem.escolha_equip_antecedente;
+      // Reescolher a mesma opção só repõe os itens: o dinheiro dela já está na carteira.
+      if (letraAnterior !== letra) trocarDinheiroDoPacote(opcoes.find(o => o.letra === letraAnterior), opcao);
+      if (tipo === 'classe') personagem.escolha_equip_classe = letra;
+      else personagem.escolha_equip_antecedente = letra;
+      trocarItensDoPacote(opcao, tipo, nome);
+      redesenhar();
     });
   });
 
-  // Eventos
   DENOMINACOES.forEach(tipo => {
-    document.getElementById(`input-moeda-${tipo}`)?.addEventListener('input', (e) => {
+    el.querySelector(`#input-moeda-${tipo}`).addEventListener('input', (e) => {
       personagem.moedas[tipo] = Math.max(0, parseInt(e.target.value) || 0);
+      el.querySelector('#equip-dinheiro').textContent = textoDasMoedas(personagem.moedas);
     });
   });
 
-  // Evento de escolha de instrumento musical da classe
-  document.getElementById('select-instrumento-classe')?.addEventListener('change', (e) => {
-    const opcao = opcoesClasse?.find(o => o.letra === personagem.escolha_equip_classe);
-    const montar = () => (opcao ? itensDoPacote(opcao, 'classe', personagem.classe, personagem, dadosCache) : []);
-    const antes = montar();
-    personagem.instrumento_classe_escolhido = e.target.value || null;
-    trocarItensAlterados(personagem, antes, montar());
-    const listaEl = document.getElementById('lista-inventario');
-    if (listaEl) listaEl.innerHTML = renderListaInventario();
-    setupEventosInventario(el);
-  });
-
-  document.getElementById('btn-add-item')?.addEventListener('click', () => abrirSeletorItens({
+  el.querySelector('#btn-add-item').addEventListener('click', () => abrirSeletorItens({
     personagem,
     lerComprarAtivo: () => _comprarAtivoCriador,
     salvarComprarAtivo: (ativo) => { _comprarAtivoCriador = ativo; },
-    aoAdicionar: () => {
-      const wizContent = document.getElementById('wizard-content');
-      // renderStepEquipamento e async e a promise era descartada aqui
-      // (achado MENOR (b) da revisao final de branch): se ela rejeitasse, a
-      // rejeicao ficava sem handler DEPOIS do toast de sucesso do proprio
-      // seletor -- o jogador via "adicionado!" com a lista do passo
-      // desatualizada e nenhum aviso do erro real. O .catch cobre esse caso
-      // sem mudar o caminho feliz (que continua sincrono aos olhos de quem
-      // chama).
-      if (wizContent) {
-        renderStepEquipamento(wizContent).catch((err) => {
-          console.error('Falha ao atualizar o passo de equipamento apos adicionar item:', err);
-          toast('Item adicionado, mas a lista do passo não atualizou -- recarregue a página.', 'error');
-        });
-      }
-    },
+    aoAdicionar: redesenhar,
   }));
-  document.getElementById('btn-add-custom')?.addEventListener('click', () => mostrarFormCustomItem());
+  el.querySelector('#btn-add-custom').addEventListener('click', () => mostrarFormCustomItem(redesenhar));
 
-  // Eventos de remover item
-  setupEventosInventario(el);
+  setupEventosInventario(el, redesenhar);
+}
+
+/** Cards dos instrumentos da classe; desmarcar grava null. */
+function montarInstrumento(caixa, pacote, redesenhar) {
+  let montado = false;
+  montarSeletor(caixa, {
+    opcoes: INSTRUMENTOS_PASSO_CLASSE.map(nome => ({ id: nome, nome })),
+    max: 1,
+    selecionadas: [personagem.instrumento_classe_escolhido],
+    aoMudar: ([escolhido = null]) => {
+      // A chamada da montagem não é escolha: instrumento fora da lista viraria null.
+      if (!montado) return;
+      const opcao = pacote.opcoes?.find(o => o.letra === personagem.escolha_equip_classe);
+      const montar = () => (opcao ? itensDoPacote(opcao, 'classe', pacote.nome, personagem, dadosCache) : []);
+      const antes = montar();
+      personagem.instrumento_classe_escolhido = escolhido;
+      trocarItensAlterados(personagem, antes, montar());
+      redesenhar();
+    },
+  });
+  montado = true;
 }
 
 /** Renderiza a lista completa do inventário com equipados primeiro */
 function renderListaInventario() {
-  // Barra de peso (atual / máximo) — recalculada a cada re-render da lista.
-  const _pesoAtual = getPesoTotalInventario(personagem.inventario || []);
-  const _cap = getCapacidadeCarga(personagem.atributos?.forca || 0,
-    tamanhoParaCarga(personagem.tamanho, personagem.especie).tamanho);
-  const _barraPeso = `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-light);margin-bottom:6px;font-size:0.8rem;color:var(--text-muted)"><span>Peso: <strong>${fmtPeso(_pesoAtual)}</strong> / ${fmtPeso(_cap)} kg</span></div>`;
+  if (personagem.inventario.length === 0) return '<p class="equip-vazio">Nenhum item adicionado</p>';
 
-  if (personagem.inventario.length === 0) {
-    return _barraPeso + '<div style="color:var(--text-muted);font-size:0.85rem;text-align:center;padding:12px">Nenhum item adicionado</div>';
-  }
-
-  // Criar array de índices originais, separar equipados e não equipados
-  const equipados = [];
-  const naoEquipados = [];
-  personagem.inventario.forEach((item, idx) => {
-    if (item.equipado) equipados.push(idx);
-    else naoEquipados.push(idx);
-  });
-
-  let html = _barraPeso;
-
-  if (equipados.length > 0) {
-    html += '<div class="inv-secao-titulo"><span>Equipados</span></div>';
-    html += equipados.map(idx => renderItemInventario(personagem.inventario[idx], idx)).join('');
-  }
-
-  if (naoEquipados.length > 0) {
-    html += '<div class="inv-secao-titulo"><span>Mochila</span></div>';
-    html += naoEquipados.map(idx => renderItemInventario(personagem.inventario[idx], idx)).join('');
-  }
-
-  return html;
+  /** Seção da lista com os itens que passam no filtro, guardando o índice original de cada um. */
+  const secao = (titulo, filtro) => {
+    const linhas = personagem.inventario.map((item, idx) => (filtro(item) ? renderItemInventario(item, idx) : ''))
+      .join('');
+    return linhas ? `<div class="inv-secao-titulo"><span>${titulo}</span></div>${linhas}` : '';
+  };
+  return secao('Equipados', item => item.equipado) + secao('Mochila', item => !item.equipado);
 }
 
+/** Selo de proficiência de arma, armadura ou escudo; vazio quando não se aplica. */
+function seloProficiencia(item) {
+  const categoria = soTexto(item.dados?.categoria);
+  if (!item.dados?.categoria) return '';
+  let prof;
+  if (item.tipo === 'arma') prof = temProficienciaArma(personagem, { categoria, propriedades: soTexto(item.dados.propriedades) });
+  else if (item.tipo === 'armadura' || item.tipo === 'escudo') {
+    prof = temProficienciaArmadura(personagem, { categoria, nome: soTexto(item.nome) });
+  } else return '';
+  return prof ? '<span class="badge badge-prof-sm">Prof</span>' : '<span class="badge badge-no-prof-sm">Sem Prof</span>';
+}
+
+/** True se o item tem o botão Equipar na própria linha; os demais só no popup. */
+function equipaNaLinha(item) {
+  return ['arma', 'armadura', 'escudo', 'customizado'].includes(item.tipo);
+}
+
+/** Botão Equipar ou Equipado do item de índice `idx`. */
+function botaoEquiparHtml(item, idx, id) {
+  return `<button type="button" id="${id}" class="btn btn-sm equip-botao ${item.equipado ? 'btn-success' : 'btn-outline'}"
+    data-equip-idx="${idx}" aria-pressed="${!!item.equipado}">${item.equipado ? 'Equipado ✓' : 'Equipar'}</button>`;
+}
+
+/** Linha do inventário: alça, nome com quantidade e selo, e o botão Equipar quando o tipo o tem. */
 function renderItemInventario(item, idx) {
-  // Verificar proficiência para armas e armaduras
-  let profBadge = '';
-  if (item.tipo === 'arma' && item.dados?.categoria) {
-    const prof = temProficienciaArma(personagem, { categoria: soTexto(item.dados.categoria), propriedades: soTexto(item.dados.propriedades) });
-    profBadge = prof ? '<span class="badge badge-prof-sm">Prof</span>' : '<span class="badge badge-no-prof-sm">Sem Prof</span>';
-  }
-  if ((item.tipo === 'armadura' || item.tipo === 'escudo') && item.dados?.categoria) {
-    const prof = temProficienciaArmadura(personagem, { categoria: soTexto(item.dados.categoria), nome: soTexto(item.nome) });
-    profBadge = prof ? '<span class="badge badge-prof-sm">Prof</span>' : '<span class="badge badge-no-prof-sm">Sem Prof</span>';
-  }
-
-  // Badge de tipo de uso (consumivel, equipamento)
-  let tipoBadge = '';
-  const tipoUso = item.dados?.tipo_uso || '';
-  if (tipoUso === 'consumivel') {
-    tipoBadge = '<span class="badge" style="font-size:0.6rem;background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7">Consumível</span>';
-  }
-
-  // Descricao curta para equipamentos
-  const descCurta = item.dados?.descricao || item.descricao || '';
-  const descPreview = descCurta && item.tipo === 'equipamento'
-    ? `<div class="inv-item-detalhe" style="font-size:0.7rem;color:var(--text-muted);margin-top:1px">${escHtml(descCurta.length > 80 ? descCurta.substring(0, 80) + '...' : descCurta)}</div>`
-    : '';
-
   return `
-    <div class="inv-item ${item.equipado ? 'inv-item-equipado' : ''}" data-idx="${idx}" draggable="true">
+    <div class="inv-item equip-linha ${item.equipado ? 'inv-item-equipado' : ''}" data-idx="${idx}" draggable="true">
       <div class="inv-drag-handle" title="Arrastar para reordenar">&#9776;</div>
-      <div style="flex:1;cursor:pointer" data-info-inv="${idx}" title="Ver detalhes">
-        <div class="inv-item-nome">${escHtml(item.nome)} ${profBadge} ${tipoBadge}</div>
-        <div class="inv-item-detalhe">
-          ${item.tipo === 'arma' ? `${escHtml(item.dados?.dano || '')} | ${escHtml(item.dados?.propriedades || '')}` : ''}
-          ${item.tipo === 'armadura' ? `CA: ${escHtml(item.dados?.ca || '')} | ${escHtml(item.dados?.categoria || '')}` : ''}
-          ${item.tipo === 'escudo' ? `CA: ${escHtml(item.dados?.ca || '')} | Escudo` : ''}
-          ${item.tipo === 'equipamento' ? `${escHtml(item.dados?.custo || '')} ${item.dados?.peso ? '| ' + escHtml(item.dados.peso) : ''}` : ''}
-          ${item.tipo === 'customizado' ? escHtml(item.descricao || '') : ''}
-          ${item.tipo === 'generico' ? escHtml(item.descricao || '') : ''}
-        </div>
-        ${descPreview}
-      </div>
-      <div class="inv-item-acoes" style="align-items:center">
-        <div class="inv-qty-control" style="display:flex;align-items:center;gap:2px">
-          <button class="btn btn-sm btn-icon" data-qty-minus-inv="${idx}" style="font-size:0.7rem;padding:1px 5px">−</button>
-          <span style="min-width:20px;text-align:center;font-size:0.8rem;font-weight:700">${escHtml(item.quantidade ?? 1)}</span>
-          <button class="btn btn-sm btn-icon" data-qty-plus-inv="${idx}" style="font-size:0.7rem;padding:1px 5px">+</button>
-        </div>
-        <label class="form-check inv-equip-label" title="Equipar/Desequipar">
-          <input type="checkbox" data-equip-idx="${idx}" ${item.equipado ? 'checked' : ''}> Eq.
-        </label>
-        <button class="btn btn-sm btn-danger btn-icon" data-remover-idx="${idx}">&times;</button>
-      </div>
-    </div>
-  `;
+      <button type="button" class="equip-item" data-info-inv="${idx}" title="Ver detalhes">
+        <span class="inv-item-nome">${escHtml(item.nome)}${item.quantidade > 1 ? ` <span class="equip-vezes">×${escHtml(item.quantidade)}</span>` : ''}</span>
+        ${seloProficiencia(item)}
+      </button>
+      ${equipaNaLinha(item) ? botaoEquiparHtml(item, idx, `equipar-${idx}`) : ''}
+    </div>`;
 }
 
-function setupEventosInventario(containerEl) {
-  // Remover item (com confirmação)
-  containerEl.querySelectorAll('[data-remover-idx]').forEach(btn => {
+/** Liga os botões Equipar, o toque no nome e o arraste das linhas. */
+function setupEventosInventario(containerEl, redesenhar) {
+  containerEl.querySelectorAll('#lista-inventario [data-equip-idx]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const idx = parseInt(btn.dataset.removerIdx);
-      const item = personagem.inventario[idx];
+      const item = personagem.inventario[Number(btn.dataset.equipIdx)];
       if (!item) return;
-      abrirModal('Remover Item', `
-        <p>Deseja realmente remover <strong>${escHtml(item.nome)}</strong>${item.quantidade > 1 ? ` (x${escHtml(item.quantidade)})` : ''} do inventário?</p>
-      `, `
-        <button class="btn btn-danger" id="btn-confirmar-rem-inv">Remover</button>
-        <button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
-      `);
-      document.getElementById('btn-confirmar-rem-inv')?.addEventListener('click', () => {
-        personagem.inventario.splice(idx, 1);
-        fecharModal();
-        renderStepEquipamento(containerRef.querySelector('#wizard-content') || containerRef);
-      });
+      item.equipado = !item.equipado;
+      redesenhar();
     });
   });
 
-  // Equipar/desequipar item (re-renderiza para reorganizar)
-  containerEl.querySelectorAll('[data-equip-idx]').forEach(cb => {
-    cb.addEventListener('change', () => {
-      const idx = parseInt(cb.dataset.equipIdx);
-      if (personagem.inventario[idx]) {
-        personagem.inventario[idx].equipado = cb.checked;
-        // Re-renderizar inventário para reorganizar
-        const listaEl = document.getElementById('lista-inventario');
-        if (listaEl) {
-          listaEl.innerHTML = renderListaInventario();
-          setupEventosInventario(containerEl);
-        }
-      }
+  containerEl.querySelectorAll('[data-info-inv]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const item = personagem.inventario[Number(btn.dataset.infoInv)];
+      if (item) mostrarDetalheItem(item, redesenhar);
     });
   });
 
-  // Quantidade +/-
-  containerEl.querySelectorAll('[data-qty-plus-inv]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const idx = parseInt(btn.dataset.qtyPlusInv);
-      if (personagem.inventario[idx]) {
-        personagem.inventario[idx].quantidade = (personagem.inventario[idx].quantidade ?? 1) + 1;
-        const listaEl = document.getElementById('lista-inventario');
-        if (listaEl) { listaEl.innerHTML = renderListaInventario(); setupEventosInventario(containerEl); }
-      }
-    });
-  });
-  containerEl.querySelectorAll('[data-qty-minus-inv]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const idx = parseInt(btn.dataset.qtyMinusInv);
-      if (personagem.inventario[idx]) {
-        const novaQtd = Math.max(0, (personagem.inventario[idx].quantidade ?? 1) - 1);
-        if (novaQtd <= 0) {
-          personagem.inventario.splice(idx, 1);
-        } else {
-          personagem.inventario[idx].quantidade = novaQtd;
-        }
-        const listaEl = document.getElementById('lista-inventario');
-        if (listaEl) { listaEl.innerHTML = renderListaInventario(); setupEventosInventario(containerEl); }
-      }
-    });
-  });
-
-  // Ver detalhes do item ao clicar
-  containerEl.querySelectorAll('[data-info-inv]').forEach(el => {
-    el.addEventListener('click', (e) => {
-      if (e.target.closest('input') || e.target.closest('button')) return;
-      const idx = parseInt(el.dataset.infoInv);
-      const item = personagem.inventario[idx];
-      if (item) mostrarDetalheItem(item);
-    });
-  });
-
-  // Drag and drop para reordenar
-  setupDragDropInventario(containerEl);
+  setupDragDropInventario(containerEl, redesenhar);
 }
 
 /** Configura drag-and-drop no inventário */
-function setupDragDropInventario(containerEl) {
-  const listaEl = document.getElementById('lista-inventario');
+function setupDragDropInventario(containerEl, redesenhar) {
+  const listaEl = containerEl.querySelector('#lista-inventario');
   if (!listaEl) return;
 
   let dragIdx = null;
@@ -899,8 +757,7 @@ function setupDragDropInventario(containerEl) {
         const [item] = personagem.inventario.splice(dragIdx, 1);
         personagem.inventario.splice(dropIdx, 0, item);
 
-        listaEl.innerHTML = renderListaInventario();
-        setupEventosInventario(containerEl);
+        redesenhar();
         // Arrastar não gera click, input nem change.
         aoMudarCriacao();
       }
@@ -908,7 +765,8 @@ function setupDragDropInventario(containerEl) {
   });
 }
 
-function mostrarFormCustomItem() {
+/** Popup do item customizado. */
+function mostrarFormCustomItem(redesenhar) {
   const html = `
     <div class="form-group">
       <label class="form-label">Nome do Item</label>
@@ -973,8 +831,7 @@ function mostrarFormCustomItem() {
       }
     });
     window.fecharModal();
-    const wizContent = document.getElementById('wizard-content');
-    if (wizContent) renderStepEquipamento(wizContent);
+    redesenhar();
   });
 }
 
@@ -983,71 +840,125 @@ function soTexto(valor) {
   return typeof valor === 'string' ? valor : '';
 }
 
-/** Mostra popup com detalhes completos de um item do inventário. */
-function mostrarDetalheItem(item) {
-  if (!item) return;
-  let corpo = '';
+/** Custo e peso do item; vazio quando não há nenhum dos dois. */
+function custoPesoHtml(d) {
+  if (!d.custo && !d.peso) return '';
+  return `<p><strong>Custo:</strong> ${escHtml(d.custo || '—')} | <strong>Peso:</strong> ${escHtml(d.peso || '—')}</p>`;
+}
+
+/** Linha "rótulo: valor" do popup; vazio quando não há valor. */
+function linhaHtml(rotulo, valor) {
+  return valor ? `<p><strong>${rotulo}:</strong> ${escHtml(valor)}</p>` : '';
+}
+
+/** Dados e descrição do item e os cards das propriedades da arma. */
+function dadosDoItemHtml(item) {
+  const d = item.dados || {};
+  const propriedades = [];
+  let html = '';
+  let maestria = null;
 
   if (item.tipo === 'arma') {
-    const d = item.dados || {};
-    corpo += `<div class="row" style="font-size:0.85rem;gap:8px;margin-bottom:10px">`;
-    if (d.categoria) corpo += `<div class="col"><strong>Categoria:</strong> ${escHtml(d.categoria)}</div>`;
-    if (d.dano) corpo += `<div class="col"><strong>Dano:</strong> ${escHtml(d.dano)}</div>`;
-    corpo += `</div>`;
-
-    if (d.maestria) corpo += `<div style="font-size:0.85rem;margin-bottom:6px"><strong>Maestria:</strong> ${escHtml(d.maestria)}</div>`;
-    if (d.custo || d.peso) corpo += `<div style="font-size:0.85rem;margin-bottom:6px"><strong>Custo:</strong> ${escHtml(d.custo || '—')} | <strong>Peso:</strong> ${escHtml(d.peso || '—')}</div>`;
-
-    // Mostrar descrições das propriedades
+    html += linhaHtml('Categoria', d.categoria) + linhaHtml('Dano', d.dano) + linhaHtml('Propriedades', d.propriedades)
+      + linhaHtml('Maestria', d.maestria) + custoPesoHtml(d);
+    const acervo = dadosCache.propriedadesArmas || [];
+    /** Entrada do acervo de propriedades com o nome, sem acento nem caixa. */
+    const achar = (nome) => acervo.find(p => semAcento(p.nome).toLowerCase() === semAcento(nome).toLowerCase());
     if (d.propriedades) {
-      const propsNomes = soTexto(d.propriedades).split(',').map(p => p.trim().replace(/\s*\(.*\)/, ''));
-      const propsDescs = (dadosCache.propriedadesArmas || []);
-      const propsComDesc = propsNomes
-        .map(nome => {
-          const prop = propsDescs.find(p => semAcento(p.nome).toLowerCase() === semAcento(nome).toLowerCase());
-          return prop ? { nome: prop.nome, descricao: prop.descricao } : null;
-        })
-        .filter(Boolean);
-
-      if (propsComDesc.length > 0) {
-        corpo += `<div class="section-divider mt-1"><span>Propriedades</span></div>`;
-        corpo += propsComDesc.map(p => `
-          <details style="margin-bottom:4px">
-            <summary style="font-weight:600;cursor:pointer;font-size:0.85rem">${p.nome}</summary>
-            <div class="md-content" style="padding:4px 0;font-size:0.8rem">${mdParaHtml(p.descricao)}</div>
-          </details>
-        `).join('');
+      for (const nome of soTexto(d.propriedades).split(',').map(p => p.trim().replace(/\s*\(.*\)/, ''))) {
+        const prop = achar(nome);
+        if (prop) propriedades.push({ nome: prop.nome, detalhe: `<div class="md-content">${mdParaHtml(prop.descricao)}</div>` });
       }
-
-      // Mostrar descrição da maestria
-      if (d.maestria) {
-        const maestriaDesc = propsDescs.find(p => semAcento(p.nome).toLowerCase() === semAcento(soTexto(d.maestria)).toLowerCase());
-        if (maestriaDesc) {
-          corpo += `<div class="section-divider mt-1"><span>Maestria: ${escHtml(d.maestria)}</span></div>`;
-          corpo += `<div class="md-content" style="font-size:0.8rem">${mdParaHtml(maestriaDesc.descricao)}</div>`;
-        }
-      }
+      maestria = d.maestria ? achar(soTexto(d.maestria)) : null;
     }
   } else if (item.tipo === 'armadura' || item.tipo === 'escudo') {
-    const d = item.dados || {};
-    corpo += `<div style="font-size:0.85rem;margin-bottom:6px">`;
-    if (d.categoria) corpo += `<strong>Categoria:</strong> ${escHtml(d.categoria)}<br>`;
-    if (d.ca) corpo += `<strong>Classe de Armadura:</strong> ${escHtml(d.ca)}<br>`;
-    if (d.requisito_forca && d.requisito_forca !== '—') corpo += `<strong>Requisito de Força:</strong> ${escHtml(d.requisito_forca)}<br>`;
-    if (d.furtividade && d.furtividade !== '—') corpo += `<strong>Furtividade:</strong> ${escHtml(d.furtividade)}<br>`;
-    if (d.custo || d.peso) corpo += `<strong>Custo:</strong> ${escHtml(d.custo || '—')} | <strong>Peso:</strong> ${escHtml(d.peso || '—')}`;
-    corpo += `</div>`;
+    html += linhaHtml('Categoria', d.categoria) + linhaHtml('Classe de Armadura', d.ca)
+      + linhaHtml('Requisito de Força', d.requisito_forca !== '—' && d.requisito_forca)
+      + linhaHtml('Furtividade', d.furtividade !== '—' && d.furtividade) + custoPesoHtml(d);
   } else {
-    const d = item.dados || {};
-    if (d.custo || d.peso) {
-      corpo += `<div style="font-size:0.85rem"><strong>Custo:</strong> ${escHtml(d.custo || '—')} | <strong>Peso:</strong> ${escHtml(d.peso || '—')}</div>`;
-    }
-    if (item.descricao) {
-      corpo += `<div class="md-content" style="margin-top:6px;font-size:0.85rem">${mdParaHtml(soTexto(item.descricao))}</div>`;
-    }
+    if (d.tipo_uso === 'consumivel') html += '<p><span class="badge equip-consumivel">Consumível</span></p>';
+    html += custoPesoHtml(d);
   }
 
-  if (!corpo.trim()) corpo = '<div style="color:var(--text-muted)">Sem informações adicionais disponíveis.</div>';
+  const descricao = soTexto(d.descricao || item.descricao);
+  if (descricao) html += `<div class="md-content equip-descricao">${mdParaHtml(descricao)}</div>`;
+  if (propriedades.length) {
+    html += `<div class="section-divider mt-1"><span>Propriedades</span></div>${cardsInfoHtml(propriedades)}`;
+  }
+  if (maestria) {
+    html += `<div class="section-divider mt-1"><span>Maestria: ${escHtml(d.maestria)}</span></div>
+      <div class="md-content">${mdParaHtml(maestria.descricao)}</div>`;
+  }
+  return { html: html || '<p class="equip-vazio">Sem informações adicionais disponíveis.</p>', propriedades };
+}
 
-  abrirModal(item.nome, corpo);
+/** Tira o item do inventário; sem efeito se ele já saiu. */
+function removerItem(item) {
+  const indice = personagem.inventario.indexOf(item);
+  if (indice >= 0) personagem.inventario.splice(indice, 1);
+}
+
+/** Popup do item: dados, quantidade, Equipar (tipos sem botão na linha) e Remover. */
+function mostrarDetalheItem(item, redesenhar) {
+  // Enter repetido no nome não empilha outro popup.
+  if (document.getElementById('modal-overlay').style.display === 'flex') return;
+  const idx = personagem.inventario.indexOf(item);
+  const { html, propriedades } = dadosDoItemHtml(item);
+
+  abrirModal(item.nome, `
+    <div class="equip-popup">
+      ${html}
+      <div class="equip-qtd">
+        <strong>Quantidade</strong>
+        <button type="button" class="btn btn-sm btn-secondary" data-qty-minus-inv="${idx}" aria-label="Diminuir quantidade">−</button>
+        <span class="equip-qtd-valor">${escHtml(item.quantidade ?? 1)}</span>
+        <button type="button" class="btn btn-sm btn-secondary" data-qty-plus-inv="${idx}" aria-label="Aumentar quantidade">+</button>
+      </div>
+      ${equipaNaLinha(item) ? '' : botaoEquiparHtml(item, idx, 'equipar-popup')}
+      <button type="button" class="btn btn-sm btn-danger equip-remover" data-remover-idx="${idx}">Remover item</button>
+    </div>`);
+
+  const corpo = document.querySelector('#modal-corpo .equip-popup');
+  ligarCardsInfo(corpo, propriedades);
+
+  /** Muda a quantidade; em zero, remove o item e fecha o popup. */
+  const mudarQuantidade = (delta) => {
+    const nova = (item.quantidade ?? 1) + delta;
+    if (nova <= 0) {
+      removerItem(item);
+      fecharModalTodos();
+    } else {
+      item.quantidade = nova;
+      corpo.querySelector('.equip-qtd-valor').textContent = nova;
+    }
+    redesenhar();
+  };
+  corpo.querySelector('[data-qty-plus-inv]').addEventListener('click', () => mudarQuantidade(1));
+  corpo.querySelector('[data-qty-minus-inv]').addEventListener('click', () => mudarQuantidade(-1));
+
+  corpo.querySelector('[data-equip-idx]')?.addEventListener('click', (e) => {
+    item.equipado = !item.equipado;
+    e.currentTarget.textContent = item.equipado ? 'Equipado ✓' : 'Equipar';
+    e.currentTarget.classList.toggle('btn-success', item.equipado);
+    e.currentTarget.classList.toggle('btn-outline', !item.equipado);
+    e.currentTarget.setAttribute('aria-pressed', String(item.equipado));
+    redesenhar();
+  });
+
+  corpo.querySelector('[data-remover-idx]').addEventListener('click', () => {
+    // O foco continua no botão: um segundo Enter não abre outra confirmação.
+    if (document.querySelector('.sub-modal-overlay .equip-confirmacao')) return;
+    abrirModal('Remover Item', `
+      <p class="equip-confirmacao">Deseja realmente remover <strong>${escHtml(item.nome)}</strong>${item.quantidade > 1 ? ` (x${escHtml(item.quantidade)})` : ''} do inventário?</p>
+    `, `
+      <button class="btn btn-danger" id="btn-confirmar-rem-inv">Remover</button>
+      <button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
+    `);
+    const confirmacao = [...document.querySelectorAll('.sub-modal-overlay')].at(-1);
+    confirmacao.querySelector('#btn-confirmar-rem-inv').addEventListener('click', () => {
+      removerItem(item);
+      fecharModalTodos();
+      redesenhar();
+    });
+  });
 }

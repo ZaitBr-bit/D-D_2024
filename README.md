@@ -64,7 +64,8 @@ tiver entrado com o Google.
 espécie, antecedente, atributos (rolagem, matriz padrão, compra por pontos ou
 manual), equipamento inicial, magias e detalhes pessoais. As escolhas que o
 livro pede em cada passo aparecem na hora, já filtradas pelo que aquele
-personagem pode escolher.
+personagem pode escolher. Cada passo mostra primeiro o obrigatório, com o
+opcional recolhido; no computador a tela usa duas colunas.
 
 **Usar a ficha na mesa** — pontos de vida, dados de vida, condições, iniciativa,
 CA, perícias, salvaguardas, sentidos, proficiências, idiomas, resistências e

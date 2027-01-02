@@ -34,6 +34,7 @@ export function recalcularAtributos(estado) {
   const p = estado.personagem;
   p.atributos = { ...p.atributos_base };
   for (const [chave, bonus] of Object.entries(p.bonus_antecedente || {})) {
+    // atributo-base: na criação não há item nem efeito, então vale o valor-base.
     p.atributos[chave] = (p.atributos[chave] ?? 10) + bonus;
   }
 }

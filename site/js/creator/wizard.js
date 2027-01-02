@@ -14,10 +14,11 @@
 import { CLASSES_INFO } from '../dados-classes.js';
 import { PASSOS, linhaDePendencias, passosDaCriacao, pendenciasDoPasso } from '../regras-criacao-pendencias.js';
 import { CHAVES_ESCOLHAS, recortarEscolhas } from '../regras-criacao-troca.js';
+import { linhaDoPersonagem, pvInicial } from '../regras-criacao-apresentacao.js';
 import { getPersonagem, salvarPersonagem } from '../store.js';
 import { enfileirarSync } from '../sync.js';
 import { vincularPersonagem } from '../campanha.js';
-import { calcMod, calcPVNivel1, debounce, gerarId, getEspacosMagia, toast } from '../utils.js';
+import { debounce, gerarId, getEspacosMagia, toast } from '../utils.js';
 import { montarCatalogo } from './catalogo.js';
 import { FERRAMENTAS_TODAS, INSTRUMENTOS_MUSICAIS, consolidarPericiasProficientes, obterTruquesEspecie } from './comum.js';
 import { aplicarFerramentasDaCriacao, concederTruquesDeEntrada } from '../regras-artifice.js';
@@ -83,7 +84,7 @@ function gravarCampos() {
 }
 
 /** Muda de passo sem apagar nada. Com o personagem já criado, não faz nada. */
-function irParaPasso(passo) {
+export function irParaPasso(passo) {
   if (jaCriado) return;
   gravarCampos();
   stepAtual = passo;
@@ -133,7 +134,10 @@ function desenharTrilha() {
 function desenharFalta() {
   const pendencias = pendenciasDe(stepAtual);
   const linha = document.getElementById('criador-falta');
-  linha.textContent = linhaDePendencias(pendencias);
+  // Em Detalhes, sem pendência, a linha diz quem é o personagem.
+  const completo = PASSOS[stepAtual].id === 'detalhes'
+    ? linhaDoPersonagem({ personagem, escolhas: dadosCache }, catalogoAtual()) : undefined;
+  linha.textContent = linhaDePendencias(pendencias, completo);
   linha.disabled = !pendencias.length;
   linha.classList.toggle('completo', !pendencias.length);
   containerRef.querySelectorAll('.criador-alvo').forEach(el => {
@@ -299,6 +303,8 @@ async function mostrarPendencia(limite) {
   gravarCampos();
   const [primeira] = pendenciasDe(stepAtual);
   if (!primeira) return;
+  // O que falta pode estar em outra aba do passo: abre a aba antes de procurar o alvo.
+  if (primeira.aba) conteudo.querySelector(`[data-aba="${primeira.aba}"][aria-selected="false"]`)?.click();
 
   // Parte do passo pode recarregar depois de pronta (abas do Iniciado em Magia).
   let alvos = conteudo.querySelectorAll(primeira.alvo);
@@ -374,20 +380,11 @@ async function finalizar() {
   // Calcular PV
   const info = CLASSES_INFO[personagem.classe];
   if (info) {
-    const modCon = calcMod(personagem.atributos.constituicao);
-    personagem.pv_max = calcPVNivel1(info.dado_vida, modCon);
-    // Tenacidade Anã: +1 PV por nível
-    if (personagem.especie === 'Anão') {
-      personagem.pv_max += personagem.nivel || 1;
-      personagem.bonus_pv_anao_aplicado = personagem.nivel || 1;
-    }
-    // Vigoroso: +2 PV por nível
-    const _temVigoroso = (personagem.talentos || []).some(t => (typeof t === 'string' ? t : t.nome) === 'Vigoroso');
-    if (_temVigoroso) {
-      const _bonusVig = (personagem.nivel || 1) * 2;
-      personagem.pv_max += _bonusVig;
-      personagem.bonus_pv_vigoroso_aplicado = _bonusVig;
-    }
+    const pv = pvInicial(personagem, catalogoAtual());
+    personagem.pv_max = pv.total;
+    // Tenacidade Anã e Vigoroso: a subida de nível lê o que já foi somado.
+    if (pv.anao) personagem.bonus_pv_anao_aplicado = pv.anao;
+    if (pv.vigoroso) personagem.bonus_pv_vigoroso_aplicado = pv.vigoroso;
     personagem.pv_atual = personagem.pv_max;
     personagem.dados_vida_total = personagem.nivel;
     personagem.salvaguardas_proficientes = info.salvaguardas;
