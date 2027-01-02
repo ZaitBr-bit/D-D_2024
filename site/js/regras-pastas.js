@@ -130,13 +130,13 @@ export function ordenarFichas(fichas, ordem) {
 
 /**
  * Fichas em que cada palavra do termo aparece no nome, espécie, classes, subclasses ou mesa,
- * sem diferenciar acento nem maiúscula. `nomeDaMesa(campanha_id)` devolve o nome ou ''.
+ * sem diferenciar acento nem maiúscula. `nomeDe(campanha_id)` devolve o nome da mesa ou ''.
  */
-export function filtrarFichas(fichas, termo, nomeDaMesa) {
+export function filtrarFichas(fichas, termo, nomeDe) {
   const palavras = _chaveNome(termo).split(/\s+/).filter(Boolean);
   return fichas.filter((p) => {
     const classes = classesDe(p).flatMap((c) => [c.classe, c.subclasse]);
-    const mesa = p.campanha_id ? nomeDaMesa(p.campanha_id) : '';
+    const mesa = p.campanha_id ? nomeDe(p.campanha_id) : '';
     const alvo = _chaveNome([p.nome, p.especie, ...classes, mesa].join(' '));
     return palavras.every((palavra) => alvo.includes(palavra));
   });

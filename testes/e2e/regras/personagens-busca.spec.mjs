@@ -172,6 +172,11 @@ test('excluir com a busca ativa atualiza; abaixo de 8 a busca cai; sair da tela 
   await page.evaluate(() => { location.hash = '#personagens'; });
   await expect(busca(page)).toHaveValue('');
   await expect(page.locator('.char-card')).toHaveCount(8);
+
+  // Ida e volta antes de o primeiro hashchange ser entregue.
+  await busca(page).fill('krokk');
+  await page.evaluate(() => { location.hash = '#home'; location.hash = '#personagens'; });
+  await expect(busca(page)).toHaveValue('');
   expect(erros, erros.join('; ')).toEqual([]);
 });
 

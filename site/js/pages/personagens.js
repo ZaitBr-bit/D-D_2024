@@ -67,7 +67,10 @@ function _atualizarEtiquetas() {
 }
 
 window.addEventListener('compartilhamentos-mudaram', _atualizarEtiquetas);
-window.addEventListener('hashchange', () => { if (location.hash !== '#personagens') _busca = ''; });
+// Destino pelo evento: numa ida e volta rápida, location já é a lista. O aviso do próprio app vem sem newURL.
+window.addEventListener('hashchange', (e) => {
+  if ((e.newURL ? new URL(e.newURL).hash : location.hash) !== '#personagens') _busca = '';
+});
 
 /** Desenha a lista de fichas com a barra de conta. */
 export function renderPersonagens(container, { sincronizar = true } = {}) {
