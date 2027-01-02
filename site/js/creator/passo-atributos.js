@@ -178,10 +178,12 @@ function ehPrimario(key) {
   return Boolean(CLASSES_INFO[personagem.classe]?.atributo_primario?.includes(ATRIBUTOS_NOMES[key]));
 }
 
-/** Frase com o atributo primário da classe; vazia se a classe não informa. */
+/** Fim da instrução: atributo primário da classe, se ela informa, e o aviso do bônus do antecedente. */
 function textoPrincipal() {
   const primario = CLASSES_INFO[personagem.classe]?.atributo_primario;
-  return primario ? ` Principal do ${personagem.classe}: ${primario}.` : '';
+  const temBonus = Object.keys(personagem.bonus_antecedente || {}).length > 0;
+  return (primario ? ` Principal do ${personagem.classe}: ${primario}.` : '')
+    + (temBonus ? ' O bônus do antecedente já entra na soma.' : '');
 }
 
 /** Caixa de um atributo nos quatro métodos; `controle` e `extra` são HTML pronto.
@@ -194,8 +196,9 @@ function caixaAtributoHtml({ key, base, bonus, primario, controle, extra = '' })
   return `
     <div class="atributo-box ${primario ? 'destaque' : ''}" data-key="${key}">
       <div class="atributo-nome">${ATRIBUTOS_NOMES[key]}${primario ? ' *' : ''}</div>
-      <div class="atributo-linha">${controle}<div class="atributo-mod">${temValor ? fmtMod(calcMod(total)) : '–'}</div></div>
+      <div class="atributo-linha">${controle}</div>
       <div class="atributo-conta">${escHtml(conta)}</div>
+      <div class="atributo-modificador">Modificador <span class="atributo-mod">${temValor ? fmtMod(calcMod(total)) : '–'}</span></div>
       ${extra}
     </div>`;
 }

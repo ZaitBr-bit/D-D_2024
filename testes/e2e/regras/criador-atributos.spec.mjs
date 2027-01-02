@@ -51,7 +51,7 @@ test('cada caixa mostra a conta e o modificador', async ({ context }) => {
   await expect(page.locator('#wizard-content h3')).toHaveText('Atributos e perícias');
   await expect(page.locator('.criador-atributos .segmentado span')).toHaveText(['Padrão', 'Pontos', '4d6', 'Manual']);
   await expect(page.locator('.atributos-instrucao'))
-    .toHaveText('Distribua 15, 14, 13, 12, 10 e 8. Principal do Mago: Inteligência.');
+    .toHaveText('Distribua 15, 14, 13, 12, 10 e 8. Principal do Mago: Inteligência. O bônus do antecedente já entra na soma.');
   await expect(caixa(page, 'forca').locator('.atributo-mod')).toHaveText('–');
   await expect(caixa(page, 'forca').locator('.atributo-conta')).toHaveText('sem valor');
   await expect(caixa(page, 'inteligencia').locator('.atributo-conta')).toHaveText('sem valor · +2');
@@ -60,19 +60,26 @@ test('cada caixa mostra a conta e o modificador', async ({ context }) => {
   await expect(caixa(page, 'inteligencia').locator('.atributo-conta')).toHaveText('15 + 2 = 17');
   await expect(caixa(page, 'inteligencia').locator('.atributo-mod')).toHaveText('+3');
   await expect(caixa(page, 'forca').locator('.atributo-conta')).toHaveText('total 8');
+  // Ordem da conta: valor, soma e, com nome, o modificador.
+  await expect(caixa(page, 'inteligencia').locator('.atributo-modificador')).toHaveText('Modificador +3');
+  const topos = await caixa(page, 'inteligencia').locator('.atributo-linha, .atributo-conta, .atributo-modificador')
+    .evaluateAll((els) => els.map((el) => [el.classList[0], el.getBoundingClientRect().top]));
+  expect(topos.sort((a, b) => a[1] - b[1]).map(([nome]) => nome))
+    .toEqual(['atributo-linha', 'atributo-conta', 'atributo-modificador']);
+  await expect(caixa(page, 'inteligencia').locator('.atributo-linha')).not.toContainText('+3');
   await expect(caixa(page, 'forca').locator('.atributo-mod')).toHaveText('-1');
   await expect(caixa(page, 'inteligencia')).toHaveClass(/destaque/);
 
   await metodo(page, 'pointbuy').check();
-  await expect(page.locator('.atributos-instrucao')).toHaveText('Pontos restantes: 27 de 27. Principal do Mago: Inteligência.');
+  await expect(page.locator('.atributos-instrucao')).toHaveText('Pontos restantes: 27 de 27. Principal do Mago: Inteligência. O bônus do antecedente já entra na soma.');
   await expect(caixa(page, 'forca')).toContainText('custo: 0');
   await metodo(page, 'rolagem').check();
   await expect(page.locator('.atributos-instrucao'))
-    .toHaveText('Role 4d6 para cada atributo e descarte o menor dado. Principal do Mago: Inteligência.');
+    .toHaveText('Role 4d6 para cada atributo e descarte o menor dado. Principal do Mago: Inteligência. O bônus do antecedente já entra na soma.');
   await expect(page.locator('#btn-dist-sugerida')).toHaveCount(0);
   await metodo(page, 'manual').check();
   await expect(page.locator('.atributos-instrucao')).toHaveText(
-    'Digite seus valores (ex.: dados rolados na mesa), de 1 a 20 menos o bônus do antecedente. Principal do Mago: Inteligência.');
+    'Digite seus valores (ex.: dados rolados na mesa), de 1 a 20 menos o bônus do antecedente. Principal do Mago: Inteligência. O bônus do antecedente já entra na soma.');
   expect(erros).toEqual([]);
 });
 
@@ -137,7 +144,7 @@ test('cada método guarda os próprios valores, e o personagem segue o método a
   for (const chave of ['forca', 'destreza', 'constituicao']) {
     for (let i = 0; i < 7; i++) await page.locator(`[data-pb-key="${chave}"][data-dir="+1"]`).click();
   }
-  await expect(page.locator('.atributos-instrucao')).toHaveText('Pontos restantes: 0 de 27. Principal do Mago: Inteligência.');
+  await expect(page.locator('.atributos-instrucao')).toHaveText('Pontos restantes: 0 de 27. Principal do Mago: Inteligência. O bônus do antecedente já entra na soma.');
   await expect(caixa(page, 'forca')).toContainText('custo: 9');
   const pontos = [15, 15, 15, 8, 8, 8];
   await conferir(pontos);
@@ -181,7 +188,7 @@ test('com muitas perícias há busca, e de 360 a 600 px nada é cortado nem rola
 
   /** Nomes e caixas que passam da própria largura, e a sobra lateral da página. */
   const medir = () => page.evaluate(() => {
-    const alvos = '.segmentado span, .atributo-box, .atributo-nome, .atributo-linha, .atributo-conta,'
+    const alvos = '.segmentado span, .atributo-box, .atributo-nome, .atributo-linha, .atributo-conta, .atributo-modificador,'
       + ' .opcao-card, .opcao-nome, .pericias-cabecalho';
     const cortados = [...document.querySelectorAll('.criador-atributos')]
       .flatMap((raiz) => [...raiz.querySelectorAll(alvos)])

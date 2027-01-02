@@ -1816,11 +1816,10 @@ button.chip-magia-ativa { cursor: pointer; }
 .criador-atributos .atributo-box { min-width: 0; padding: 6px 2px; }
 /* Abaixo de 740 px o conteúdo das caixas não cabe em seis colunas. */
 @media (max-width: 740px) { .criador-atributos .atributos-grid { grid-template-columns: repeat(3, 1fr); } }
-/* Menos, valor, mais e modificador não cabem em três colunas no celular. */
-@media (max-width: 480px) { .criador-atributos .atributos-grid:has(.counter) { grid-template-columns: repeat(2, 1fr); } }
 .atributo-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin: 2px 0; }
-.criador-atributos .atributo-mod { min-width: 26px; font-size: 1.2rem; }
-.atributo-conta { font-size: 0.75rem; color: var(--text-muted); }
+.atributo-conta { font-size: 0.8rem; }
+.atributo-modificador { font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; }
+.criador-atributos .atributo-mod { font-size: 1rem; }
 .criador-atributos .atributos-grid .form-select { width: 62px; min-height: 40px; padding: 4px 18px 4px 6px; background-position: right 5px center; font-size: 0.9rem; }
 .criador-atributos .atributos-grid .form-input { width: 54px; min-height: 40px; padding: 4px; text-align: center; font-size: 1rem; font-weight: 700; }
 .criador-atributos .atributos-grid .btn-sm { padding: 6px 8px; }
